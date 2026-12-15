@@ -4,7 +4,10 @@ L-Bridge gives Claude and Codex a common project folder, conversation and task b
 
 **Unpublished preview.** Open the package you received for testing. [Public releases](https://github.com/bytexv/L-Bridge/releases) are a separate channel. This project is independent of Anthropic and OpenAI.
 
-![L-Bridge showing the keyboard navigation sample goal](docs/preview.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/preview-dark.png">
+  <img alt="L-Bridge showing the keyboard navigation sample goal" src="docs/preview.png">
+</picture>
 
 ## Open the workspace
 
@@ -15,6 +18,8 @@ L-Bridge gives Claude and Codex a common project folder, conversation and task b
 | Other builds | Build from source with Go 1.26. Linux can use a browser, CLI runs and manual host setup. The Linux picker and session-key dialog require Zenity. |
 
 L-Bridge opens a local browser tab and keeps the service running when you close the tab. Reopen the app to get a fresh tab. Choose **Settings → Stop local bridge** to quit. This candidate uses its own **L-Bridge RC** profile unless you explicitly supply a data directory.
+
+**Settings → Appearance** follows your device by default. Choose **Light** or **Dark** to keep one theme, adjust the text size or reduce motion. Changes apply immediately and stay with this profile.
 
 ## Try a goal
 

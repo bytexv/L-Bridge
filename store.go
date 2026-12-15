@@ -77,11 +77,12 @@ type State struct {
 	MCPWarnings map[string]string `json:"mcp_warnings,omitempty"`
 }
 type Store struct {
-	mu      sync.Mutex
-	dir     string
-	state   State
-	changed chan struct{}
-	runtime *Runtime
+	mu         sync.Mutex
+	dir        string
+	appearance Appearance
+	state      State
+	changed    chan struct{}
+	runtime    *Runtime
 }
 
 func now() string { return time.Now().UTC().Format(time.RFC3339Nano) }
@@ -111,6 +112,7 @@ func newStore(dir string) (*Store, error) {
 	} else if !os.IsNotExist(err) {
 		return nil, err
 	}
+	s.appearance = loadAppearance(dir)
 	s.state.Settings.defaults()
 	if s.state.MCPWarnings == nil {
 		s.state.MCPWarnings = map[string]string{}
@@ -125,6 +127,68 @@ func newStore(dir string) (*Store, error) {
 	s.runtime = newRuntime(s)
 	return s, nil
 }
+
+// Appearance is a profile preference. Keep display changes out of project
+// snapshots, exports, runner settings and the change signal used by agents.
+type Appearance struct {
+	Theme        string `json:"theme"`
+	TextSize     string `json:"text_size"`
+	ReduceMotion bool   `json:"reduce_motion"`
+}
+
+func (prefs Appearance) valid() bool {
+	return (prefs.Theme == "system" || prefs.Theme == "light" || prefs.Theme == "dark") &&
+		(prefs.TextSize == "standard" || prefs.TextSize == "large" || prefs.TextSize == "larger")
+}
+
+func loadAppearance(dir string) Appearance {
+	defaults := Appearance{Theme: "system", TextSize: "standard"}
+	prefs := defaults
+	// A missing or unreadable display preference must never prevent launch.
+	b, err := os.ReadFile(filepath.Join(dir, "appearance.json"))
+	if err != nil || json.Unmarshal(b, &prefs) != nil || !prefs.valid() {
+		return defaults
+	}
+	return prefs
+}
+
+// The caller holds s.mu. Apply only the fields this tab edited so an older
+// tab cannot undo a simultaneous change to a different preference.
+func (s *Store) updateAppearance(patch M) (Appearance, error) {
+	next := s.appearance
+	if len(patch) == 0 {
+		return s.appearance, errors.New("choose a display setting")
+	}
+	for key, value := range patch {
+		switch key {
+		case "theme":
+			next.Theme, _ = value.(string)
+		case "text_size":
+			next.TextSize, _ = value.(string)
+		case "reduce_motion":
+			flag, ok := value.(bool)
+			if !ok {
+				return s.appearance, errors.New("invalid motion setting")
+			}
+			next.ReduceMotion = flag
+		default:
+			return s.appearance, errors.New("unknown display setting")
+		}
+	}
+	if !next.valid() {
+		return s.appearance, errors.New("invalid display setting")
+	}
+	if next == s.appearance {
+		return next, nil
+	}
+	b, err := json.Marshal(next)
+	if err != nil || atomicWrite(filepath.Join(s.dir, "appearance.json"), b) != nil {
+		return s.appearance, errors.New("could not save display settings")
+	}
+	s.appearance = next
+	return next, nil
+}
+
 func atomicWrite(path string, b []byte) error {
 	f, err := os.CreateTemp(filepath.Dir(path), ".lbridge-*")
 	if err != nil {

@@ -63,12 +63,16 @@ def exercise(options, root, browser):
 
     def active_review():
         child = subprocess.run(
-            ["/usr/bin/pgrep", "-P", str(ep["pid"]), "-x", "llama-server"], capture_output=True, text=True
+            ["/usr/bin/pgrep", "-P", str(ep["pid"]), "-x", "llama-server"],
+            capture_output=True,
+            text=True,
         ).stdout.strip()
         return int(child) if child else None
 
     def start_builtin_check(view):
-        view.fill("#local-question", "Make a numbered list of 100 checks for the keyboard search test.")
+        view.fill(
+            "#local-question", "Make a numbered list of 100 checks for the keyboard search test."
+        )
         view.locator("#local-send").click()
         expect(view.locator("#local-cancel")).to_have_text("Cancel request")
         wait_for(active_review, 30)
@@ -107,7 +111,9 @@ def exercise(options, root, browser):
             )
         wait_for(lambda: launch.exists() and launch.stat().st_size > 0 and endpoint.exists())
         ep = json.loads(endpoint.read_text())
-        assert launch.read_text() == ep["url"] + "/#token=" + ep["token"], "wrong launch destination"
+        assert launch.read_text() == ep["url"] + "/#token=" + ep["token"], (
+            "wrong launch destination"
+        )
         launch.unlink()
         return ep
 
@@ -162,16 +168,27 @@ def exercise(options, root, browser):
         if is_bundle:
             assert start() == ep, "reopening app replaced the service"
         page = browser.new_page(
-            viewport={"width": 1360, "height": 900}, locale="en-US", reduced_motion="reduce"
+            viewport={"width": 1360, "height": 900},
+            locale="en-US",
+            reduced_motion="no-preference",
+            color_scheme=options.color_scheme,
         )
         page.set_default_timeout(7000)
         page.on("pageerror", lambda error: errors.append(error.name))
         page.on("request", lambda request: requests.append(request.url.split("#")[0]))
         page.goto(ep["url"] + "/#token=" + ep["token"])
-        expect(page.locator(".desktop-launch" if sys.platform == "darwin" else ".first-run")).to_be_visible()
+        expect(
+            page.locator(".desktop-launch" if sys.platform == "darwin" else ".first-run")
+        ).to_be_visible()
         assert "#" not in page.url
         assert all(ep["token"] not in x for x in requests)
         assert all(x.startswith(ep["url"] + "/") for x in requests)
+        html = page.locator("html")
+        system = options.color_scheme
+        opposite = "light" if system == "dark" else "dark"
+        expect(html).to_have_attribute("data-theme", system)
+        defaults = {"theme": "system", "text_size": "standard", "reduce_motion": False}
+        assert initial["appearance"] == defaults
         screenshot("01-workspace")
         if options.inline:
             page.fill("#title", "Inline test")
@@ -186,8 +203,77 @@ def exercise(options, root, browser):
         page.fill("#title", "Unsubmitted draft")
         page.fill("#prompt", "Draft stays here")
         page.select_option("#mode", "read")
+        page.focus("#prompt")
+        page.evaluate("document.querySelector('#prompt').setSelectionRange(1,5)")
+        page.emulate_media(color_scheme=opposite)
+        expect(html).to_have_attribute("data-theme", opposite)
+        expect(page.locator("#prompt")).to_be_focused()
+        assert page.locator("#prompt").evaluate("e=>[e.selectionStart,e.selectionEnd]") == [1, 5]
         go("settings")
+        status = page.locator("#display-status")
+        radios = page.get_by_role("group", name="Theme").get_by_role("radio")
+        expect(radios).to_have_count(3)
+        expect(radios.nth(0)).to_be_checked()
+        radios.nth(0).focus()
+        page.keyboard.press("ArrowRight")
+        expect(radios.nth(1)).to_be_checked()
+        page.keyboard.press("ArrowRight")
+        expect(radios.nth(2)).to_be_checked()
+        expect(radios.nth(2)).to_be_focused()
+        page.emulate_media(color_scheme="light")
+        expect(html).to_have_attribute("data-theme", "dark")
+        expect(status).to_have_text("Saved in this profile")
+        assert api("state")["appearance"]["theme"] == "dark"
+        radios.nth(1).check()
+        page.emulate_media(color_scheme="dark")
+        expect(html).to_have_attribute("data-theme", "light")
+        page.locator("#text-size").select_option("large")
+        expect(html).to_have_attribute("data-text-size", "large")
+        page.locator("#text-size").select_option("larger")
+        page.locator("#reduce-motion").check()
+        expect(status).to_have_text("Saved in this profile")
+        custom = {"theme": "light", "text_size": "larger", "reduce_motion": True}
+        assert api("state")["appearance"] == custom
+        assert (
+            page.locator(".btn").first.evaluate("e=>getComputedStyle(e).transitionDuration") == "0s"
+        )
+        assert page.evaluate("getComputedStyle(document.documentElement).fontSize") == "20px"
+        # A fresh tab reads the profile before loading any workspace data.
+        other = browser.new_page(color_scheme="dark", reduced_motion="no-preference")
+        other.goto(ep["url"] + "/#token=" + ep["token"])
+        expect(other.locator("#title")).to_be_visible()
+        expect(other.locator("html")).to_have_attribute("data-theme", "light")
+        expect(other.locator("html")).to_have_attribute("data-text-size", "larger")
+        other.locator(".nav [data-page=settings]").click()
+        other.locator("#reset-appearance").click()
+        expect(other.locator("#display-status")).to_have_text("Saved in this profile")
+        other.close()
+        expect(radios.nth(0)).to_be_checked(timeout=7000)
+        expect(html).to_have_attribute("data-theme", "dark")
+        page.emulate_media(color_scheme=system, reduced_motion="reduce")
+        expect(html).to_have_attribute("data-theme", system)
+        expect(page.locator("#reduce-motion")).to_be_disabled()
+        expect(page.locator("#reduce-motion")).to_be_checked()
+        page.emulate_media(reduced_motion="no-preference")
+        expect(page.locator("#reduce-motion")).not_to_be_checked()
+        expect(html).to_have_attribute("data-reduce-motion", "false")
+        # Unwritable profile. Restore the previous choice and keep the draft.
+        page.route(
+            "**/api/appearance",
+            lambda route: route.fulfill(status=400, json={"error": "fixture save failed"}),
+        )
+        radios.nth(2).click()
+        expect(status).to_contain_text("Previous settings restored")
+        expect(radios.nth(0)).to_be_checked()
+        page.unroute("**/api/appearance")
+        page.locator("#reset-appearance").click()
+        expect(status).to_have_text("Saved in this profile")
+        assert api("state")["appearance"] == defaults
         go("bridge")
+        print(
+            "PASS system changes, both overrides, keyboard, rapid updates, larger text, reset, reduced motion, cross-tab sync, save failure and editor selection",
+            flush=True,
+        )
         expect(page.locator("#title")).to_have_value("Unsubmitted draft")
         expect(page.locator("#prompt")).to_have_value("Draft stays here")
         expect(page.locator("#mode")).to_have_value("read")
@@ -343,7 +429,9 @@ def exercise(options, root, browser):
         expect(feedback).to_contain_text("cancelled")
         expect(page.locator("#root")).to_have_value(str(workspace))
         page.unroute("**/api/workspace-input", cancel)
-        page.route("**/api/workspace-input", lambda route: route.fulfill(json={"path": str(workspace)}))
+        page.route(
+            "**/api/workspace-input", lambda route: route.fulfill(json={"path": str(workspace)})
+        )
         page.fill("#root", "")
         page.locator("#browse-folder").click()
         expect(page.locator("#root")).to_have_value(str(workspace))
@@ -381,7 +469,10 @@ def exercise(options, root, browser):
                 wait_for(lambda: not api("state")["busy"])
                 assert api("state")["goals"][-1]["messages"] == before
                 page.locator("[data-action=local-model]").click()
-                print("PASS offline size limit, private child, cancellation, no message sent", flush=True)
+                print(
+                    "PASS offline size limit, private child, cancellation, no message sent",
+                    flush=True,
+                )
             else:
                 page.select_option("#model-service", options.local_server)
                 page.locator("#list-models").click()
@@ -412,10 +503,13 @@ def exercise(options, root, browser):
             )
         compose.fill("Keep this draft.")
         page.evaluate("document.querySelector('#compose').setSelectionRange(3,7)")
+        page.emulate_media(color_scheme=opposite)
+        expect(html).to_have_attribute("data-theme", opposite)
         api("message", {"goal_id": gid, "body": "Polling fixture"})
         expect(page.locator(".feed")).to_contain_text("Polling fixture", timeout=7500)
         expect(compose).to_be_focused()
         assert compose.evaluate("e=>[e.selectionStart,e.selectionEnd]") == [3, 7]
+        page.emulate_media(color_scheme=system)
         page.reload()
         expect(compose).to_have_value("Keep this draft.")
         compose.focus()
@@ -425,6 +519,10 @@ def exercise(options, root, browser):
         go("settings")
         screenshot("08-settings")
         page.fill("#settings-form [name=limit]", "95")
+        page.locator("#text-size").select_option("large")
+        expect(status).to_have_text("Saved in this profile")
+        page.locator("#reset-appearance").click()
+        expect(status).to_have_text("Saved in this profile")
         page.locator("#help-toggle").click()
         expect(page.locator("#settings-form [name=limit]")).to_have_value("95")
         page.locator("#settings-form .btn.dark").click()
@@ -435,13 +533,21 @@ def exercise(options, root, browser):
         expect(page.locator("[data-action=team-stop]")).to_be_visible()
         wait_for(
             lambda: all(
-                a["status"] == "running" for a in api("state")["goals"][-1]["team"]["agents"].values()
+                a["status"] == "running"
+                for a in api("state")["goals"][-1]["team"]["agents"].values()
             )
         )
-        expect(page.locator(".agent-status").filter(has_text="Running from L-Bridge")).to_have_count(
-            2, timeout=8000
-        )
+        expect(
+            page.locator(".agent-status").filter(has_text="Running from L-Bridge")
+        ).to_have_count(2, timeout=8000)
         screenshot("09-running")
+        run = api("state")["goals"][-1]["team"]
+        api("appearance", {"theme": opposite})
+        expect(html).to_have_attribute("data-theme", opposite, timeout=7000)
+        again = api("state")["goals"][-1]["team"]
+        assert run["id"] == again["id"] and again["status"] == "running"
+        api("appearance", {"theme": "system"})
+        expect(html).to_have_attribute("data-theme", system, timeout=7000)
         page.locator("[data-action=team-stop]").click()
         wait_for(lambda: not api("state")["busy"])
         expect(page.locator("[data-action=team-continue]")).to_be_visible()
@@ -451,11 +557,21 @@ def exercise(options, root, browser):
             page.locator("[data-action=export]").click()
         exported = json.loads(download.value.path().read_text())
         assert exported["id"] == gid and ep["token"] not in json.dumps(exported)
+        assert "appearance" not in exported
+        go("settings")
+        page.locator("#text-size").select_option("larger")
+        expect(status).to_have_text("Saved in this profile")
         for width in [1024, 800, 700, 390, 320]:
             page.set_viewport_size({"width": width, "height": 810})
             for view in ["runners", "connections", "settings", "bridge"]:
                 go(view)
-                assert page.evaluate("document.documentElement.scrollWidth<=innerWidth"), (width, view)
+                assert page.evaluate("document.documentElement.scrollWidth<=innerWidth"), (
+                    width,
+                    view,
+                )
+        go("settings")
+        page.locator("#reset-appearance").click()
+        expect(status).to_have_text("Saved in this profile")
         assert not errors, errors
         if issues:
             print(json.dumps(issues, indent=2))
@@ -481,7 +597,11 @@ def exercise(options, root, browser):
         if sys.platform == "darwin":
             wait_for(lambda: child_exited(child))
             second.close()
-            kind = "offline model" if options.local_model and options.local_server == "builtin" else "sign-in"
+            kind = (
+                "offline model"
+                if options.local_model and options.local_server == "builtin"
+                else "sign-in"
+            )
             print("PASS shutdown reaped pending", kind, "from another tab", flush=True)
         saved = json.loads((profile / "state.json").read_text())
         assert saved["goals"][-1]["limit"] == 95 and saved["settings"]["rounds"] == 3
@@ -492,7 +612,9 @@ def exercise(options, root, browser):
         print("PASS", initial["version"], initial["commit"], flush=True)
     finally:
         if endpoint.exists():
-            subprocess.run([binary, "--stop", "--data-dir", profile], capture_output=True, timeout=14)
+            subprocess.run(
+                [binary, "--stop", "--data-dir", profile], capture_output=True, timeout=14
+            )
         if process is not None:
             process.wait(timeout=6)
 
@@ -509,6 +631,7 @@ if __name__ == "__main__":
         "--inline", action="store_true", help="Test the first goal in a separate clean profile"
     )
     parser.add_argument("--axe", type=Path)
+    parser.add_argument("--color-scheme", choices=["light", "dark"], default="light")
     parser.add_argument("--browser", choices=["chrome", "webkit", "firefox"], default="chrome")
     parser.add_argument(
         "--local-server", choices=["llamacpp", "lmstudio", "ollama", "builtin"], default="llamacpp"

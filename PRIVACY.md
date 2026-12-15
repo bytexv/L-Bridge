@@ -4,6 +4,7 @@
 
 The candidate stores its own data in the operating system's user configuration directory under `L-Bridge RC`. Settings shows the exact path. `LBRIDGE_HOME` or `--data-dir` overrides it. Keep the profile outside shared folders and source control.
 
+- `appearance.json` holds the profile’s theme, text size and motion choice. The browser gets these display preferences with the initial local page. They stay separate from project snapshots and exports.
 - `state.json` contains goals, settings, workspace paths, runner history, messages, summaries and task evidence. `state.json.bak` holds the previous valid snapshot. An update can create additional local backups.
 - `workspaces` contains new project folders. A folder you select already exists independently. External tool receipts may include images and private output.
 - `endpoint.json` is the private connection record for the running service. It contains a random bearer token. The app passes it to a browser in the initial URL fragment, then removes the fragment from the address bar. Reopen the app if the tab loses its connection. Keep launch links, profile files and screenshots of credentials private.

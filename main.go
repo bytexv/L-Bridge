@@ -17,6 +17,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -371,6 +372,32 @@ func (app *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Method not allowed", 405)
 		return
 	}
+	if r.URL.Path == "/" {
+		// Resolve the palette before the browser paints, including on a new port.
+		// Only these fixed HTML attributes can be selected by profile data.
+		index, err := web.ReadFile("web/index.html")
+		if err != nil {
+			http.Error(w, "Dashboard unavailable", http.StatusInternalServerError)
+			return
+		}
+		app.s.mu.Lock()
+		prefs := app.s.appearance
+		app.s.mu.Unlock()
+		page := string(index)
+		if prefs.valid() {
+			page = strings.NewReplacer(
+				`data-appearance="system"`, `data-appearance="`+prefs.Theme+`"`,
+				`data-text-size="standard"`, `data-text-size="`+prefs.TextSize+`"`,
+				`data-reduce-motion="false"`, `data-reduce-motion="`+strconv.FormatBool(prefs.ReduceMotion)+`"`,
+			).Replace(page)
+			if prefs.Theme != "system" {
+				page = strings.Replace(page, `content="light dark"`, `content="`+prefs.Theme+`"`, 1)
+			}
+		}
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		http.ServeContent(w, r, "index.html", time.Time{}, strings.NewReader(page))
+		return
+	}
 	files, _ := fs.Sub(web, "web")
 	http.FileServer(http.FS(files)).ServeHTTP(w, r)
 }
@@ -403,11 +430,16 @@ func (app *App) ui(r *http.Request, a M) (any, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	switch r.URL.Path {
+	case "/api/appearance":
+		if r.Method != http.MethodPost {
+			return nil, errors.New("POST required")
+		}
+		return s.updateAppearance(a)
 	case "/api/state":
 		if r.Method != "GET" {
 			break
 		}
-		b, _ := json.Marshal(M{"commit": buildCommit, "offline_review": s.runtime.local.offline != "", "provider_modes": M{"claude": s.runtime.providers.status("claude"), "chatgpt": s.runtime.providers.status("chatgpt")}, "busy": s.runtime.busy() || s.runtime.hub.busy() || activeCommands(), "version": version, "goals": s.state.Goals, "data_dir": s.dir, "platform": runtime.GOOS, "executable": executablePath(), "settings": s.state.Settings, "mcp_status": s.runtime.hub.snapshot()})
+		b, _ := json.Marshal(M{"commit": buildCommit, "appearance": s.appearance, "offline_review": s.runtime.local.offline != "", "provider_modes": M{"claude": s.runtime.providers.status("claude"), "chatgpt": s.runtime.providers.status("chatgpt")}, "busy": s.runtime.busy() || s.runtime.hub.busy() || activeCommands(), "version": version, "goals": s.state.Goals, "data_dir": s.dir, "platform": runtime.GOOS, "executable": executablePath(), "settings": s.state.Settings, "mcp_status": s.runtime.hub.snapshot()})
 		return json.RawMessage(b), nil
 	case "/api/create":
 		if r.Method != "POST" {

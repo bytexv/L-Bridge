@@ -1,5 +1,6 @@
 # L-Bridge 0.5.0-rc.1 — unpublished preview
 
+- Match the device theme automatically, or select Light or Dark in Settings. Adjust text size and motion independently of your goals. Display preferences follow the local profile across tabs and restarts.
 - Start directly in a goal editor. Review text files from Open text or drag and drop. Select an existing workspace through Browse or an absolute path.
 - Use keyboard-accessible views, task evidence and summaries without losing a draft or cursor when new messages arrive.
 - Open Claude and Codex desktop apps independently or together and send a manual MCP starter. Managed runs still use the official CLI programs.

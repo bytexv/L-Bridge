@@ -309,3 +309,103 @@ func TestPauseCancelsRunningCommand(t *testing.T) {
 		t.Fatal("pause state lost")
 	}
 }
+
+func TestAppearanceProfileAndInitialPaint(t *testing.T) {
+	s, g := fixture(t)
+	app := &App{s: s, endpoint: Endpoint{URL: "http://127.0.0.1:48471", Token: "fixture-token"}}
+	request := func(method, path, body string, auth bool, want int) string {
+		t.Helper()
+		r := httptest.NewRequest(method, app.endpoint.URL+path, strings.NewReader(body))
+		if auth {
+			r.Header.Set("Authorization", "Bearer "+app.endpoint.Token)
+		}
+		w := httptest.NewRecorder()
+		app.ServeHTTP(w, r)
+		if w.Code != want || w.Header().Get("Cache-Control") != "no-store" {
+			t.Fatalf("%s %s: got %d, want %d, uncached", method, path, w.Code, want)
+		}
+		return w.Body.String()
+	}
+	before, err := os.ReadFile(filepath.Join(s.dir, "state.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	unchanged := s.changed
+	original := request("GET", "/", "", false, 200)
+	if !strings.Contains(original, `data-appearance="system"`) || !strings.Contains(original, `content="light dark"`) {
+		t.Fatal("missing system appearance before launch")
+	}
+	request("POST", "/api/appearance", `{"theme":"dark"}`, false, 401)
+	request("GET", "/api/appearance", "", true, 400)
+	for _, b := range []string{`{}`, `{"theme":null}`, `{"theme":"auto"}`, `{"theme":" dark "}`, `{"text_size":2}`, `{"reduce_motion":"false"}`, `{"theme":"dark","extra":true}`} {
+		request("POST", "/api/appearance", b, true, 400)
+	}
+	if got := request("GET", "/", "", false, 200); got != original {
+		t.Fatal("rejected change affected appearance")
+	}
+	request("POST", "/api/appearance", `{"theme":"dark"}`, true, 200)
+	request("POST", "/api/appearance", `{"text_size":"larger","reduce_motion":true}`, true, 200)
+	var payload struct {
+		Appearance Appearance `json:"appearance"`
+	}
+	if err = json.Unmarshal([]byte(request("GET", "/api/state", "", true, 200)), &payload); err != nil {
+		t.Fatal(err)
+	}
+	want := Appearance{Theme: "dark", TextSize: "larger", ReduceMotion: true}
+	if payload.Appearance != want {
+		t.Fatal("edits from separate controls were not merged")
+	}
+	reopened, err := newStore(s.dir)
+	if err != nil || reopened.appearance != want {
+		t.Fatal("display choice not restored on restart", err)
+	}
+	app.s = reopened
+	app.endpoint.URL = "http://127.0.0.1:48472"
+	next := request("GET", "/", "", false, 200)
+	for _, mark := range []string{`data-appearance="dark"`, `data-text-size="larger"`, `data-reduce-motion="true"`, `content="dark"`, `src="/appearance.js"`} {
+		if !strings.Contains(next, mark) {
+			t.Fatal("missing before paint", mark)
+		}
+	}
+	if strings.Index(next, "/appearance.js") > strings.Index(next, "/style.css") || strings.Contains(next, app.endpoint.Token) || strings.Contains(next, g.Title) {
+		t.Fatal("incorrect first paint or private page content")
+	}
+	if b := request("HEAD", "/", "", false, 200); b != "" {
+		t.Fatal("HEAD returned a body")
+	}
+	request("POST", "/api/appearance", `{"theme":"system","text_size":"standard","reduce_motion":false}`, true, 200)
+	if got := request("GET", "/", "", false, 200); got != original {
+		t.Fatal("reset did not restore all display defaults")
+	}
+	after, err := os.ReadFile(filepath.Join(s.dir, "state.json"))
+	if err != nil || string(before) != string(after) || unchanged != s.changed {
+		t.Fatal("appearance changed a goal, runner setting or sync signal")
+	}
+}
+
+func TestAppearanceCorruptionAndSaveFailure(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "appearance.json")
+	for _, raw := range []string{`null`, `not JSON`, `{"theme":"dark","text_size":"tiny"}`, `{"theme":"\\"><script>"}`} {
+		if err := os.WriteFile(path, []byte(raw), 0600); err != nil {
+			t.Fatal(err)
+		}
+		s, err := newStore(dir)
+		if err != nil || s.appearance != (Appearance{Theme: "system", TextSize: "standard"}) {
+			t.Fatal("invalid settings must not prevent a clean launch", err)
+		}
+	}
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(path, 0700); err != nil {
+		t.Fatal(err)
+	}
+	s, err := newStore(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = s.updateAppearance(M{"theme": "dark"}); err == nil || s.appearance.Theme != "system" {
+		t.Fatal("unsaved choice was accepted")
+	}
+}

@@ -6,6 +6,17 @@ Extract the package and keep the app in a stable location. Open **L-Bridge RC.ap
 
 The first screen is an editable goal. **View sample** creates a read-only example. To work on your own project, use the plus beside Goals or **New goal**. Choose a test folder while you try the candidate. It has a separate local profile by default.
 
+### Appearance
+
+Open **Settings → Appearance** at any time, even before creating a goal.
+
+- **System** follows the light or dark preference reported by your browser. A change takes effect while the app is open. Choose **Light** or **Dark** to override it.
+- **Text size** offers Standard, Large and Extra large. Your browser zoom still works.
+- **Reduce motion** turns off transitions. If your device already requests less motion, L-Bridge honors it automatically.
+- **Reset appearance** restores System, Standard text and the device motion preference. It leaves goals, accounts and permissions alone.
+
+Use Tab to reach the theme choices and the arrow keys to switch. Edits take effect immediately. Other tabs using this profile pick them up on refresh. If a change cannot be saved, L-Bridge restores the last saved choice and shows a message.
+
 ### Text and folders
 
 - Type the instructions, select **Open text**, or drop one UTF-8 document on the instructions field or drop area. Plain text and Markdown work. The full instructions must fit in 32,000 bytes. Review the draft after importing. Choosing the same unedited text twice leaves one copy.

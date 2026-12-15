@@ -29,9 +29,12 @@ Install Playwright for Python, Chrome and a local copy of axe-core. A POSIX brow
 ```sh
 python3 scripts/gui_smoke.py '/path/to/L-Bridge RC.app' --inline
 python3 scripts/gui_smoke.py '/path/to/L-Bridge RC.app' --screenshots ./captures --axe /path/to/axe.min.js
+python3 scripts/gui_smoke.py '/path/to/L-Bridge RC.app' --color-scheme dark --screenshots ./dark --axe /path/to/axe.min.js
 ```
 
 The suite exercises the actual dashboard, Open text chooser, simulated drop events, cancellation, invalid and duplicate data, checked folder paths, keyboard navigation, drafts across polling and reload, browser-only resources, mock handoff and login, start and stop, transcript export and shutdown. It checks the selected WCAG A/AA rules automatically on captured screens. This is not a complete manual accessibility audit. Picker replies, desktop launch responses and the sign-in UI are simulated. The tests do not drive personal desktop chats.
+
+The full suite follows simulated system changes, checks both manual overrides, changes text size and motion, synchronizes two tabs, rejects a failed save and resets the display. It checks a draft selection, a running task and unsaved workspace settings during those changes. The Go tests reopen a saved profile on another port and verify first paint, invalid data and failed writes.
 
 Optional tests use explicit fixtures.
 

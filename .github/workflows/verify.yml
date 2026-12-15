@@ -50,6 +50,7 @@ jobs:
       - name: Check JavaScript
         run: |
           node --check web/app.js
+          node --check web/appearance.js
           node --check web/team.js
           node --check web/help.js
           node --check web/connections.js
