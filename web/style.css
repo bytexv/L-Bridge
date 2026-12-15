@@ -18,3 +18,103 @@
 .goal-progress{max-width:none;margin:18px 0;padding:18px 24px}.goal-progress h3{margin:0}.goal-progress progress{display:block;width:100%;height:12px;margin:14px 0;accent-color:#657a1d}.goal-progress .note{margin:0}
 
 #connection-notice:not([hidden]){position:sticky;top:0;z-index:9;display:flex;align-items:center;justify-content:center;gap:1rem;padding:.65rem 1rem;background:#ffedce;color:#352915;font-size:.9rem}
+
+/* Harbor palette and compact workspace layout */
+:root {
+  --paper:#f5f7f6; --ink:#142e35; --muted:#52656a; --line:#d6dfde;
+  --green:#006756; --lime:#d4f2e8; --orange:#c64b21; --radius:12px;
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+}
+.skip {position:fixed;left:12px;top:-100px;background:white;padding:12px;z-index:20}
+.skip:focus {top:12px}
+:focus-visible {outline:3px solid #be481b;outline-offset:3px}
+#goal-view:focus-visible {outline-offset:-4px}
+.sidebar {background:#102c34;color:white;overflow-y:auto}
+.sidebar :focus-visible {outline-color:#ffaf85;outline-offset:-3px}
+.brand {letter-spacing:-.8px;font-weight:680}
+.brand small {color:#b9d0d3;border-color:#446067}
+.nav button,.goal-link,.empty-goals,.side-bottom {color:#c3d5d7;font-size:14px}
+.nav button.active,.goal-link.active {color:#fff;background:#254a50;box-shadow:inset 3px 0 #80dbc5}
+.nav button:hover,.goal-link:hover {background:#32595e;color:white}
+.side-label,.side-bottom small,.side-label button {color:#abc2c5}
+.side-label {font-size:11px;letter-spacing:1px}
+.side-bottom {border-color:#335259}
+.side-bottom small,.footer-note,.compose-note,.summary small,.field small,.help-setting small,.note {font-size:12px}
+.topbar {height:68px;background:white}
+.top-right {display:flex;gap:12px;align-items:center}
+.search,.quick-guide {font-size:13px;background:white;color:var(--muted)}
+.content {max-width:1280px;padding:clamp(20px,3vw,44px);overflow-wrap:anywhere}
+h1,.page-heading h1 {font-size:clamp(26px,2.6vw,34px);letter-spacing:-1px}
+h2 {font-size:22px;letter-spacing:-.6px}
+.eyebrow,.section-label {font-size:11px;color:#29665e;letter-spacing:1.3px}
+.actions,.panel-top,.page-heading,.topbar,.modal-actions {flex-wrap:wrap;max-width:none}
+.actions {flex-shrink:1;justify-content:flex-start}
+.page-heading {align-items:center}
+.page-heading .actions {gap:10px}
+.page-heading .subtext,.subtext,.settings-block p,.summary p,.field input,.field textarea,.field select,.dialog-subtitle,.settings-row,.msg-body {font-size:14px;line-height:1.55}
+.btn,.field label,.tab,.agent-info p,.agent-status,.settings-row select,.settings-row input,.metric-line,.empty p {font-size:13px}
+.btn {padding:10px 15px;border-radius:8px}
+.btn:hover {transform:none;background:#eff6f4;border-color:#9ebcb5}
+.btn.dark,.team-start {background:#006757;border-color:#006757;color:white}
+.btn.dark:hover,.team-start:hover {background:#005246}
+.btn.small {font-size:12px}
+.btn[data-action=team-stop] {background:#a83822;border-color:#a83822}
+.footer-note,.compose-note {color:var(--muted)}
+.summary {background:#e1f2ee;border-color:#c7e7df}
+.summary p,.summary small {color:#255349}
+.settings-block,.connect-card {max-width:none;border-radius:var(--radius);min-width:0}
+.settings-block>p {max-width:80ch}
+.settings-block h2 {margin:6px 0}
+.connect-grid {gap:16px}
+.connect-card .actions {gap:6px}
+.connect-card a,.settings-block a {font-size:13px;color:var(--green);text-decoration:underline}
+.panel-top {gap:12px;padding:14px 18px}
+.tabs {flex-wrap:wrap;gap:16px}
+.tab.active:after {bottom:-4px;background:var(--green)}
+.tab.active {color:var(--green)}
+dialog {width:min(620px,calc(100% - 24px));max-width:none;max-height:94vh;border-radius:14px}
+dialog::backdrop {background:#09252d88}
+.field input,.field select,.field textarea,.settings-row input,.settings-row select {min-width:0;max-width:100%;background:white;border-color:#a9bbba}
+.field {min-width:0;margin:13px 0}
+.dialog-status,#input-feedback {color:#87391c;font-size:13px}
+.dialog-status {position:sticky;bottom:0;background:#fff3e5;padding:10px}
+.input-drop {display:flex;gap:9px;align-items:center;flex-wrap:wrap;border:1px dashed #719c95;padding:10px;background:#f2f8f6;border-radius:9px;font-size:13px}
+.input-drop.dragging {outline:3px solid var(--green);background:#cfede6}
+#input-feedback:empty {display:none}
+.first-run {display:grid;grid-template-columns:1fr 45%;background:#e2efeb;border-radius:16px;overflow:hidden;align-items:center}
+.first-run>div {padding:clamp(24px,3vw,48px) 0 clamp(24px,3vw,48px) clamp(24px,3vw,48px)}
+.first-run svg[viewBox="0 0 440 252"] {width:100%;align-self:end;display:block}
+.first-run h1 {font-size:clamp(30px,3.3vw,46px);letter-spacing:-1.6px;font-weight:680}
+.first-run p {max-width:46ch;font-size:16px;line-height:1.55;color:#365556;margin:14px 0 25px}
+.first-run .actions {gap:12px}
+.routes {margin:30px 0 20px}
+.routes h2 {margin:0 0 13px}
+.routes button {width:100%;padding:19px 12px;display:flex;gap:18px;border-top:1px solid #cddbd9;align-items:center;text-align:left}
+.routes button:last-child {border-bottom:1px solid var(--line)}
+.routes button svg {flex-shrink:0;color:var(--green)}
+.routes button span {flex:1}
+.routes button:hover {background:#e8f0ee}
+.routes small {display:block;color:var(--muted);margin-top:6px;font-size:14px;line-height:1.5}
+@media(max-width:1000px) {
+  .first-run {grid-template-columns:1fr 38%}
+  .connect-grid,.body-grid {grid-template-columns:minmax(0,1fr)}
+  .panel,.rail,.rail-card,.bridge-row>* {min-width:0}
+  .settings-row,.modal-actions {flex-wrap:wrap}
+}
+@media(max-width:760px) {
+  .first-run {grid-template-columns:1fr}
+  .first-run>div {padding:23px 23px 0}
+  .first-run svg[viewBox="0 0 440 252"] {width:70%;margin-left:auto}
+  .topbar {padding:10px 16px;height:auto;gap:8px}
+  .top-right {gap:8px;flex-wrap:wrap}
+  .breadcrumbs {display:none}
+  .search {display:flex}
+  .search .key {display:none}
+  .nav button {font-size:13px}
+  .content,.settings-block,.connect-card,dialog {padding:16px}
+  .panel-top {padding:12px}
+  .tabs {gap:11px}
+  .tab {font-size:12px}
+  .bridge-metrics,.bridge-row,.team-title,.section-label {flex-wrap:wrap;gap:8px}
+  .routes button {padding-inline:4px;gap:12px}
+}
