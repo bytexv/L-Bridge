@@ -82,7 +82,7 @@ const guideSteps = [
   {
     tag: '02 · CONNECTIONS',
     title: 'Choose a workflow',
-    text: 'Use Connections to open desktop apps. For managed runs, follow the setup guides in Team & tools. To review a goal privately on this computer, choose Ask local model.',
+    text: 'Choose Connect my apps and select Claude Desktop, Codex or both. For managed runs, follow the setup guides in Team & tools. To review a goal privately on this computer, choose Ask local model.',
     action: 'You send desktop messages yourself. Start Team launches CLI sessions.',
   },
   {
@@ -128,7 +128,7 @@ const guideSteps = [
   {
     tag: '08 · MAKE IT YOURS',
     title: 'Adjust help and close L-Bridge',
-    text: 'Settings → Learning & help lets you hide the information icons or reopen this guide. Closing the browser tab leaves the service running; use Settings → Stop local bridge to exit. Manual desktop plugin setup remains under Connections. Local coordination does not make model inference local: provider processing, account access and usage limits still apply.',
+    text: 'Settings → Learning & help lets you hide the information icons or reopen this guide. Closing the window leaves the service running; use Settings → Stop local bridge to exit. Manage desktop connections and remove them in Connections. Local coordination does not make model inference local: provider processing, account access and usage limits still apply.',
     action:
       'For troubleshooting and update instructions, the download also includes README.md and TESTING.md.',
   },
@@ -140,7 +140,7 @@ function helpIcon(key) {
     : '';
 }
 function learningSettings() {
-  return `<section class="settings-block"><h3>Learning & help</h3><label class="help-setting"><span><b>Show information icons</b><small>Quick explanations beside the main controls. Saved in this browser.</small></span><input id="help-toggle" type="checkbox" ${helpEnabled ? 'checked' : ''} aria-label="Show information icons"></label><p>New here, or connecting Roblox? The walkthrough covers prompts, runners, permissions, shared tools, usage and reviewing the result.</p><button class="btn dark" type="button" data-action="guide">Open walkthrough ${icon('arrow')}</button></section>`;
+  return `<section class="settings-block"><h3>Learning & help</h3><label class="help-setting"><span><b>Show information icons</b><small>Quick explanations beside the main controls. Applies to this window.</small></span><input id="help-toggle" type="checkbox" ${helpEnabled ? 'checked' : ''} aria-label="Show information icons"></label><p>New here, or connecting Roblox? The walkthrough covers prompts, runners, permissions, shared tools, usage and reviewing the result.</p><button class="btn dark" type="button" data-action="guide">Open walkthrough ${icon('arrow')}</button></section>`;
 }
 function showGuide(step = 0) {
   guideStep = Math.max(0, Math.min(guideSteps.length - 1, step));

@@ -82,10 +82,12 @@ func openBrowser(url string) error {
 }
 func main() {
 	showVersion := flag.Bool("version", false, "Print version and build commit")
+	licenses := flag.Bool("licenses", false, "Print desktop component license notices")
 	mcp := flag.Bool("mcp", false, "Run the MCP stdio adapter")
 	agent := flag.String("agent", "chatgpt", "Host identity: chatgpt or claude")
 	serve := flag.Bool("serve", false, "Run local bridge service")
-	noOpen := flag.Bool("no-open", false, "Do not open a browser")
+	noOpen := flag.Bool("no-open", false, "Start the service without a window")
+	browser := flag.Bool("browser", false, "Use the default browser instead of the desktop window")
 	restart := flag.Bool("restart", false, "Gracefully stop the recorded bridge and launch this version")
 	update := flag.Bool("update", false, "Check and install the latest Windows GitHub release")
 	stopOnly := flag.Bool("stop", false, "Gracefully stop the recorded local bridge")
@@ -103,6 +105,11 @@ func main() {
 	}
 	if *showVersion {
 		fmt.Println(version, buildCommit)
+		return
+	}
+	if *licenses {
+		data, _ := web.ReadFile("web/notices.txt")
+		fmt.Print(string(data))
 		return
 	}
 	automaticPort := true
@@ -154,26 +161,34 @@ func main() {
 		reportStartupError(err)
 		os.Exit(1)
 	}
-	if found {
-		if !*noOpen {
-			openBrowser(e.URL + "/#token=" + e.Token)
+	// A desktop window and stdio adapters are independent clients. Closing
+	// either must not interrupt a tool call in another host.
+	interactive := !*noOpen && !*serve
+	desktopOS := runtime.GOOS == "darwin" || runtime.GOOS == "windows"
+	if interactive && desktopOS {
+		if !found {
+			args := []string{"--serve", "--no-open", "--data-dir", *dir}
+			if !automaticPort {
+				args = append(args, "--port", fmt.Sprint(*port))
+			}
+			e, err = startServiceProcess(context.Background(), *dir, args)
 		}
-		return
-	}
-	// A Finder launch is short-lived. Leave the service detached so clicking
-	// the .app again opens another tab even when the first one was closed.
-	if runtime.GOOS == "darwin" && !*noOpen && !*serve && strings.Contains(executablePath(), ".app/Contents/MacOS/") {
-		args := []string{"--serve", "--no-open", "--data-dir", *dir}
-		if !automaticPort {
-			args = append(args, "--port", fmt.Sprint(*port))
-		}
-		service, err := startServiceProcess(context.Background(), *dir, args)
 		if err == nil {
-			err = openBrowser(service.URL + "/#token=" + service.Token)
+			if *browser {
+				err = openBrowser(e.URL + "/#token=" + e.Token)
+			} else {
+				err = openDesktop(e, *dir)
+			}
 		}
 		if err != nil {
 			reportStartupError(err)
 			os.Exit(1)
+		}
+		return
+	}
+	if found {
+		if interactive {
+			_ = openBrowser(e.URL + "/#token=" + e.Token)
 		}
 		return
 	}
@@ -219,7 +234,7 @@ func runLocalServer(dir string, port int, show, automaticPort bool) error {
 	}
 	listener, err := listenForService(port, automaticPort)
 	if err != nil {
-		return fmt.Errorf("%w: cannot listen on 127.0.0.1:%d.\n\nClosing the browser tab does not stop L-Bridge. Close connected hosts and restart the bridge. You can also reopen the running bridge and choose Settings > Stop local bridge.\n\nIf another application owns this port, leave it running and start L-Bridge with --port followed by an unused port number.\n\nDetails: %v", errPortInUse, port, err)
+		return fmt.Errorf("%w: cannot listen on 127.0.0.1:%d.\n\nClosing the window leaves L-Bridge running. Close connected hosts and restart the bridge. You can also reopen the running bridge and choose Settings > Stop local bridge.\n\nIf another application owns this port, leave it running and start L-Bridge with --port followed by an unused port number.\n\nDetails: %v", errPortInUse, port, err)
 	}
 	defer listener.Close()
 	s, err := newStore(dir)
@@ -278,15 +293,20 @@ func runLocalServer(dir string, port int, show, automaticPort bool) error {
 }
 
 type App struct {
-	requests sync.RWMutex
-	draining atomic.Bool
-	s        *Store
-	endpoint Endpoint
-	shutdown func()
+	claudeSeen  atomic.Int64
+	codexSeen   atomic.Int64
+	setupMu     sync.Mutex
+	windowLoads atomic.Uint64
+	requests    sync.RWMutex
+	draining    atomic.Bool
+	s           *Store
+	endpoint    Endpoint
+	shutdown    func()
 }
 
 func (app *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("X-LBridge-Version", version)
+	w.Header().Set("X-LBridge-Profile-Lock", "1")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("Referrer-Policy", "no-referrer")
 	w.Header().Set("Cache-Control", "no-store")
@@ -307,7 +327,7 @@ func (app *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			scope, scoped = app.s.runtime.scope(strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer "))
 		}
 		if !master && (!scoped || r.URL.Path != "/rpc" || r.Method != "POST") {
-			http.Error(w, "Open L-Bridge from the executable to connect this browser.", 401)
+			http.Error(w, "Reopen L-Bridge to connect this window.", 401)
 			return
 		}
 		if r.Method != "GET" && r.Method != "POST" {
@@ -414,6 +434,31 @@ func apiError(w http.ResponseWriter, err error) {
 }
 func (app *App) ui(r *http.Request, a M) (any, error) {
 	s := app.s
+	if r.URL.Path == "/api/desktop-apps" && r.Method == "POST" {
+		return discoverDesktop(r.Context()), nil
+	}
+	if r.URL.Path == "/api/desktop-presence" && r.Method == "POST" {
+		switch str(a, "agent") {
+		case "chatgpt":
+			app.codexSeen.Store(time.Now().Unix())
+		case "claude":
+			app.claudeSeen.Store(time.Now().Unix())
+		default:
+			return nil, errors.New("unknown desktop host")
+		}
+		return M{"ok": true}, nil
+	}
+	if r.URL.Path == "/api/desktop-setup" && r.Method == "POST" {
+		return app.desktopSetup(a)
+	}
+	// Diagnostic only. A successful first render in an embedded window
+	// acknowledges the authenticated round trip. Keep no device or user data.
+	if r.URL.Path == "/api/desktop-window" {
+		if r.Method == "POST" {
+			app.windowLoads.Add(1)
+		}
+		return M{"loads": app.windowLoads.Load()}, nil
+	}
 	if r.URL.Path == "/api/local-model" && r.Method == "POST" {
 		return app.localModel(r, a)
 	}
@@ -446,7 +491,14 @@ func (app *App) ui(r *http.Request, a M) (any, error) {
 		if r.Method != "GET" {
 			break
 		}
-		b, _ := json.Marshal(M{"commit": buildCommit, "appearance": s.appearance, "offline_review": s.runtime.local.offline != "", "provider_modes": M{"claude": s.runtime.providers.status("claude"), "chatgpt": s.runtime.providers.status("chatgpt")}, "busy": s.runtime.busy() || s.runtime.hub.busy() || activeCommands(), "version": version, "goals": s.state.Goals, "data_dir": s.dir, "platform": runtime.GOOS, "executable": executablePath(), "settings": s.state.Settings, "mcp_status": s.runtime.hub.snapshot()})
+		cutoff := time.Now().Unix() - 25
+		b, _ := json.Marshal(M{
+			"desktop_recent": M{"claude": app.claudeSeen.Load() > cutoff, "chatgpt": app.codexSeen.Load() > cutoff},
+			"commit":         buildCommit, "appearance": s.appearance, "offline_review": s.runtime.local.offline != "",
+			"provider_modes": M{"claude": s.runtime.providers.status("claude"), "chatgpt": s.runtime.providers.status("chatgpt")},
+			"busy":           s.runtime.busy() || s.runtime.hub.busy() || activeCommands(), "version": version, "goals": s.state.Goals,
+			"data_dir": s.dir, "platform": runtime.GOOS, "executable": executablePath(), "settings": s.state.Settings, "mcp_status": s.runtime.hub.snapshot(),
+		})
 		return json.RawMessage(b), nil
 	case "/api/create":
 		if r.Method != "POST" {

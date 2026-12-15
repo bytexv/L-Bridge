@@ -122,7 +122,8 @@ def package_mac(project, output, assets=None):
                     "CFBundleShortVersionString": version.split("-")[0],
                     "CFBundleVersion": version.split("-")[0],
                     "LBridgeBuild": {"version": version, "commit": commit},
-                    "LSUIElement": True,
+                    "LSMinimumSystemVersion": "13.0",
+                    "NSHighResolutionCapable": True,
                 }
             )
         )
@@ -138,10 +139,14 @@ def package_mac(project, output, assets=None):
                 shutil.copyfile(item, folder / name)
         (folder / "BUILD.txt").write_text(f"{version} {commit}\n")
         (folder / "START-HERE.txt").write_text(
-            f"L-Bridge {version} for Apple silicon • Unpublished candidate\n\n"
-            "Extract this folder and keep L-Bridge RC.app in a stable location.\n"
-            "Double-click it to open the dashboard in your browser. To quit,\n"
-            "choose Settings → Stop local bridge. Reopening the app opens a tab.\n\n"
+            f"L-Bridge {version} for Apple silicon • Desktop release candidate\n\n"
+            "Move L-Bridge RC.app to Applications and double-click it. Requires macOS 13+.\n"
+            "Choose Connect my apps. Review the selection and click Connect & open.\n"
+            "If an app was already running, save your work, quit it fully and reopen it.\n"
+            "Enable L-Bridge if asked, then start a local chat. No API key needed.\n"
+            "Use Connections to check responses or remove a connection.\n\n"
+            "Closing the window leaves the service available for desktop apps.\n"
+            "Choose Settings → Stop local bridge to stop it.\n\n"
             "This candidate uses its own L-Bridge RC profile. Start with a test folder.\n"
             "Review the folder and access before creating a goal. Desktop handoff is\n"
             "in Connections. For managed runs, use Team & tools. Keys are optional.\n\n"

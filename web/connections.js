@@ -11,7 +11,7 @@ function desktopPanel(compact = false) {
   if (!['darwin', 'windows'].includes(state.platform))
     return '<p class="hint">Open each supported host yourself or use Team &amp; tools for managed CLI runs.</p>';
   return `<section class="desktop-launch" aria-label="Open desktop apps">
-    <div>${compact ? '' : '<h3>Open desktop apps</h3>'}<p>You send the starter in each chat. Codex may appear as ChatGPT.</p></div>
+    <div>${compact ? '<p>Already connected? Open a chat.</p>' : '<h3>Open desktop apps</h3><p>You send the starter in each chat. Codex may appear as ChatGPT.</p>'}</div>
     <div class="actions">
       ${providers.map((p) => `<button type="button" class="btn" data-launch="${p.agent}">${p.app} ${icon('arrow', 14)}</button>`).join('')}
       <button type="button" class="btn" data-launch="both">Open both</button>
@@ -43,7 +43,7 @@ function credentialsPanel() {
       </div>`;
       })
       .join('')}
-    <p class="note">Enter keys only in the masked system dialog. Session access lasts until you stop L-Bridge, even after closing this tab. ${vault ? 'If saving fails, the key stays in memory for this session. After restarting, choose Use saved to authorize it again.' : 'This platform supports session use only with a system password dialog.'}</p>
+    <p class="note">Enter keys only in the masked system dialog. Session access lasts until you stop L-Bridge, even after closing this window. ${vault ? 'If saving fails, the key stays in memory for this session. After restarting, choose Use saved to authorize it again.' : 'This platform supports session use only with a system password dialog.'}</p>
     <p class="key-result" role="status" data-preserve></p>
   </section>`;
 }
@@ -147,7 +147,10 @@ function connections() {
   const g = current();
   return `<div class="page-heading"><div><h1>Desktop connections</h1>
     <p class="subtext">Keep your own chats and tool approvals. L-Bridge shares the selected goal through local MCP.</p></div></div>
+    ${desktopSetupPanel()}
     ${desktopPanel()}
+    <details class="manual-guides" ${['windows','darwin'].includes(state.platform) ? '' : 'open'}>
+    <summary>Manual setup and host guides</summary>
     <div class="connect-grid host-guides">
       ${providers
         .map(({ app, agent }) => {
@@ -165,7 +168,7 @@ function connections() {
         </section>`;
         })
         .join('')}
-    </div>
+    </div></details>
     <section class="settings-block handoff">
       <h3>${g && !g.demo ? 'Hand off “' + esc(g.title) + '”' : 'Choose a goal to hand off'}</h3>
       <p>${g && !g.demo ? 'Paste this starter into each connected chat, review it and send it yourself. Each app controls its own turns and approvals.' : 'Create a goal or select one in the sidebar. The demo cannot accept work.'}</p>

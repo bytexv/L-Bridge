@@ -86,12 +86,17 @@ def exercise(options, root, browser):
 
     def start():
         nonlocal process
-        args = ["--port", "0", "--data-dir", str(profile)]
+        args = ["--browser", "--port", "0", "--data-dir", str(profile)]
         if is_bundle:
             subprocess.run(
                 [
                     "/usr/bin/open",
+                    "-n",
                     "-g",
+                    "--env",
+                    "HOME=" + str(root),
+                    "--env",
+                    "CODEX_HOME=" + str(root / ".codex"),
                     "--env",
                     "LBRIDGE_HOME=" + str(profile),
                     "--env",

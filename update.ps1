@@ -78,7 +78,9 @@ try {
   }
   Move-Item -LiteralPath $download -Destination $target
   $installed = $true
-  $started = Start-Process -FilePath $target -ArgumentList @('--data-dir',('"'+$dataDir+'"')) -PassThru
+  # The service must own the verified endpoint. Its desktop window is a
+  # separate client and may close without ending the service.
+  $started = Start-Process -FilePath $target -ArgumentList @('--serve','--no-open','--data-dir',('"'+$dataDir+'"')) -PassThru
   $healthy = $false
   for ($i=0; $i -lt 40; $i++) {
     Start-Sleep -Milliseconds 500
@@ -91,6 +93,11 @@ try {
     } catch {}
   }
   if (-not $healthy) { throw 'The new version did not become ready. Restoring the previous EXE.' }
+  try {
+    Start-Process -FilePath $target -ArgumentList @('--data-dir',('"'+$dataDir+'"'))
+  } catch {
+    Write-Host 'The service is ready. Reopen L-Bridge.exe to show the window.' -ForegroundColor Yellow
+  }
   Write-Host ('Updated to '+$next+'. Your saved goals are ready. Use Continue task when ready.') -ForegroundColor Green
   Write-Host ('Previous executable: '+$backup)
 } catch {

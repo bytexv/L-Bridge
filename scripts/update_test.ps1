@@ -93,6 +93,8 @@ foreach ($scenario in ($reject + @('stop-refused','wrong-stop-type','owner-chang
     }
     function Start-Process {
       param($FilePath,$ArgumentList,[switch]$Wait,[switch]$PassThru)
+      if ($PassThru -and (($ArgumentList -notcontains '--serve') -or ($ArgumentList -notcontains '--no-open'))) { throw 'Health check must own the service' }
+      if (-not $PassThru -and (($ArgumentList -contains '--serve') -or ($ArgumentList -contains '--no-open'))) { throw 'Window must launch interactively' }
       [IO.File]::WriteAllText($epPath,'{"url":"http://127.0.0.1:12345","pid":999998,"token":"fixture-only"}')
       $testState.starts++
       if ($scenario -in @('rollback','malformed-readiness','wrong-health-type') -and $testState.starts -eq 1) { [IO.File]::WriteAllText((Join-Path $dataDir 'state.json'), 'failed migration') }
@@ -113,7 +115,7 @@ foreach ($scenario in ($reject + @('stop-refused','wrong-stop-type','owner-chang
       if ([IO.File]::ReadAllText((Join-Path $dataDir 'state.json')) -cne '{"goals":[]}') { throw "$scenario changed saved goals" }
       if ($scenario -in $reject -and ($testState.starts -or $testState.stops)) { throw "$scenario stopped or started an app" }
       if ($scenario -in @('stop-refused','wrong-stop-type','owner-change','timeout') -and ($testState.starts -or $testState.stops -ne 1)) { throw "$scenario failed to guard shutdown $($testState.errors)" }
-      if ($scenario -eq 'healthy' -and ($testState.starts -ne 1 -or $testState.stops -ne 1)) { throw 'Healthy update did not stop and restart' }
+      if ($scenario -eq 'healthy' -and ($testState.starts -ne 2 -or $testState.stops -ne 1)) { throw 'Healthy update did not start the service and window' }
       if ($scenario -in @('rollback','malformed-readiness','wrong-health-type') -and ($testState.starts -ne 2 -or $testState.stops -ne 1)) { throw 'Rollback did not restart the previous executable' }
       if ($scenario -in @('healthy','rollback','malformed-readiness','wrong-health-type') -and -not (Test-Path (Join-Path $dataDir 'state.before-update.json'))) { throw 'Missing pre-update backup' }
       if (@(Get-ChildItem $root -Directory -Filter '.lbridge-update-*').Count) { throw 'Staging directory leaked' }

@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"crypto/sha256"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -68,6 +69,54 @@ func desktop(ctx context.Context, agent string) error {
 	}
 	cmd.Env = withoutProviderKeys(os.Environ())
 	return cmd.Run()
+}
+
+// Ask only for these two apps, on demand. No host is opened, controlled
+// or queried about its account, windows or documents during discovery.
+func discoverDesktop(parent context.Context) M {
+	ctx, cancel := context.WithTimeout(parent, 6*time.Second)
+	defer cancel()
+	result := M{"chatgpt": "unknown", "claude": "unknown"}
+	var cmd *exec.Cmd
+	switch runtime.GOOS {
+	case "darwin":
+		cmd = exec.CommandContext(ctx, "/usr/bin/osascript", "-l", "JavaScript", "-e", `
+ObjC.import("AppKit");
+function check(id) {
+ if ($.NSRunningApplication.runningApplicationsWithBundleIdentifier(id).count > 0) return "open";
+ return $.NSWorkspace.sharedWorkspace.URLForApplicationWithBundleIdentifier(id).isNil() ? "missing" : "found";
+}
+JSON.stringify({claude:check("com.anthropic.claudefordesktop"),chatgpt:check("com.openai.codex")})`)
+	case "windows":
+		cmd = powershell(ctx, `$ErrorActionPreference='Stop'
+$apps=Get-StartApps
+function Get-BridgeApp($names) {
+ foreach ($name in $names) {
+  $entries=@($apps | Where-Object { $_.Name -eq $name })
+  if ($entries.Count -gt 1) {return 'unknown'}
+  if ($entries.Count -eq 1) {
+   if (Get-Process -Name $name -ErrorAction SilentlyContinue | Where-Object {$_.MainWindowHandle -ne 0}) {return 'open'}
+   return 'found'
+  }
+ }
+ return 'missing'
+}
+@{claude=Get-BridgeApp @('Claude');chatgpt=Get-BridgeApp @('Codex','ChatGPT')} | ConvertTo-Json -Compress`)
+	default:
+		return result
+	}
+	cmd.Env = withoutProviderKeys(os.Environ())
+	out, err := cmd.Output()
+	var reply map[string]string
+	if err == nil && json.Unmarshal(out, &reply) == nil {
+		for agent := range result {
+			switch reply[agent] {
+			case "open", "found", "missing":
+				result[agent] = reply[agent]
+			}
+		}
+	}
+	return result
 }
 
 func powershell(ctx context.Context, script string) *exec.Cmd {

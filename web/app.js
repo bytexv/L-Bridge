@@ -38,15 +38,18 @@ const icon = (name, size = 16) =>
 const avatar = (a, cls = '') =>
   `<div class="avatar ${esc(a)} ${cls}" aria-hidden="true">${a === 'claude' ? '✳' : a === 'chatgpt' ? '✺' : a === 'you' ? 'YOU' : '↗'}</div>`;
 const name = (a) => ({ claude: 'Claude', chatgpt: 'Codex', you: 'You', system: 'L-Bridge' })[a] || a;
-let token =
+const isDesktopWindow = typeof window.__lbridgeBootstrap === 'string';
+let token = window.__lbridgeBootstrap ||
   new URLSearchParams(location.hash.slice(1)).get('token') ||
   sessionStorage.getItem('lbridge-token') ||
   '';
-if (token) {
+delete window.__lbridgeBootstrap;
+if (token && !isDesktopWindow) {
   sessionStorage.setItem('lbridge-token', token);
   history.replaceState(null, '', location.pathname);
 }
 let lastRequestError = '';
+let desktopReady = false;
 let sending = false;
 let state = { goals: [] },
   selected = localStorage.getItem('lbridge-selected') || '',
@@ -109,7 +112,7 @@ async function api(path, data, cancel) {
       : e.name === 'AbortError'
         ? 'Connection timed out. Saved progress is retained. Check the result before repeating an edit.'
         : e.message;
-    if (data !== undefined && !['workspace-input', 'local-app', 'runner/setup', 'appearance'].includes(path))
+    if (data !== undefined && !['workspace-input', 'local-app', 'runner/setup', 'appearance', 'desktop-setup', 'desktop-window'].includes(path))
       lastRequestError = msg;
     throw Object.assign(Error(msg), { status: e.status });
   } finally {
@@ -163,6 +166,7 @@ async function refreshState(force) {
         )
         .join();
     state = data;
+    refreshDesktopProgress();
     notice.hidden = true;
     const service = $('#service-status');
     if (service) service.textContent = 'Local service running';
@@ -179,10 +183,14 @@ async function refreshState(force) {
       render(!force);
       signature = sig;
     }
+    if (!desktopReady && isDesktopWindow && $('.shell .main')) {
+      desktopReady = true;
+      api('desktop-window', {}).catch(() => { desktopReady = false; });
+    }
   } catch (e) {
     notice.querySelector('[role="status"]').textContent =
       e.status === 401
-        ? 'This tab needs a fresh connection. Reopen L-Bridge and use the tab it opens.'
+        ? 'This window needs a fresh connection. Close it and reopen L-Bridge.'
         : 'Trying to reconnect to the local bridge. If this persists, reopen L-Bridge.';
     notice.hidden = false;
     const service = $('#service-status');
@@ -231,7 +239,7 @@ function bridge(g) {
         <span>${icon('leaf')} Web research ${g.web_access ? 'on' : 'off'}</span>
         <span>${icon('chat')} ${g.messages.filter((m) => ['claude', 'chatgpt'].includes(m.agent)).length} agent updates</span>
         <span>${icon('signal')} ${formatBytes(g.bytes_sent)} shared</span>
-        ${g.demo ? '' : '<button class="text-link" data-page="settings">Edit access</button>'}
+        ${g.demo ? '' : quickButton() + '<button class="text-link" data-page="settings">Edit access</button>'}
       </div>
     </section>`;
 }
@@ -345,6 +353,7 @@ function render(poll = false) {
       candidate.focus({ preventScroll: true });
   }
   wireEditor($('.first-run #new-form'));
+  mountDesktopSetup($('#desktop-setup'));
   if (detailOpen && $('.run-details')) $('.run-details').open = true;
   const next = $('.feed');
   if (next) next.scrollTop = atBottom ? next.scrollHeight : scroll;
@@ -377,8 +386,9 @@ function welcome() {
     </div>
     <aside class="launch-rail">
       <h2>Desktop apps</h2>
+      ${canConnect() ? '<p>Use Claude and Codex with this workspace. No API key needed.</p>' + quickButton() : ''}
       ${desktopPanel(true)}
-      <button class="text-link" data-page="connections">Connection settings ${icon('arrow', 13)}</button>
+      <button class="text-link" data-page="connections">All connections ${icon('arrow', 13)}</button>
       <h2>Managed runs</h2>
       <p>Use Start Team after creating a goal to run Claude Code and Codex from here.</p>
       <button class="text-link" data-page="runners">Set up runners ${icon('arrow', 13)}</button>
@@ -431,13 +441,13 @@ function artifacts(g) {
   return `<div class="artifact-list">${g.artifacts.length ? g.artifacts.map((a) => `<article class="artifact">${icon('file', 24)}<div><b>${esc(a.path)}</b><small>${formatBytes(a.bytes)} · ${esc(name(a.agent))} · ${esc(a.hash.slice(0, 12))}</small></div></article>`).join('') : `<div class="empty">${icon('folder', 35)}<h3>No artifacts yet</h3><p>Files saved with L-Bridge appear here with their author and version hash. Files made through host tools stay in the workspace.</p><button class="btn small" data-action="folder">Open workspace ${icon('arrow', 12)}</button></div>`}</div>`;
 }
 function settings(g) {
-  return `<div class="page-heading"><div><h1>Settings</h1><p class="subtext">Appearance, workspace access and local service preferences.</p></div></div>${appearance.panel()}${learningSettings()}${g && !g.demo ? `<form class="settings-block" id="settings-form"><h3>${esc(g.title)}</h3><div class="settings-row"><span>Workspace access ${helpIcon('access')}</span><select name="mode" aria-label="Workspace access"><option value="read" ${g.mode === 'read' ? 'selected' : ''}>Read only</option><option value="files" ${g.mode === 'files' ? 'selected' : ''}>Read + write files</option><option value="commands" ${g.mode === 'commands' ? 'selected' : ''}>Files + commands</option></select></div><div class="settings-row"><span>Action allowance ${helpIcon('allowance')}</span><input type="number" name="limit" min="10" max="10000" value="${g.limit}" aria-label="Action allowance"></div><label class="help-setting"><span><b>Web research ${helpIcon('web')}</b><small>Enable live search and page fetching for this goal. Queries go to providers and websites. Changing this stops the current team; press Continue task.</small></span><input type="checkbox" name="web_access" ${g.web_access ? 'checked' : ''} aria-label="Web research"></label><label class="help-setting"><span><b>Auto switch ${helpIcon('auto-switch')}</b><small>In Start Team, if one runner fails, let the other take over this goal and unfinished tasks. Completion may have no second-agent review. Changing this stops the current team.</small></span><input type="checkbox" name="auto_switch" ${g.auto_switch ? 'checked' : ''} aria-label="Auto switch"></label><p>File tools stay within the selected workspace. Commands run with your operating-system user’s permissions; the workspace is their starting directory, not a sandbox.</p><button class="btn dark">Save workspace settings</button></form>` : '<div class="hint">Create or select a live goal to adjust its workspace access and allowance.</div>'}<section class="settings-block"><h3>Usage and limits</h3><p>Agents sync new messages using a cursor, exchange compact work in any language, and refer to files by path and hash. Readable summaries keep you in the loop. There’s no automatic model call to summarize the chat.</p><p>L-Bridge measures bytes and actions, plus token usage reported by its runners. It does not know your subscription quota or bill, and never invents a savings percentage. The default allowance is 120 bridge work actions per goal.</p></section><section class="settings-block"><h3>Updates</h3><p>${state.platform === 'windows' ? 'Install a newer stable Windows release. Stop active work first. Your goals stay in the local data folder.</p><button class="btn" data-action="update-app">Check &amp; install update</button>' : 'Automatic updates are available for Windows. Keep this candidate separate from your regular installation.</p>'}<p><a href="https://github.com/bytexv/L-Bridge/releases" target="_blank" rel="noopener">Downloads and release notes ↗</a></p></section><section class="settings-block"><h3>Local data</h3><div class="folder">${esc(state.data_dir || 'Local application data')}</div><p>Goals and transcripts are stored here. Each goal may use its own folder for files. Model credentials are kept separate from goal data.</p><button class="btn" data-action="shutdown">Stop local bridge</button><p class="note"><b>Closing this browser tab leaves L-Bridge running.</b> Use Stop local bridge to exit. ${state.platform === 'windows' ? 'If upgrading, use Restart L-Bridge.cmd from the new release folder.' : 'Reopen the application to restart it.'}</p></section>`;
+  return `<div class="page-heading"><div><h1>Settings</h1><p class="subtext">Appearance, workspace access and local service preferences.</p></div></div>${appearance.panel()}${learningSettings()}${g && !g.demo ? `<form class="settings-block" id="settings-form"><h3>${esc(g.title)}</h3><div class="settings-row"><span>Workspace access ${helpIcon('access')}</span><select name="mode" aria-label="Workspace access"><option value="read" ${g.mode === 'read' ? 'selected' : ''}>Read only</option><option value="files" ${g.mode === 'files' ? 'selected' : ''}>Read + write files</option><option value="commands" ${g.mode === 'commands' ? 'selected' : ''}>Files + commands</option></select></div><div class="settings-row"><span>Action allowance ${helpIcon('allowance')}</span><input type="number" name="limit" min="10" max="10000" value="${g.limit}" aria-label="Action allowance"></div><label class="help-setting"><span><b>Web research ${helpIcon('web')}</b><small>Enable live search and page fetching for this goal. Queries go to providers and websites. Changing this stops the current team; press Continue task.</small></span><input type="checkbox" name="web_access" ${g.web_access ? 'checked' : ''} aria-label="Web research"></label><label class="help-setting"><span><b>Auto switch ${helpIcon('auto-switch')}</b><small>In Start Team, if one runner fails, let the other take over this goal and unfinished tasks. Completion may have no second-agent review. Changing this stops the current team.</small></span><input type="checkbox" name="auto_switch" ${g.auto_switch ? 'checked' : ''} aria-label="Auto switch"></label><p>File tools stay within the selected workspace. Commands run with your operating-system user’s permissions; the workspace is their starting directory, not a sandbox.</p><button class="btn dark">Save workspace settings</button></form>` : '<div class="hint">Create or select a live goal to adjust its workspace access and allowance.</div>'}<section class="settings-block"><h3>Usage and limits</h3><p>Agents sync new messages using a cursor, exchange compact work in any language, and refer to files by path and hash. Readable summaries keep you in the loop. There’s no automatic model call to summarize the chat.</p><p>L-Bridge measures bytes and actions, plus token usage reported by its runners. It does not know your subscription quota or bill, and never invents a savings percentage. The default allowance is 120 bridge work actions per goal.</p></section><section class="settings-block"><h3>Updates</h3><p>${state.platform === 'windows' ? 'Install a newer stable Windows release. Stop active work first. Your goals stay in the local data folder.</p><button class="btn" data-action="update-app">Check &amp; install update</button>' : 'Automatic updates are available for Windows. Keep this candidate separate from your regular installation.</p>'}<p><a href="https://github.com/bytexv/L-Bridge/releases" target="_blank" rel="noopener">Downloads and release notes ↗</a></p></section><section class="settings-block"><h3>Local data</h3><div class="folder">${esc(state.data_dir || 'Local application data')}</div><p>Goals and transcripts are stored here. Each goal may use its own folder for files. Model credentials are kept separate from goal data.</p><button class="btn" data-action="shutdown">Stop local bridge</button><p class="note"><b>Closing this window leaves L-Bridge running.</b> Use Stop local bridge to exit. ${state.platform === 'windows' ? 'If upgrading, use Restart L-Bridge.cmd from the new release folder.' : 'Reopen the application to restart it.'}</p></section>`;
 }
 function showModal(html) {
   $('#toast').classList.remove('show');
   modal.innerHTML = html;
   modal.setAttribute('aria-label', modal.querySelector('h2')?.textContent || 'L-Bridge');
-  modal.showModal();
+  if (!modal.open) modal.showModal();
   (modal.querySelector('input,textarea') || modal.querySelector('button'))?.focus();
 }
 function newGoal() {
@@ -575,7 +585,7 @@ document.addEventListener('click', async (e) => {
         link.download = 'L-Bridge-' + g.id + '.json';
         link.click();
         setTimeout(() => URL.revokeObjectURL(url), 1000);
-        toast('Workspace transcript exported');
+        toast('Choose where to save your transcript.');
         break;
       }
       case 'update-app':
@@ -677,6 +687,7 @@ modal.addEventListener('click', (e) => {
   }
 });
 window.addEventListener('hashchange', () => {
+  if (isDesktopWindow) return;
   const next = new URLSearchParams(location.hash.slice(1)).get('token');
   if (next) {
     token = next;

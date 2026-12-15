@@ -62,6 +62,15 @@ func showStartupError(message string) {
 }
 
 func offerRestart(running string) bool {
+	if runtime.GOOS == "darwin" && strings.Contains(executablePath(), ".app/Contents/MacOS/") {
+		cmd := exec.Command("/usr/bin/osascript", "-e", `on run argv
+ display alert "Switch to the new L-Bridge window?" message (item 1 of argv) buttons {"Keep running","Restart bridge"} default button 1 cancel button 1 giving up after 90
+ return button returned of result
+end run`, "Version "+running+" is still running. Restarting with "+version+" stops active work and keeps saved goals. Choose Keep running to finish your work in the previous version.")
+		cmd.Env = withoutProviderKeys(os.Environ())
+		out, err := cmd.Output()
+		return err == nil && strings.TrimSpace(string(out)) == "Restart bridge"
+	}
 	fmt.Fprintln(os.Stderr, "L-Bridge", running, "is still running. Reopening it. Use --restart to stop it and launch", version)
 	return false
 }

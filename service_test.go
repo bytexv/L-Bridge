@@ -167,7 +167,7 @@ func TestOccupiedPortDoesNotAlterStoredState(t *testing.T) {
 	path := filepath.Join(dir, "state.json")
 	os.WriteFile(path, []byte("preserve"), 0600)
 	err = runServer(dir, listener.Addr().(*net.TCPAddr).Port, false)
-	if !errors.Is(err, errPortInUse) || !strings.Contains(err.Error(), "Closing the browser tab") {
+	if !errors.Is(err, errPortInUse) || !strings.Contains(err.Error(), "Closing the window") {
 		t.Fatal(err)
 	}
 	b, _ := os.ReadFile(path)
@@ -234,6 +234,27 @@ func TestPortFallbackRefusesUnrecordedLegacyBridge(t *testing.T) {
 	}
 	if stops.Load() != 0 {
 		t.Fatal("stopped unverified bridge")
+	}
+}
+
+func TestPortFallbackUnderIndependentProfileLock(t *testing.T) {
+	app := &App{s: &Store{}}
+	server := httptest.NewUnstartedServer(app)
+	app.endpoint = Endpoint{URL: "http://" + server.Listener.Addr().String(), Token: id(), PID: os.Getpid()}
+	server.Start()
+	defer server.Close()
+	port := server.Listener.Addr().(*net.TCPAddr).Port
+	other, err := listenForService(port, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer other.Close()
+	if other.Addr().(*net.TCPAddr).Port == port || !alive(app.endpoint) {
+		t.Fatal("interfered with original profile")
+	}
+	if explicit, err := listenForService(port, false); err == nil {
+		explicit.Close()
+		t.Fatal("ignored explicit port")
 	}
 }
 

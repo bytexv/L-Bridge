@@ -23,7 +23,8 @@ from playwright.sync_api import expect, sync_playwright
 
 
 def open_service(binary, profile, root, browser, commit, reopen):
-    environment = dict(os.environ, HOME=str(root), LBRIDGE_HOME=str(profile))
+    environment = dict(os.environ, HOME=str(root), LBRIDGE_HOME=str(profile),
+                       CODEX_HOME=str(root / ".codex"), APPDATA=str(root / "AppData"))
     for key in ("OPENAI_API_KEY", "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"):
         environment.pop(key, None)
     args = [binary, "--no-open", "--port", "0", "--data-dir", profile]

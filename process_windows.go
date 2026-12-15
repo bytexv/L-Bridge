@@ -52,7 +52,7 @@ func showStartupError(message string) {
 }
 
 func offerRestart(running string) bool {
-	message := "L-Bridge " + running + " is still running in the background. Closing its browser tab does not stop it.\n\nRestart with version " + version + " now?\n\nThis stops the current bridge and its active work, while keeping saved goals and files. Choose No to reopen the running version."
+	message := "L-Bridge " + running + " is still running in the background. Closing its window does not stop it.\n\nRestart with version " + version + " now?\n\nThis stops the current bridge and its active work, while keeping saved goals and files. Choose No to reopen the running version."
 	text, _ := syscall.UTF16PtrFromString(message)
 	title, _ := syscall.UTF16PtrFromString("Update the running L-Bridge")
 	result, _, _ := syscall.NewLazyDLL("user32.dll").NewProc("MessageBoxW").Call(0, uintptr(unsafe.Pointer(text)), uintptr(unsafe.Pointer(title)), 0x04|0x20|0x100)

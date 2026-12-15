@@ -13,6 +13,9 @@ scripts/integration.py scripts/restart_integration.py scripts/team_integration.p
 scripts/update_test.ps1 scripts/gui_smoke.py scripts/entry_smoke.py scripts/picker_smoke.py scripts/cli_smoke.py scripts/build_test.py
 web/app.js web/appearance.js web/connections.js web/fonts.css web/help.js web/icon.svg
 web/index.html web/inputs.js web/localmodel.js web/style.css web/team.js
+window.go window_darwin.go window_darwin.m window_other.go window_windows.go
+registration.go registration_test.go web/desktop.js web/notices.txt
+scripts/desktop_integration.py scripts/window_smoke.py scripts/L-Bridge.ico
 """.split()
 )
 
@@ -110,6 +113,14 @@ def build(ROOT, OUT, commit, stamp):
         os.environ, GOOS="windows", GOARCH="amd64", GOAMD64="v1", CGO_ENABLED="0",
         GOFLAGS="", GOWORK="off",
     )
+    # Generate the Explorer/taskbar icon from the reviewed ICO only, inside
+    # this build's empty stage. Never package a pre-existing object file.
+    obj = ROOT / "resource_windows_amd64.syso"
+    host = dict(os.environ, GOFLAGS="", GOWORK="off")
+    for key in ("GOOS", "GOARCH"):
+        host.pop(key, None)
+    subprocess.run(["go", "tool", "rsrc", "-arch", "amd64", "-ico", "scripts/L-Bridge.ico",
+                    "-o", obj.name], cwd=ROOT, env=host, check=True)
     subprocess.run(
         [
             "go",
@@ -125,6 +136,7 @@ def build(ROOT, OUT, commit, stamp):
         env=env,
         check=True,
     )
+    obj.unlink()
     exe = OUT / "L-Bridge.exe"
     identity = subprocess.check_output(
         ["go", "tool", "buildid", str(exe)], cwd=ROOT, env=env, text=True
@@ -236,9 +248,14 @@ def build(ROOT, OUT, commit, stamp):
         shutil.copy2(ROOT / "TESTING.md", release / "TESTING.md")
         shutil.copy2(ROOT / "PRIVACY.md", release / "PRIVACY.md")
         shutil.copytree(ROOT / "docs", release / "docs")
-        start_text = f"""L-BRIDGE {APP_VERSION} / UNPUBLISHED RELEASE CANDIDATE
+        start_text = f"""L-BRIDGE {APP_VERSION} / DESKTOP RELEASE CANDIDATE
 
-Extract the entire ZIP and open L-Bridge.exe. The dashboard opens in your browser.
+Keep L-Bridge.exe in a permanent folder. Double-click for its own desktop window.
+Choose Connect my apps, review the selection and click Connect & open.
+If an app was already running, save your work, quit it fully, then reopen it.
+Enable L-Bridge if asked and start a local chat. No API key is needed for setup.
+Use Connections to check responses, remove an entry or see manual instructions.
+
 This candidate has its own L-Bridge RC profile. Back up saved work first. Finish running tasks, close connected
 hosts, then run Restart L-Bridge.cmd from the new folder. Replace installed
 desktop plugins separately. Each includes its own copy of the executable.
@@ -246,7 +263,7 @@ desktop plugins separately. Each includes its own copy of the executable.
 Create a goal
 1. Choose New goal. Type your instructions, choose Open text or drop one UTF-8
    file up to 32,000 bytes. Review the draft for private information.
-2. Use Browse or paste a full folder path. Browsers hide paths on folder drops.
+2. Use Browse or paste a full folder path if the drop leaves out its location.
 3. Check the goal's permissions before creating it. Choose how to continue.
 
 Desktop handoff
@@ -260,7 +277,7 @@ then check connections. Optional provider keys belong only in the masked
 system dialog. Do not put credentials in a goal. Review the workspace and
 tool access, then choose Start Team. Stop Team cancels the runners.
 
-Closing the browser tab leaves the service running. Use Stop L-Bridge.cmd
+Closing the window leaves the service running. Use Stop L-Bridge.cmd
 to end the session. Update L-Bridge.cmd checks for a newer stable release.
 For troubleshooting, see README.md and TESTING.md.
 
@@ -268,7 +285,8 @@ Local review
 Use Ask local model in a live goal for an optional draft from Ollama, LM Studio,
 or llama.cpp. Confirm your local server's privacy settings. No model is included.
 
-The portable EXE opens a local browser interface. No MSI installation is needed.
+The portable EXE uses the Microsoft WebView2 Runtime. No Chrome or MSI required.
+The optional --browser flag opens the old browser view explicitly.
 
 L-Bridge coordinates locally. Provider models, accounts, usage limits and billing still apply.
 This is an unsigned Windows x64 release candidate. Check the signature status and review the manual Windows validation steps in TESTING.md before distribution.

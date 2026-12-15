@@ -135,7 +135,7 @@ function mountInputs(form) {
     const data = e.dataTransfer;
     if (feedback.dataset) feedback.dataset.kind = 'error';
     if (Array.from(data.items).some((item) => item.webkitGetAsEntry?.()?.isDirectory)) {
-      feedback.textContent = 'Your browser hides folder locations. Use Browse or paste the full path.';
+      feedback.textContent = 'This drop hides the folder location. Use Browse or paste the full path.';
     } else if (data.files.length) {
       if (e.target !== prompt && !zone.contains(e.target))
         feedback.textContent = 'Use Browse for a folder. Drop text documents on Open text.';

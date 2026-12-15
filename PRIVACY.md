@@ -4,12 +4,20 @@
 
 The candidate stores its own data in the operating system's user configuration directory under `L-Bridge RC`. Settings shows the exact path. `LBRIDGE_HOME` or `--data-dir` overrides it. Keep the profile outside shared folders and source control.
 
-- `appearance.json` holds the profile’s theme, text size and motion choice. The browser gets these display preferences with the initial local page. They stay separate from project snapshots and exports.
+- `appearance.json` holds the profile’s theme, text size and motion choice. The window gets these display preferences with the initial local page. They stay separate from project snapshots and exports.
 - `state.json` contains goals, settings, workspace paths, runner history, messages, summaries and task evidence. `state.json.bak` holds the previous valid snapshot. An update can create additional local backups.
 - `workspaces` contains new project folders. A folder you select already exists independently. External tool receipts may include images and private output.
-- `endpoint.json` is the private connection record for the running service. It contains a random bearer token. The app passes it to a browser in the initial URL fragment, then removes the fragment from the address bar. Reopen the app if the tab loses its connection. Keep launch links, profile files and screenshots of credentials private.
-- The browser keeps the connection and unsent conversation drafts in tab storage. Local preferences include help visibility, the selected goal and last chosen model server. Export produces a goal transcript with paths, messages and receipts. Review it before sharing.
+- `endpoint.json` is the private connection record for the running service. It contains a random bearer token. The native window receives it in memory. The optional browser view uses the initial URL fragment and removes it from the address bar. Reopen L-Bridge if a window loses its connection. Keep launch links, profile files and screenshots of credentials private.
+- The desktop window uses a private WebKit data store on Mac or a separate temporary WebView2 data folder on Windows. Windows cleanup is best effort if the runtime is still using the folder. Unsent drafts and temporary choices such as help visibility can disappear when you close the window. Export produces a goal transcript with paths, messages and receipts. Review it before sharing.
 - A text import reads one selected document in memory. The resulting draft is editable. Selecting a file does not upload it or start work. Hidden names and common key-file extensions are rejected, but a normal text file can still contain secrets.
+
+## Desktop connections
+
+Choosing **Connect my apps** checks the two desktop registrations and whether an app is open. Reviewing Connections reads the relevant local settings files. Only the status, L-Bridge command, destination and approval information are returned to the interface. L-Bridge receives no host account credentials through the setup form.
+
+Confirming a connection or its removal changes the selected host’s settings. Existing files get uniquely named, private backups in the same directory. These are complete local copies and may contain unrelated secrets. A hidden setup lock coordinates changes. Keep the backups private and remove obsolete copies after verifying setup. No host settings or backups belong in a project export.
+
+Desktop hosts can start the adapter in the background, list available goals and request bridge tools. Scope the profile accordingly. The adapter periodically signals its role to an already-running local service after a handshake. Only a per-role last-seen time is held in memory. This check sends no chat content and never starts an agent. Stopping the service ends its session. A later explicit tool call can start it again.
 
 ## Accounts and keys
 

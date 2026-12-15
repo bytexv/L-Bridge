@@ -3137,3 +3137,129 @@ input {
     text-decoration: underline;
   }
 }
+
+/* Connections use a single settings table, with live adapter activity
+   distinct from the contents of the desktop configuration. */
+.desktop-setup {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  border-radius: var(--radius);
+  margin-bottom: 16px;
+}
+.setup-heading, .setup-actions, .setup-row, .adapter-state {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.setup-heading {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  padding: 22px;
+}
+.setup-heading > div:first-child { flex: 1 1 360px; }
+.setup-heading h2 { margin: 0; font-size: 1.125rem; letter-spacing: -0.02em; }
+.setup-heading p, .setup-foot p, .setup-status, .setup-review p {
+  color: var(--muted);
+  font-size: 0.875rem;
+  line-height: 1.55;
+  margin: 5px 0 0;
+}
+.setup-actions { flex-wrap: wrap; }
+.setup-row {
+  display: grid;
+  grid-template-columns: 34px minmax(190px, .85fr) minmax(140px, 1fr) 90px;
+  gap: 14px;
+  padding: 18px 22px;
+  border-top: 1px solid var(--line);
+}
+.setup-name h3, .setup-review h3 {
+  font-size: .9375rem;
+  margin: 0;
+}
+.adapter-state {
+  gap: 6px;
+  font-size: .8125rem;
+  color: var(--muted);
+  margin-top: 4px;
+}
+.adapter-state span {
+  width: 7px;
+  height: 7px;
+  background: var(--muted);
+  border-radius: 50%;
+}
+.adapter-state.recent span { background: var(--green, #268057); }
+.setup-button { text-align: right; }
+.setup-status { margin: 0; overflow-wrap: anywhere; }
+.setup-status[data-status='configured'] { color: var(--ink); font-weight: 550; }
+.setup-status[data-status='conflict'] { color: var(--danger, var(--ink)); }
+.setup-foot { border-top: 1px solid var(--line); padding: 12px 22px; }
+.setup-foot p { margin: 0; font-size: .8125rem; }
+.setup-foot summary, .setup-review summary, .manual-guides > summary {
+  cursor: pointer;
+  font-weight: 550;
+  color: var(--accent);
+  margin-top: 8px;
+  font-size: .875rem;
+}
+.manual-guides { margin: 0 0 22px; }
+.manual-guides[open] > summary { margin-bottom: 14px; }
+.setup-review p { margin: 0 0 12px; }
+.setup-review h3 { margin: 16px 0 5px; }
+.setup-review code, #backup-info pre {
+  display: block;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  white-space: pre-wrap;
+  font-size: .8125rem;
+  line-height: 1.55;
+}
+.setup-review .setup-actions { justify-content: flex-end; margin-top: 22px; }
+@media (max-width: 920px) {
+  .setup-row { grid-template-columns: 32px minmax(0,1fr) auto; gap: 7px 10px; }
+  .setup-status { grid-column: 2 / -1; }
+  .setup-button { grid-column: 3; grid-row: 1; }
+}
+@media (max-width: 470px) {
+  .setup-row, .setup-heading, .setup-foot { padding: 14px; }
+  .setup-row { grid-template-columns: 26px minmax(0,1fr); }
+  .setup-button { grid-column: 2; grid-row: 3; text-align: left; }
+}
+.setup-row .avatar, .connect-choice .avatar {
+  width: 34px; height: 34px; font-size: 1.28rem;
+}
+.quick-connect { white-space: normal; }
+.launch-rail .quick-connect { width: 100%; justify-content:center; margin-bottom: 11px; }
+.connect-choices {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  margin: 18px 0;
+  overflow: hidden;
+}
+.connect-choice {
+  display: grid;
+  grid-template-columns: 34px minmax(0,1fr) auto;
+  align-items: center;
+  gap: 14px;
+  padding: 16px;
+  font-size: .9375rem;
+}
+.choice-wrap + .choice-wrap, .connect-choice + .connect-choice {border-top: 1px solid var(--line);}
+label.connect-choice {cursor:pointer;}
+label.connect-choice:hover, label.connect-choice:has(:focus-visible) {background: var(--rail);}
+.connect-choice small {
+  display:block; font-size: .8125rem; color:var(--muted); margin-top:4px; line-height:1.4;
+}
+.connect-choice input, .open-after input {
+  width: 19px; height: 19px; margin:0; accent-color: var(--accent);
+}
+.open-after {display:flex;align-items:center;gap:10px;font-size:.875rem;margin-top:20px;cursor:pointer;}
+.choice-wrap a {display:block; width:fit-content; color: var(--accent); font-size:.875rem; margin: -5px 16px 14px 64px;}
+.setup-review .changes[open] > p {margin: 10px 0;}
+.setup-review .changes code + code {margin-top:6px;color:var(--muted);}
+.has-reply small {color: var(--ink); font-weight:550;}
+.has-reply::after {content:'✓'; font-size:1.3rem; color:var(--accent);}
+@media (max-width:470px) {
+ .setup-row .avatar {width:26px;height:26px;font-size:1rem}
+ .connect-choice {padding:12px;gap:10px}
+}

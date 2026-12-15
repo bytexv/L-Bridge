@@ -2,7 +2,7 @@
 
 ## First launch
 
-Extract the package and keep the app in a stable location. Open **L-Bridge RC.app** on Apple silicon or **L-Bridge.exe** on Windows x64. The interface runs in your browser on this computer. A second launch opens the running service. Use **Settings → Stop local bridge** when you want to quit.
+Extract the package and keep the app in a stable location. Open **L-Bridge RC.app** on Apple silicon or **L-Bridge.exe** on Windows x64. The desktop window uses the system web view. Closing it leaves the bridge available for your apps. Open L-Bridge again to return to the same workspace. Use **Settings → Stop local bridge** when you want to quit.
 
 The first screen is an editable goal. **View sample** creates a read-only example. To work on your own project, use the plus beside Goals or **New goal**. Choose a test folder while you try the candidate. It has a separate local profile by default.
 
@@ -10,12 +10,12 @@ The first screen is an editable goal. **View sample** creates a read-only exampl
 
 Open **Settings → Appearance** at any time, even before creating a goal.
 
-- **System** follows the light or dark preference reported by your browser. A change takes effect while the app is open. Choose **Light** or **Dark** to override it.
-- **Text size** offers Standard, Large and Extra large. Your browser zoom still works.
+- **System** follows the light or dark preference reported by your device. A change takes effect while the app is open. Choose **Light** or **Dark** to override it.
+- **Text size** offers Standard, Large and Extra large. Adjust this independently from the window size.
 - **Reduce motion** turns off transitions. If your device already requests less motion, L-Bridge honors it automatically.
 - **Reset appearance** restores System, Standard text and the device motion preference. It leaves goals, accounts and permissions alone.
 
-Use Tab to reach the theme choices and the arrow keys to switch. Edits take effect immediately. Other tabs using this profile pick them up on refresh. If a change cannot be saved, L-Bridge restores the last saved choice and shows a message.
+Use Tab to reach the theme choices and the arrow keys to switch. Edits take effect immediately. Other windows using this profile pick them up on refresh. If a change cannot be saved, L-Bridge restores the last saved choice and shows a message.
 
 ### Text and folders
 
@@ -33,6 +33,20 @@ The default allowance is 120 bridge work actions. Updates, writes, command and t
 **Web research** is off by default. Enabling it permits Claude web search and fetching and Codex live search where supported. **Auto switch** is optional. If one managed CLI fails, the remaining runner may take ownership of unfinished work. Solo completion is labeled and has no second-agent review. Neither option starts work.
 
 ## Desktop apps
+
+Choose **Connect my apps** beside your new goal, inside a goal or under **Connections**. Installed apps are preselected. Clear either checkbox to skip it. If an app is missing, follow its official download link and check again. Setup is optional. You can write a goal or use a local model without connecting anything.
+
+Keep L-Bridge where you plan to use it. Review **What will change?** for exact paths. Choose **Connect & open** to save and request a launch. Clear **Open apps after setup** to save only. If an app was open already, save your work and quit it completely, then reopen it. L-Bridge never force quits your apps. In a new local chat, enable L-Bridge if asked. Keep the host’s normal tool approval settings.
+
+**Configured** means the settings file contains this copy of L-Bridge. A recent response means an MCP client for that role initialized or requested tools within the last 25 seconds. This check does not establish account sign-in or approval for a specific tool. If you see **Waiting for app**, open a supported local chat, check that the L-Bridge tools are enabled and make sure that the signed-in app uses the same profile. Some managed installations restrict local tools. Use **Check again** to reread the settings.
+
+Select a real goal, copy its starter and send it yourself in each chat. The app can find and open your desktop clients. Each host decides when a conversation runs. A manual connector can list the goals in the configured profile. No keys or cloud account credentials are needed by L-Bridge for desktop setup.
+
+**To disconnect**, use **Connections → Remove** for the selected host, confirm and fully restart the host. Each modification of an existing configuration creates a private backup alongside it. Expand **Backup locations** after setup. Backups can contain other servers’ secrets. If manual recovery is necessary, fully exit the host and compare the backup to the current file before restoring any entry. Removing a connection keeps your goals.
+
+The usual files are `~/.codex/config.toml` (or an absolute `CODEX_HOME`), and `~/Library/Application Support/Claude/claude_desktop_config.json` on Mac or `%APPDATA%\Claude\claude_desktop_config.json` on Windows. Use **Manual setup and host guides** if your desktop app uses a different profile or a remote environment such as WSL. A conflicting entry is preserved. Remove or adjust it in the host before retrying. If you plan to move L-Bridge, disconnect first, move it, then connect again.
+
+### Open apps and manual setup
 
 Use **Connections** for manual handoff. Choose **Claude**, **Codex** or **Open both** on macOS or Windows. L-Bridge asks the OS to open installed desktop apps. Codex may be part of the ChatGPT app. A launch request does not verify sign-in, select a chat, send text or start a turn. A missing app leaves the other launch available. Use the CLI route if an app or account lacks local MCP support.
 
@@ -104,7 +118,7 @@ Agents use one shared connection and take an exclusive lease while editing. Rece
 
 ## Recovery and updates
 
-If the tab loses access, reopen L-Bridge for a fresh local connection. The service uses loopback port 48472 for the default RC profile. Other profiles ordinarily use 48471. If an unrelated app occupies that port, L-Bridge can select a free one. It will not kill a process based on port number alone.
+If your window loses access, reopen L-Bridge for a fresh local connection. The service uses loopback port 48472 for the default RC profile. Other profiles ordinarily use 48471. If an unrelated app occupies that port, L-Bridge can select a free one. It will not kill a process based on port number alone.
 
 The candidate uses a separate profile. To test migration, stop the previous bridge, make a copy of the profile and use `--data-dir` on the copy. Review absolute workspace paths before permitting any edits. Copying the profile does not duplicate projects outside it. Do not copy a running service's endpoint or lock into a new profile.
 

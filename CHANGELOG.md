@@ -1,4 +1,12 @@
-# L-Bridge 0.5.0-rc.1 — unpublished preview
+# L-Bridge 0.5.0-rc.2 — Desktop connection setup
+
+- Double-click the Windows EXE or Mac app for a dedicated desktop window. Closing it keeps the local bridge available to connected apps. Choose Settings → Stop local bridge to end the session.
+- Choose Connect my apps. Review the detected apps and confirm once. Setup preserves unrelated settings, makes local backups and never sends a chat or force quits another app.
+- Check saved settings and recent MCP responses independently. Remove a connection from the same screen. Manual registration, desktop plugins and managed CLI runs remain available.
+- Keep service ownership checks during Windows updates. Verify the updated service before opening the new window.
+- Allow independent locked profiles to pick free ports without interrupting each other.
+
+# L-Bridge 0.5.0-rc.1 — preview
 
 - Match the device theme automatically, or select Light or Dark in Settings. Adjust text size and motion independently of your goals. Display preferences follow the local profile across tabs and restarts.
 - Start directly in a goal editor. Review text files from Open text or drag and drop. Select an existing workspace through Browse or an absolute path.

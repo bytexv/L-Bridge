@@ -46,7 +46,10 @@ func listenForService(port int, automatic bool) (net.Listener, error) {
 	r, probeErr := localClient(time.Second).Get("http://" + address + "/api/health")
 	if probeErr == nil {
 		r.Body.Close()
-		if _, versionErr := versionParts(r.Header.Get("X-LBridge-Version")); versionErr == nil {
+		// A locked installation for this same directory would already
+		// have prevented holdServiceLock above. New clients can run a
+		// different profile without adopting or stopping the first one.
+		if _, versionErr := versionParts(r.Header.Get("X-LBridge-Version")); versionErr == nil && r.Header.Get("X-LBridge-Profile-Lock") != "1" {
 			return nil, fmt.Errorf("an existing L-Bridge uses this port but could not be matched to this data folder; stop it through its Settings before restarting: %w", err)
 		}
 	}
@@ -239,7 +242,7 @@ func ensureServerContext(ctx context.Context, dir string) (Endpoint, error) {
 			if compareVersions(running, minimumServiceVersion) >= 0 {
 				return e, nil
 			}
-			return Endpoint{}, fmt.Errorf("L-Bridge %s is still running. Closing its browser tab does not stop it. Close the connected hosts and restart from the %s folder, then reopen the hosts. On Windows, use Restart L-Bridge.cmd", running, version)
+			return Endpoint{}, fmt.Errorf("L-Bridge %s is still running. Closing its window does not stop it. Close the connected hosts and restart from the %s folder, then reopen the hosts. On Windows, use Restart L-Bridge.cmd", running, version)
 		}
 	}
 	return startServiceProcess(ctx, dir, []string{"--serve", "--no-open", "--data-dir", dir})

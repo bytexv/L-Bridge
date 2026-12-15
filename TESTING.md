@@ -24,9 +24,15 @@ Use `python3 scripts/restart_integration.py OLD NEW` with an actual 0.4.2 binary
 
 The verification workflow pins the Go patch version to keep native and cross-built Windows binaries comparable. For a matching local rebuild, run `go version` first. If needed, set `GOTOOLCHAIN=go1.26.12` for the build process only. Hosted Mac checks exercise Intel command-line programs. LaunchServices, the bundled model and the packaged interface require a separate Apple silicon Mac.
 
+## Packaged desktop entry and host registration
+
+Run `python3 scripts/window_smoke.py "/path/to/L-Bridge RC.app"` on Apple silicon or `python scripts/window_smoke.py release/L-Bridge.exe` on Windows x64. This launches the normal app twice with a disposable profile, checks both authenticated embedded renders, verifies one service owner, then stops the service. The Windows test also finds and resizes the EXE’s own top-level window, closes it and reopens it against the running service. No external browser is used by this test.
+
+With Playwright and Chrome installed, run `python3 scripts/desktop_integration.py ENTRY` for a separate test of setup and removal. Add `--browser webkit` for WebKit or `--codex /path/to/codex` for discovery against the installed Codex CLI with isolated settings. The test mocks launch requests, confirms no automatic edits, checks backups and invokes both configured MCP commands. It directly checks tool discovery, recent activity, cold start and one shared goal. It uses no signed-in desktop chats.
+
 ## Browser and native app
 
-Install Playwright for Python, Chrome and a local copy of axe-core. A POSIX browser-launch fixture intercepts the browser destination for an isolated Chrome context. On Mac, pass the extracted application to test two launches through LaunchServices. You can also pass a development executable.
+Install Playwright for Python, Chrome and a local copy of axe-core. The explicit `--browser` compatibility flag and a POSIX launch fixture intercept the browser destination for an isolated Chrome context. On Mac, pass the extracted application to test two launches through LaunchServices. You can also pass a development executable.
 
 ```sh
 python3 scripts/gui_smoke.py '/path/to/L-Bridge RC.app' --inline
@@ -70,4 +76,4 @@ The Windows job builds from committed source and runs both the standalone EXE an
 
 The check uses `--no-open` with an isolated Chrome session, a temporary profile and an ephemeral loopback port. It verifies the running executable and commit, Open text, simulated drops, invalid input, cancellation, Unicode paths, settings, restart and shutdown. A separate Windows job step exercises Credential Manager with a disposable item.
 
-Before public distribution, check Explorer double-click and default browser launch, native folder and secret dialogs, official desktop app registration, the separate plugins, runner process cancellation and a disposable upgrade and rollback on a clean Windows desktop. Review live provider and external-tool behavior separately with explicit permissions.
+Before public distribution, check Explorer double-click, window appearance and keyboard shortcuts, native folder and secret dialogs, official desktop app registration, the separate plugins, runner process cancellation and a disposable upgrade and rollback on a clean Windows desktop. Review live provider and external-tool behavior separately with explicit permissions.
