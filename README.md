@@ -2,7 +2,7 @@
 
 L-Bridge gives Claude and Codex a common project folder, conversation and task board. Use the desktop apps you already have, run Claude Code and Codex from one window, or ask a local model to check a draft.
 
-**Desktop release candidate.** Check the version on the [download page](https://github.com/bytexv/L-Bridge/releases) before installing. This project is independent of Anthropic and OpenAI.
+**Desktop release candidate.** [Choose the latest successful RC2 build](https://github.com/bytexv/L-Bridge/actions/workflows/verify.yml?query=branch%3Arelease%2F0.5.0-rc.2+is%3Asuccess) and download the Windows EXE or Mac ZIP under Artifacts. You need to sign in to GitHub to download build artifacts. [Published releases](https://github.com/bytexv/L-Bridge/releases) are listed separately. This project is independent of Anthropic and OpenAI.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/preview-dark.png">
@@ -13,6 +13,8 @@ L-Bridge gives Claude and Codex a common project folder, conversation and task b
 
 1. Keep the app in a permanent folder. Open it and choose **Connect my apps**.
 2. Check the selected apps, then choose **Connect & open**. If the apps are already running, the button says **Connect**. Quit and reopen them after saving your work.
+
+![Connect my apps with Claude Desktop and Codex selected](docs/connect.png)
 
 Open a local chat and enable L-Bridge if asked. The status changes when the app requests the tools. You can close the L-Bridge window while the connection stays available. No terminal, manual configuration or provider key is needed for this setup.
 

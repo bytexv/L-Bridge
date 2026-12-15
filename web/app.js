@@ -380,6 +380,7 @@ function wireEditor(form) {
 }
 function welcome() {
   return `<section class="first-run">
+    ${canConnect() ? `<div class="compact-connect">${quickButton()}</div>` : ''}
     <div class="editor-paper">
       <div class="sheet-heading"><h1>New goal</h1><button class="text-link" data-action="demo">View sample</button></div>
       ${editor(true)}
@@ -448,7 +449,7 @@ function showModal(html) {
   modal.innerHTML = html;
   modal.setAttribute('aria-label', modal.querySelector('h2')?.textContent || 'L-Bridge');
   if (!modal.open) modal.showModal();
-  (modal.querySelector('input,textarea') || modal.querySelector('button'))?.focus();
+  (modal.querySelector('input:not([disabled]):not([type="hidden"]),textarea:not([disabled])') || modal.querySelector('button:not([disabled])'))?.focus();
 }
 function newGoal() {
   if ($('.first-run #new-form')) {

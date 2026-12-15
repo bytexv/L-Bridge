@@ -168,6 +168,7 @@ def windows_sections(binary):
     machine, count = struct.unpack_from("<HH", raw, pe + 4)
     assert machine == 0x8664 and struct.unpack_from("<H", raw, pe + 24 + 68)[0] == 2
     start = pe + 24 + struct.unpack_from("<H", raw, pe + 20)[0]
+    assert b".rsrc" in raw[start:start+40*count] and b"\x89PNG\r\n\x1a\n" in raw, "Missing Explorer icon"
     for i in range(count):
         offset = start + 40 * i
         name = raw[offset : offset + 8].rstrip(b"\0").decode("ascii")

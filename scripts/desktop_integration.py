@@ -82,7 +82,7 @@ def exercise(args, root, browser):
     if args.entry.suffix != ".app":
         executable = Path(shutil.copy2(executable, origin / executable.name))
     sample = {
-        codex: b'# fixture\\n[mcp_servers.sample]\\ncommand = "sample"\\n[mcp_servers.sample.env]\\nTEST = "fixture-only-never-expose"\\n'.replace(b"\\n", b"\n"),
+        codex: b'# fixture\n[mcp_servers.sample]\ncommand = "sample"\n[mcp_servers.sample.env]\nTEST = "fixture-only-never-expose"\n',
         claude: b'{"preferences":{"other":123456789012345678901234},"mcpServers":{"sample":{"command":"sample","env":{"TEST":"fixture-only-never-expose"}}}}',
     }
     for path, data in sample.items():
@@ -142,16 +142,41 @@ def exercise(args, root, browser):
         page.add_init_script("sessionStorage.setItem('lbridge-token'," + json.dumps(ep["token"]) + ")")
         page.goto(ep["url"])
         page.locator("#title").fill("My unsaved goal")
-        quick = page.locator("[data-connect-apps]")
+        quick = page.locator("[data-connect-apps]:visible")
+        for width in [320, 680, 940, 1280]:
+            page.set_viewport_size({"width":width,"height":780})
+            expect(quick).to_be_in_viewport()
+        page.set_viewport_size({"width":1280,"height":875})
         quick.click()
         expect(page.locator('.quick-picker input[value="claude"]')).to_be_checked()
         expect(page.locator('.quick-picker input[value="chatgpt"]')).not_to_be_checked()
         expect(page.locator('.quick-picker a')).to_have_attribute("href","https://developers.openai.com/codex/app/")
+        detected.update(chatgpt="open")
+        page.locator("#scan-again").click()
+        expect(page.locator('.quick-picker input[value="chatgpt"]')).to_be_checked()
+        expect(page.locator(".quick-picker")).to_contain_text("Quit and reopen")
         page.keyboard.press("Escape")
         expect(page.locator("#title")).to_have_value("My unsaved goal")
         assert not launched and all(p.read_bytes()==v for p,v in sample.items())
-        detected.update(chatgpt="found")
+        # Set up exactly one host from the first screen. Preserve the draft,
+        # leave the other profile byte-identical, and do not open a running app.
+        quick.click()
+        page.locator('.quick-picker input[value="claude"]').uncheck()
+        expect(page.locator("#confirm-setup")).to_have_text("Connect")
+        page.locator("#confirm-setup").click()
+        expect(page.locator("[data-await=chatgpt] small")).to_contain_text("quit this app")
+        assert not launched and sample[claude] == claude.read_bytes()
+        assert "l-bridge" in tomllib.loads(codex.read_text(encoding="utf-8"))["mcp_servers"]
+        page.locator("#finish-setup").click()
+        expect(page.locator("#title")).to_have_value("My unsaved goal")
         page.locator(".nav [data-page=connections]").click()
+        expect(page.locator("[data-host=chatgpt]")).to_have_attribute("data-status", "configured")
+        page.locator("[data-setup=chatgpt]").click()
+        page.locator("#confirm-setup").click()
+        expect(page.locator("[data-host=chatgpt]")).to_have_attribute("data-status", "available")
+        assert sample[codex] == codex.read_bytes()
+        print("PASS first screen, compact windows, single host, rescan, running app and draft preserved", flush=True)
+        detected.update(chatgpt="found")
         both = page.locator('[data-setup="both"]')
         expect(both).to_be_visible()
         if args.screenshots:
@@ -179,7 +204,8 @@ def exercise(args, root, browser):
         assert "fixture-only-never-expose" not in json.dumps(api("state"))
         for path, data in sample.items():
             files = list(path.parent.glob("." + path.name + ".lbridge-*.bak"))
-            assert len(files) == 1 and files[0].read_bytes() == data
+            assert len(files) == (3 if path == codex else 1)
+            assert any(backup.read_bytes() == data for backup in files)
         assert not api("state")["goals"]
         configs = {
             "chatgpt": tomllib.loads(codex.read_text(encoding="utf-8"))["mcp_servers"]["l-bridge"],
@@ -201,6 +227,7 @@ def exercise(args, root, browser):
             assert config["args"] == ["--mcp", "--agent", agent, "--data-dir", str(profile)]
             adapters.append(Adapter(config, env, agent))
         expect(page.locator(".has-reply")).to_have_count(2, timeout=16000)
+        expect(page.locator("#modal h2")).to_have_text("You’re connected")
         if args.screenshots:
             page.screenshot(path=args.screenshots / "connected.png")
         page.locator("#finish-setup").click()

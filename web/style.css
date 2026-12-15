@@ -3259,6 +3259,16 @@ label.connect-choice:hover, label.connect-choice:has(:focus-visible) {background
 .setup-review .changes code + code {margin-top:6px;color:var(--muted);}
 .has-reply small {color: var(--ink); font-weight:550;}
 .has-reply::after {content:'✓'; font-size:1.3rem; color:var(--accent);}
+.compact-connect { display:none; }
+#new-form .field select { min-height:42px; }
+.setup-next details { margin-bottom:16px; }
+.setup-next details[open] > p { margin:9px 0; }
+#scan-again { margin-right:auto; font-size:.875rem; }
+@media (max-width:970px) {
+  .compact-connect { display:block; }
+  .compact-connect .quick-connect { width:100%; justify-content:center; }
+  .first-run .launch-rail .quick-connect { display:none; }
+}
 @media (max-width:470px) {
  .setup-row .avatar {width:26px;height:26px;font-size:1rem}
  .connect-choice {padding:12px;gap:10px}

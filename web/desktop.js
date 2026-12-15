@@ -4,7 +4,7 @@ function desktopSetupPanel() {
   if (!['darwin', 'windows'].includes(state.platform)) return '';
   return `<section class="desktop-setup" id="desktop-setup" aria-labelledby="setup-title">
     <div class="setup-heading">
-      <div><h2 id="setup-title">Connect my apps</h2>
+      <div><h2 id="setup-title">Your apps</h2>
         <p>Choose the apps that can use your goals. Keep control of tool approvals in each chat.</p></div>
       <div class="setup-actions" data-preserve>
         <button class="btn small" type="button" data-setup="check">Check again</button>
@@ -53,7 +53,7 @@ function mountDesktopSetup(panel) {
           text.textContent = result.message;
           text.dataset.status = result.status;
           action.hidden = !result.action;
-          action.textContent = result.action === 'connect' ? 'Set up' : 'Remove';
+          action.textContent = result.action === 'connect' ? 'Connect' : 'Remove';
           action.setAttribute('aria-label', action.textContent + ' ' + heading(agent) + ' MCP');
         } catch (e) {
           text.textContent = e.message;
@@ -121,6 +121,11 @@ const hostLink = (agent) =>
 const canConnect = () => ['windows', 'darwin'].includes(state.platform);
 function quickButton() {
   if (!canConnect()) return '';
+  const responding = providers.filter((p) => state.desktop_recent?.[p.agent]);
+  if (responding.length === providers.length && current() && !current().demo)
+    return `<button type="button" class="btn dark quick-connect" data-action="prompt">${icon('copy', 15)}Copy goal message</button>`;
+  if (responding.length === providers.length)
+    return `<button type="button" class="btn quick-connect" data-page="connections">${icon('check', 15)}Both apps responded</button>`;
   return `<button type="button" class="btn dark quick-connect" data-connect-apps>${icon('plug', 15)}Connect my apps</button>`;
 }
 const dialogTitle = (text) =>
@@ -147,13 +152,31 @@ function refreshDesktopProgress() {
   }
   const headline = panel.querySelector('[role="status"]');
   const allReady = hosts.length > 0 && ready === hosts.length;
+  const failed = hosts.some((row) => row.dataset.failed === 'true');
+  const title = allReady
+    ? 'You’re connected'
+    : failed
+      ? 'Check your connections'
+      : 'Finish connecting';
+  if (modal.querySelector('h2').textContent !== title) {
+    modal.querySelector('h2').textContent = title;
+    modal.setAttribute('aria-label', title);
+  }
   const text = allReady
-    ? 'Your apps responded. You can use L-Bridge in a local chat.'
-    : hosts.some((row) => row.dataset.failed === 'true')
+    ? (hosts.length === 1
+        ? hostLabel(hosts[0].dataset.await) + ' responded.'
+        : 'Both apps responded.') + ' Use L-Bridge in a local chat.'
+    : failed
       ? 'One or more apps need attention. Your other connections are safe.'
-      : 'Waiting for your apps. Leave this window open to see them respond.';
+      : 'Waiting for ' +
+        hosts
+          .filter((row) => !row.classList.contains('has-reply'))
+          .map((row) => hostLabel(row.dataset.await))
+          .join(' and ') +
+        ' to load L-Bridge.';
   if (headline.textContent !== text) headline.textContent = text;
   panel.querySelector('.setup-next').hidden = allReady;
+  panel.querySelector('#recheck-setup').hidden = allReady;
 }
 
 function showProgress(results, backups) {
@@ -170,14 +193,19 @@ function showProgress(results, backups) {
           error,
         }) => `<div class="connect-choice" data-await="${agent}" data-failed="${Boolean(error)}" data-instruction="${esc(instruction)}">
       ${avatar(agent)}<div><b>${hostLabel(agent)}</b><small>${esc(instruction)}</small></div>
-      ${error ? '' : `<button type="button" class="btn small" data-open-host="${agent}">Open</button>`}
+      ${error ? '' : `<button type="button" class="btn small" aria-label="Open ${hostLabel(agent)}" data-open-host="${agent}">Open</button>`}
     </div>`,
       )
       .join('')}</div>
-    <p class="setup-next">If an app is already open, save your work and quit it completely. Open it again, enable L-Bridge if asked, then start a local chat.</p>
+    <div class="setup-next"><p>Enable L-Bridge if asked, then start a local chat. You can finish this step later.</p>
+      <details><summary>Still waiting?</summary>
+      <p>Save your work. ${state.platform === 'darwin' ? 'In each app, press ⌘ Q to quit.' : 'Choose Quit in the app or its system tray menu.'} Then choose Open above.</p>
+      <p>Check that local tools are enabled in the app. Codex may be inside ChatGPT. Choose a local project. If your organization blocks local tools, ask your administrator.</p>
+      </details>
+    </div>
     ${live ? `<p>Copy the starter for <strong>${esc(g.title)}</strong>, then paste and send it in each chat.</p><details><summary>Preview message</summary><p>${esc(starter())}</p></details>` : '<p>Write a goal when you’re ready. No message has been sent.</p>'}
     ${backups.length ? `<details><summary>Backup locations</summary><code>${esc(backups.join('\n'))}</code></details>` : ''}
-    <div class="setup-actions"><button class="btn" type="button" id="recheck-setup">Check again</button>
+    <div class="setup-actions"><button class="btn" type="button" id="recheck-setup">Review setup</button>
       ${live ? '<button class="btn dark" data-action="prompt">Copy goal message</button>' : '<button class="btn dark" type="button" id="finish-setup">Done</button>'}
     </div></div>`);
   const panel = modal.querySelector('.setup-progress');
@@ -228,9 +256,12 @@ async function quickConnect(which = 'both', after = panelReload) {
     ),
   ]);
   if (!loading.isConnected || !modal.open) return;
+  // Freeze the choices being reviewed. A status pulse expiring during
+  // consent must never add a new setup or launch action to the button.
+  const recent = { ...state.desktop_recent };
   function note(item) {
     if (['blocked', 'conflict'].includes(item.status)) return item.message;
-    if (state.desktop_recent?.[item.agent]) return 'Already responding';
+    if (recent[item.agent]) return 'Already responding';
     if (item.status !== 'available') return 'Already set up';
     switch (found[item.agent]) {
       case 'open':
@@ -244,7 +275,7 @@ async function quickConnect(which = 'both', after = panelReload) {
     }
   }
   function canWrite(item) {
-    return item.action === 'connect' && !state.desktop_recent?.[item.agent];
+    return item.action === 'connect' && !recent[item.agent];
   }
   showModal(`${dialogTitle('Connect my apps')}<div class="setup-review quick-picker">
     <p>Choose which apps can use L-Bridge. No API key or command line needed.</p>
@@ -254,14 +285,17 @@ async function quickConnect(which = 'both', after = panelReload) {
         const blocked = ['blocked', 'conflict'].includes(item.status);
         const selected =
           !blocked &&
-          (which !== 'both' || found[agent] !== 'missing' || state.desktop_recent?.[agent]);
+          (which !== 'both' ||
+            found[agent] === 'found' ||
+            found[agent] === 'open' ||
+            recent[agent]);
         return `<div class="choice-wrap"><label class="connect-choice">
         ${avatar(agent)}<span><b>${hostLabel(agent)}</b><small>${esc(note(item))}</small></span>
         <input type="checkbox" value="${agent}" aria-label="${hostLabel(agent)}" ${selected ? 'checked' : ''} ${blocked ? 'disabled' : ''}>
       </label>${found[agent] === 'missing' ? `<a href="${hostLink(agent)}" rel="noopener" target="_blank">Get ${hostLabel(agent)} ↗</a>` : ''}</div>`;
       })
       .join('')}</div>
-    <p>These apps can request tools and access saved goals. You still approve tools in each chat. Setup backs up existing settings.</p>
+    <p>Selected apps can request tools and access saved goals. Each app controls its own approvals. Setup backs up existing settings.</p>
     <details class="changes"><summary>What will change?</summary>
       <p>Keep L-Bridge in its current folder. The selected apps will load it as a local MCP server. Use one connection per app if you already have a plugin.</p>
       <h3>Local app</h3><code>${esc(state.executable)}</code>
@@ -275,6 +309,7 @@ async function quickConnect(which = 'both', after = panelReload) {
     </details>
     <label class="open-after"><input id="open-after" type="checkbox" checked>Open apps after setup</label>
     <div class="setup-actions">
+      ${reviews.some((item) => ['blocked', 'conflict'].includes(item.status) || !['open', 'found'].includes(found[item.agent])) ? '<button type="button" class="text-link" id="scan-again">Check again</button>' : ''}
       <button type="button" class="btn" data-action="close">Cancel</button>
       <button type="button" class="btn dark" id="confirm-setup">Connect</button>
     </div>
@@ -285,9 +320,8 @@ async function quickConnect(which = 'both', after = panelReload) {
   const choice = () =>
     reviews.filter((item) => picker.querySelector(`input[value="${item.agent}"]`).checked);
   const launchable = (item) =>
-    found[item.agent] !== 'open' &&
-    found[item.agent] !== 'missing' &&
-    !state.desktop_recent?.[item.agent];
+    found[item.agent] !== 'open' && found[item.agent] !== 'missing' && !recent[item.agent];
+  picker.querySelector('#scan-again')?.addEventListener('click', () => quickConnect(which, after));
   function refreshChoice() {
     const items = choice();
     for (const path of picker.querySelectorAll('[data-path-for]')) {
@@ -322,7 +356,7 @@ async function quickConnect(which = 'both', after = panelReload) {
       const { agent } = item;
       progress.textContent = 'Checking ' + hostLabel(agent) + '…';
       try {
-        if (canWrite(item)) {
+        if (canWrite(item) && !state.desktop_recent?.[agent]) {
           const res = await api('desktop-setup', { op: 'connect', agent, approved: item.approval });
           if (res.backup) backups.push(res.backup);
         }
@@ -332,7 +366,7 @@ async function quickConnect(which = 'both', after = panelReload) {
             : found[agent] === 'missing'
               ? 'Install the app, then open it.'
               : 'Open the app and start a local chat.';
-        if (launch && launchable(item)) {
+        if (launch && launchable(item) && !state.desktop_recent?.[agent]) {
           try {
             await api('local-app', { op: 'open', agent });
             instruction = 'Launch requested. Open a local chat.';

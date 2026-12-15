@@ -9,7 +9,7 @@ $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($scriptTe
 if ($encoded.Length + 512 -gt 32767) { throw 'Encoded Windows command exceeds budget' }
 $reject = @('malformed-release','invalid-pid','draft','malformed-tag','current','older','preview','missing-digest','bad-checksum','busy','wrong-owner','active-team','wrong-size','bad-url',
     'missing-manifest','missing-manifest-digest','bad-manifest-digest','bad-manifest-url','missing-entry','duplicate-entry','bad-entry','wrong-name','duplicate-manifest')
-foreach ($scenario in ($reject + @('stop-refused','wrong-stop-type','owner-change','timeout','healthy','rollback','malformed-readiness','wrong-health-type'))) {
+foreach ($scenario in ($reject + @('stop-refused','wrong-stop-type','owner-change','timeout','healthy','window-unavailable','rollback','malformed-readiness','wrong-health-type'))) {
   & {
     param($scenario, $program)
     $root = Join-Path ([IO.Path]::GetTempPath()) ('lbridge-update-test-'+[guid]::NewGuid())
@@ -97,6 +97,7 @@ foreach ($scenario in ($reject + @('stop-refused','wrong-stop-type','owner-chang
       if (-not $PassThru -and (($ArgumentList -contains '--serve') -or ($ArgumentList -contains '--no-open'))) { throw 'Window must launch interactively' }
       [IO.File]::WriteAllText($epPath,'{"url":"http://127.0.0.1:12345","pid":999998,"token":"fixture-only"}')
       $testState.starts++
+      if ($scenario -eq 'window-unavailable' -and -not $PassThru) { throw 'fixture window could not start' }
       if ($scenario -in @('rollback','malformed-readiness','wrong-health-type') -and $testState.starts -eq 1) { [IO.File]::WriteAllText((Join-Path $dataDir 'state.json'), 'failed migration') }
       $fake = [pscustomobject]@{Id=999998;HasExited=$false}
       $fake | Add-Member ScriptMethod Kill { $this.HasExited=$true }
@@ -110,14 +111,15 @@ foreach ($scenario in ($reject + @('stop-refused','wrong-stop-type','owner-chang
     try {
       & $program
       $actual = [IO.File]::ReadAllText($target)
-      $expected = if ($scenario -eq 'healthy') {[Text.Encoding]::UTF8.GetString($newBytes)} else {'old executable fixture'}
+      $expected = if ($scenario -in @('healthy','window-unavailable')) {[Text.Encoding]::UTF8.GetString($newBytes)} else {'old executable fixture'}
+      if ($scenario -eq 'window-unavailable' -and ($testState.errors -join ' ') -notmatch 'Reopen L-Bridge.exe') { throw 'Missing window recovery advice' }
       if ($actual -cne $expected) { throw "$scenario changed the executable incorrectly $($testState.errors)" }
       if ([IO.File]::ReadAllText((Join-Path $dataDir 'state.json')) -cne '{"goals":[]}') { throw "$scenario changed saved goals" }
       if ($scenario -in $reject -and ($testState.starts -or $testState.stops)) { throw "$scenario stopped or started an app" }
       if ($scenario -in @('stop-refused','wrong-stop-type','owner-change','timeout') -and ($testState.starts -or $testState.stops -ne 1)) { throw "$scenario failed to guard shutdown $($testState.errors)" }
-      if ($scenario -eq 'healthy' -and ($testState.starts -ne 2 -or $testState.stops -ne 1)) { throw 'Healthy update did not start the service and window' }
+      if ($scenario -in @('healthy','window-unavailable') -and ($testState.starts -ne 2 -or $testState.stops -ne 1)) { throw 'Healthy update did not start the service and window' }
       if ($scenario -in @('rollback','malformed-readiness','wrong-health-type') -and ($testState.starts -ne 2 -or $testState.stops -ne 1)) { throw 'Rollback did not restart the previous executable' }
-      if ($scenario -in @('healthy','rollback','malformed-readiness','wrong-health-type') -and -not (Test-Path (Join-Path $dataDir 'state.before-update.json'))) { throw 'Missing pre-update backup' }
+      if ($scenario -in @('healthy','window-unavailable','rollback','malformed-readiness','wrong-health-type') -and -not (Test-Path (Join-Path $dataDir 'state.before-update.json'))) { throw 'Missing pre-update backup' }
       if (@(Get-ChildItem $root -Directory -Filter '.lbridge-update-*').Count) { throw 'Staging directory leaked' }
       # The exclusive updater handle must be released on every return path.
       $probe=[IO.File]::Open((Join-Path $root '.lbridge-update.lock'),'Open','ReadWrite','None');$probe.Dispose()
