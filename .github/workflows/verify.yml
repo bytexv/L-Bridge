@@ -10,7 +10,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Test the CLI on Intel as well as the Apple silicon app below.
+        # The Intel Mac also builds and opens the Universal app. Test its arm64 slice on Apple silicon.
         os: [ubuntu-latest, windows-latest, macos-26-intel]
     runs-on: ${{ matrix.os }}
     steps:
@@ -98,31 +98,23 @@ jobs:
           path: release/L-Bridge.exe
           archive: false
           if-no-files-found: error
-  apple-silicon:
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/release/')
-    # Exercise the older supported system WebKit as well as local current macOS.
-    runs-on: macos-15
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
-        with:
-          go-version: '1.26.12'
-          cache: false
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - name: Build and verify the Apple silicon application
+
+      - name: Verify the Universal Mac app and open its Intel build twice
+        if: runner.os == 'macOS' && github.event_name == 'push' && startsWith(github.ref, 'refs/heads/release/')
+        timeout-minutes: 10
         run: |
-          python3 scripts/build_mac.py release
-          ditto -x -k release/L-Bridge-macOS-arm64.zip "$RUNNER_TEMP/desktop-test"
-          codesign --verify --deep --strict "$RUNNER_TEMP/desktop-test/L-Bridge RC.app"
-          "$RUNNER_TEMP/desktop-test/L-Bridge RC.app/Contents/MacOS/L-Bridge" --version
-          python3 scripts/window_smoke.py "$RUNNER_TEMP/desktop-test/L-Bridge RC.app"
-          shasum -a 256 release/L-Bridge-macOS-arm64.zip
-      - name: Share the signed Mac archive
+          python3 scripts/build_mac.py release --universal
+          ditto -x -k release/L-Bridge-macOS-universal.zip "$RUNNER_TEMP/desktop-test"
+          app="$RUNNER_TEMP/desktop-test/L-Bridge RC.app"
+          codesign --verify --deep --strict --all-architectures "$app"
+          xcrun lipo "$app/Contents/MacOS/L-Bridge" -verify_arch arm64 x86_64
+          "$app/Contents/MacOS/L-Bridge" --version
+          python3 scripts/window_smoke.py "$app"
+          shasum -a 256 release/L-Bridge-macOS-universal.zip
+      - name: Share the Universal Mac archive
+        if: runner.os == 'macOS' && github.event_name == 'push' && startsWith(github.ref, 'refs/heads/release/')
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          path: release/L-Bridge-macOS-arm64.zip
+          path: release/L-Bridge-macOS-universal.zip
           archive: false
           if-no-files-found: error

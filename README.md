@@ -2,7 +2,7 @@
 
 L-Bridge gives Claude and Codex a common project folder, conversation and task board. Use the desktop apps you already have, run Claude Code and Codex from one window, or ask a local model to check a draft.
 
-**Desktop release candidate.** [Choose the latest successful RC2 build](https://github.com/bytexv/L-Bridge/actions/workflows/verify.yml?query=branch%3Arelease%2F0.5.0-rc.2+is%3Asuccess) and download the Windows EXE or Mac ZIP under Artifacts. You need to sign in to GitHub to download build artifacts. [Published releases](https://github.com/bytexv/L-Bridge/releases) are listed separately. This project is independent of Anthropic and OpenAI.
+**Desktop release candidate.** [Choose the latest successful RC2 build](https://github.com/bytexv/L-Bridge/actions/workflows/verify.yml?query=branch%3Arelease%2F0.5.0-rc.2+is%3Asuccess) and download the Windows EXE or Universal Mac ZIP under Artifacts. You need to sign in to GitHub to download build artifacts. [Published releases](https://github.com/bytexv/L-Bridge/releases) are listed separately. This project is independent of Anthropic and OpenAI.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/preview-dark.png">
@@ -24,7 +24,7 @@ Open a local chat and enable L-Bridge if asked. The status changes when the app 
 
 | Platform | Entry point |
 | --- | --- |
-| Apple silicon Mac | Extract `L-Bridge-macOS-arm64.zip` for macOS 13.0+ or choose `L-Bridge-Offline-macOS-arm64.zip` for a built-in Qwen3 reviewer on macOS 13.3+. Move `L-Bridge RC.app` to Applications and double-click it. The app has an ad-hoc signature for local testing. It has no Developer ID signature or notarization. |
+| Mac | Extract `L-Bridge-macOS-universal.zip` for Intel or Apple silicon on macOS 13.0+. On Apple silicon, choose `L-Bridge-Offline-macOS-arm64.zip` for a built-in Qwen3 reviewer on macOS 13.3+. Move `L-Bridge RC.app` to Applications and double-click it. The app has an ad-hoc signature for local testing. It has no Developer ID signature or notarization. |
 | Windows x64 | Extract `L-Bridge-Windows.zip` and open `L-Bridge.exe`. The same portable EXE works on its own with the [Microsoft WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/). The EXE is unsigned. See [Windows checks](TESTING.md#windows-and-updater-validation) for tested paths and manual steps. |
 | Other builds | Build this candidate with Go 1.26.12. Linux can use a browser, CLI runs and manual host setup. The Linux picker and session-key dialog require Zenity. |
 

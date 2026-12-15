@@ -2,7 +2,7 @@
 
 ## First launch
 
-Extract the package and keep the app in a stable location. Open **L-Bridge RC.app** on Apple silicon or **L-Bridge.exe** on Windows x64. The standard Mac app targets macOS 13.0 or later. The offline edition needs 13.3 or later for its model runtime. Windows uses Microsoft WebView2. Closing the window leaves the bridge available for your apps. Open L-Bridge again to return to the same workspace. Use **Settings → Stop local bridge** when you want to quit.
+Extract the package and keep the app in a stable location. Open **L-Bridge RC.app** on Mac or **L-Bridge.exe** on Windows x64. The Universal Mac app targets Intel and Apple silicon on macOS 13.0 or later. The offline edition needs Apple silicon and macOS 13.3 or later for its model runtime. Windows uses Microsoft WebView2. Closing the window leaves the bridge available for your apps. Open L-Bridge again to return to the same workspace. Use **Settings → Stop local bridge** when you want to quit.
 
 The first screen is an editable goal. **View sample** creates a read-only example. To work on your own project, use the plus beside Goals or **New goal**. Choose a test folder while you try the candidate. It has a separate local profile by default.
 

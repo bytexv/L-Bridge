@@ -3,7 +3,7 @@
 - Double-click the Windows EXE or Mac app for a dedicated desktop window. Closing it keeps the local bridge available to connected apps. Choose Settings → Stop local bridge to end the session.
 - Copy a goal message as soon as one app responds. Add another app from Connections whenever you need it.
 - Switch button labels and backgrounds together when the system changes theme.
-- Check the minimum macOS version in each build, including the optional offline runtime.
+- Use one Universal Mac download on Intel and Apple silicon. The offline edition remains Apple silicon only. Packaging verifies each architecture and its minimum macOS version.
 - Choose Connect my apps. Review the detected apps and confirm once. Setup preserves unrelated settings, makes local backups and never sends a chat or force quits another app.
 - Check saved settings and recent MCP responses independently. Remove a connection from the same screen. Manual registration, desktop plugins and managed CLI runs remain available.
 - Keep service ownership checks during Windows updates. Verify the updated service before opening the new window.

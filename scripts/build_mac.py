@@ -1,4 +1,4 @@
-"""Build an ad-hoc signed Apple silicon application from the exact Git tree."""
+"""Build a locally signed Universal or Apple silicon app from the exact Git tree."""
 
 import argparse
 import json
@@ -27,7 +27,7 @@ def file_hash(path):
 
 
 def verify_target(description, minimum, *, exact=False):
-    # vtool can show multiple builds in a file. Verify the selected arm64 slice.
+    # vtool can show multiple builds in a file. Verify one slice at a time.
     targets = re.findall(r"^\s*minos\s+(\d+\.\d+(?:\.\d+)?)\s*$", description, re.M)
     if len(targets) != 1 or not re.search(r"^\s*platform\s+MACOS\s*$", description, re.M):
         raise ValueError("Missing macOS deployment target")
@@ -38,11 +38,51 @@ def verify_target(description, minimum, *, exact=False):
         raise ValueError(f"Expected macOS {minimum} compatibility, found {targets[0]}")
 
 
-def verify_binary(path, minimum, *, exact=False):
+def verify_binary(path, minimum, *, arch="arm64", exact=False):
     description = subprocess.check_output(
-        ["/usr/bin/xcrun", "vtool", "-arch", "arm64", "-show-build", path], text=True
+        ["/usr/bin/xcrun", "vtool", "-arch", arch, "-show-build", path], text=True
     )
     verify_target(description, minimum, exact=exact)
+
+
+def build_executable(source, binary, commit, minimum, universal):
+    # Include the target in cgo's build cache key. Otherwise an object
+    # compiled for the SDK default may survive a deployment-target change.
+    flags = f"-O2 -g -mmacosx-version-min={minimum}"
+    env = dict(
+        os.environ, GOOS="darwin", CGO_ENABLED="1", GOFLAGS="", GOWORK="off",
+        CC="clang", MACOSX_DEPLOYMENT_TARGET=minimum, CGO_CPPFLAGS="",
+        CGO_CFLAGS=flags + " -Werror=unguarded-availability-new",
+        CGO_CXXFLAGS=flags, CGO_LDFLAGS=flags,
+    )
+    targets = {"arm64": "arm64"}
+    if universal:
+        targets["x86_64"] = "amd64"
+    slices = []
+    for arch, goarch in targets.items():
+        thin = source.parent / f"bridge-{arch}"
+        run(
+            "go", "build", "-trimpath", f"-ldflags=-s -w -X main.buildCommit={commit}",
+            "-o", thin, ".", env=dict(env, GOARCH=goarch, GOAMD64="v1", GOARM64="v8.0"),
+            cwd=source,
+        )
+        verify_binary(thin, minimum, arch=arch, exact=True)
+        if commit.encode("ascii") not in thin.read_bytes():
+            raise ValueError(f"Missing source identity for {arch}")
+        slices.append(thin)
+    if universal:
+        run("/usr/bin/xcrun", "lipo", "-create", *slices, "-output", binary)
+    else:
+        slices[0].rename(binary)
+    return targets
+
+
+def verify_slices(binary, targets, minimum):
+    actual = subprocess.check_output(["/usr/bin/xcrun", "lipo", "-archs", binary], text=True)
+    if set(actual.split()) != set(targets):
+        raise ValueError("Mac application architecture mismatch")
+    for arch in targets:
+        verify_binary(binary, minimum, arch=arch, exact=True)
 
 
 def stage_offline(source, assets, dest):
@@ -77,7 +117,9 @@ def stage_offline(source, assets, dest):
                 run("/usr/bin/codesign", "--verify", "--strict", output)
 
 
-def package_mac(project, output, assets=None):
+def package_mac(project, output, assets=None, *, universal=False):
+    if universal and assets:
+        raise ValueError("Offline review requires the Apple silicon edition")
     if sys.platform != "darwin":
         raise RuntimeError("Requires macOS, Xcode Command Line Tools and Go")
     output = pathlib.Path(output).absolute()
@@ -102,26 +144,7 @@ def package_mac(project, output, assets=None):
             stage_offline(source, assets, runtime)
             for executable in [runtime / "llama-server", *runtime.glob("*.dylib")]:
                 verify_binary(executable, minimum)
-        # Include the target in cgo's build cache key. Otherwise an object
-        # compiled for the SDK default may survive a deployment-target change.
-        flags = f"-O2 -g -mmacosx-version-min={minimum}"
-        env = dict(
-            os.environ, GOOS="darwin", GOARCH="arm64", CGO_ENABLED="1", GOFLAGS="", GOWORK="off",
-            MACOSX_DEPLOYMENT_TARGET=minimum, CGO_CFLAGS=flags + " -Werror=unguarded-availability-new",
-            CGO_CXXFLAGS=flags, CGO_LDFLAGS=flags, CGO_CPPFLAGS="",
-        )
-        run(
-            "go",
-            "build",
-            "-trimpath",
-            f"-ldflags=-s -w -X main.buildCommit={commit}",
-            "-o",
-            binary,
-            ".",
-            env=env,
-            cwd=source,
-        )
-        verify_binary(binary, minimum, exact=True)
+        targets = build_executable(source, binary, commit, minimum, universal)
         icons = base / "L-Bridge.iconset"
         icons.mkdir()
         for size in [16, 32, 128, 256, 512]:
@@ -159,7 +182,8 @@ def package_mac(project, output, assets=None):
             )
         )
         run("/usr/bin/codesign", "--force", "--sign", "-", "--timestamp=none", app)
-        run("/usr/bin/codesign", "--verify", "--strict", "--deep", app)
+        run("/usr/bin/codesign", "--verify", "--strict", "--deep", "--all-architectures", app)
+        verify_slices(binary, targets, minimum)
         if subprocess.check_output([binary, "--version"], text=True).strip() != f"{version} {commit}":
             raise ValueError("Application identity mismatch")
         for name in ["README.md", "PRIVACY.md", "TESTING.md", "CHANGELOG.md", "docs"]:
@@ -169,8 +193,9 @@ def package_mac(project, output, assets=None):
             else:
                 shutil.copyfile(item, folder / name)
         (folder / "BUILD.txt").write_text(f"{version} {commit}\n")
+        machines = "Intel and Apple silicon Macs" if universal else "Apple silicon"
         (folder / "START-HERE.txt").write_text(
-            f"L-Bridge {version} for Apple silicon • Desktop release candidate\n\n"
+            f"L-Bridge {version} for {machines} • Desktop release candidate\n\n"
             f"Move L-Bridge RC.app to Applications and double-click it. Requires macOS {minimum}+.\n"
             "Choose Connect my apps. Review the selection and click Connect & open.\n"
             "If an app was already running, save your work, quit it fully and reopen it.\n"
@@ -191,7 +216,8 @@ def package_mac(project, output, assets=None):
                     "Choose Built in, review the text, then click Ask model. No account needed.\n"
                     "See the guide for credits, limitations and third-party licenses.\n"
                 )
-        package = base / ("L-Bridge-Offline-macOS-arm64.zip" if assets else "L-Bridge-macOS-arm64.zip")
+        name = "L-Bridge-macOS-universal.zip" if universal else "L-Bridge-macOS-arm64.zip"
+        package = base / ("L-Bridge-Offline-macOS-arm64.zip" if assets else name)
         archive(folder, package, commit_time(project, commit))
         with zipfile.ZipFile(package) as z:
             member = binary.relative_to(folder).as_posix()
@@ -214,10 +240,12 @@ def package_mac(project, output, assets=None):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("output", nargs="?", default=PROJECT / "dist")
-    parser.add_argument(
+    variants = parser.add_mutually_exclusive_group()
+    variants.add_argument("--universal", action="store_true", help="Include Intel and Apple silicon")
+    variants.add_argument(
         "--offline-inputs",
         type=pathlib.Path,
         help="Directory containing the pinned model, runtime archive and licenses",
     )
     args = parser.parse_args()
-    package_mac(PROJECT, args.output, args.offline_inputs)
+    package_mac(PROJECT, args.output, args.offline_inputs, universal=args.universal)

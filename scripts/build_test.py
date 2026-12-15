@@ -89,6 +89,11 @@ class Packaging(unittest.TestCase):
         with self.assertRaises(ValueError):
             build_mac.verify_target(load_command.format("13.0"), "13.3", exact=True)
 
+    def test_offline_runtime_cannot_claim_intel_support(self):
+        with self.assertRaisesRegex(ValueError, "Apple silicon"):
+            build_mac.package_mac(self.project, self.dest, self.root / "models", universal=True)
+        self.assertFalse(self.dest.exists())
+
     def test_desktop_help_links(self):
         # The native views only pass known, user-clicked links to the system.
         urls = re.compile(r"""https://[^'"\s<>`]+""")
