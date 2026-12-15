@@ -303,6 +303,17 @@ func apiError(w http.ResponseWriter, err error) {
 }
 func (app *App) ui(r *http.Request, a M) (any, error) {
 	s := app.s
+	if r.URL.Path == "/api/local-app" && r.Method == "POST" {
+		return app.localApp(r, a)
+	}
+	if r.URL.Path == "/api/workspace-input" {
+		return workspaceInput(r, a)
+	}
+	if r.URL.Path == "/api/create" && r.Method == "POST" && str(a, "root") != "" {
+		if err := validateWorkspace(str(a, "root")); err != nil {
+			return nil, err
+		}
+	}
 	if strings.HasPrefix(r.URL.Path, "/api/team/") || strings.HasPrefix(r.URL.Path, "/api/runner/") || strings.HasPrefix(r.URL.Path, "/api/mcp/") {
 		if r.Method != "POST" {
 			return nil, errors.New("POST required")
