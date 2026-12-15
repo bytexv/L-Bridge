@@ -165,9 +165,13 @@ def package_mac(project, output, assets=None):
                 or z.read(member) != binary.read_bytes()
             ):
                 raise ValueError("Damaged Mac package")
+            if assets:
+                helper = (resources / "OfflineReview" / "llama-server").relative_to(folder).as_posix()
+                if not ((z.getinfo(helper).external_attr >> 16) & 0o111):
+                    raise ValueError("The offline runtime lost its executable permission")
         output.mkdir(exist_ok=True)
-        with (output / package.name).open("xb") as out:
-            shutil.copyfileobj(package, out)
+        with package.open("rb") as payload, (output / package.name).open("xb") as out:
+            shutil.copyfileobj(payload, out)
         print("Built", package.name, commit, file_hash(package))
 
 
