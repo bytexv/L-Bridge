@@ -1,7 +1,15 @@
 # Exercise updater decisions and real file replacement without network or processes.
 $ErrorActionPreference = 'Stop'
 $program = Join-Path $PSScriptRoot '../update.ps1'
-foreach ($scenario in @('current','older','preview','missing-digest','bad-checksum','busy','wrong-owner','active-team','wrong-size','bad-url','healthy','rollback')) {
+# Exercise the UTF-16LE command budget with two long paths plus launcher overhead.
+$longPath = 'x'*1024
+$prefix = ('$target=''{0}''; $dataDir=''{0}''; $currentVersion=''0.5.0-rc.1''; $repository=''bytexv/L-Bridge'';' -f $longPath)
+$scriptText = $prefix + [Environment]::NewLine + [IO.File]::ReadAllText($program)
+$encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($scriptText))
+if ($encoded.Length + 512 -gt 32767) { throw 'Encoded Windows command exceeds budget' }
+$reject = @('current','older','preview','missing-digest','bad-checksum','busy','wrong-owner','active-team','wrong-size','bad-url',
+    'missing-manifest','missing-manifest-digest','bad-manifest-digest','bad-manifest-url','missing-entry','duplicate-entry','bad-entry','wrong-name','duplicate-manifest')
+foreach ($scenario in ($reject + @('stop-refused','wrong-stop-type','owner-change','timeout','healthy','rollback'))) {
   & {
     param($scenario, $program)
     $root = Join-Path ([IO.Path]::GetTempPath()) ('lbridge-update-test-'+[guid]::NewGuid())
@@ -16,27 +24,73 @@ foreach ($scenario in @('current','older','preview','missing-digest','bad-checks
     $repository = 'bytexv/L-Bridge'
     $testState = @{starts=0; stops=0; errors=@(); scenario=$scenario}
     $newBytes = [Text.Encoding]::UTF8.GetBytes(('new fixture '+('x'*2048)))
-    $sha = [Security.Cryptography.SHA256]::Create()
-    $digest = 'sha256:'+([BitConverter]::ToString($sha.ComputeHash($newBytes))).Replace('-','').ToLowerInvariant()
-    $sha.Dispose()
+    $epPath = Join-Path $dataDir 'endpoint.json'
+    function Digest($bytes) {
+      $sha = [Security.Cryptography.SHA256]::Create()
+      try { return 'sha256:'+([BitConverter]::ToString($sha.ComputeHash($bytes))).Replace('-','').ToLowerInvariant() }
+      finally { $sha.Dispose() }
+    }
+    $digest = Digest $newBytes
+    $line = $digest.Substring(7)+'  L-Bridge.exe'
+    $sums = @($digest.Substring(7)+'  L-Bridge-Windows.zip')
+    switch ($scenario) {
+      'missing-entry' {}
+      'duplicate-entry' { $sums += @($line,$line) }
+      'bad-entry' { $sums += ('0'*64)+'  L-Bridge.exe' }
+      'wrong-name' { $sums += $line.ToLowerInvariant() }
+      default { $sums += $line }
+    }
+    $manifest = [Text.Encoding]::UTF8.GetBytes(($sums -join [Environment]::NewLine)+[Environment]::NewLine)
     function Invoke-RestMethod {
-      param($Uri,$Headers,$TimeoutSec)
+      param($Uri,$Headers,$TimeoutSec,$MaximumRedirection,$Method,$ContentType,$Body)
       if ($Uri -like 'https://api.github.com/*') {
         $tag = if ($scenario -in @('current','older')) {'v0.4.0'} else {'v0.5.0'}
-        $d = if ($scenario -eq 'missing-digest') {''} elseif ($scenario -eq 'bad-checksum') {'sha256:'+('0'*64)} else {$digest}
-        return [pscustomobject]@{tag_name=$tag;draft=$false;prerelease=($scenario -eq "preview");assets=@([pscustomobject]@{name='L-Bridge.exe';size=($newBytes.Length+[int]($scenario -eq 'wrong-size'));digest=$d;browser_download_url=([string]($scenario -eq 'bad-url')).Replace('False','')+('https://github.com/'+$repository+'/releases/download/'+$tag+'/L-Bridge.exe')})}
+        $baseUrl = 'https://github.com/'+$repository+'/releases/download/'+$tag+'/'
+        $exe = @{name='L-Bridge.exe';size=$newBytes.Length;digest=$digest;browser_download_url=$baseUrl+'L-Bridge.exe'}
+        $list = @{name='SHA256SUMS.txt';size=$manifest.Length;digest=(Digest $manifest);browser_download_url=$baseUrl+'SHA256SUMS.txt'}
+        switch ($scenario) {
+          'missing-digest' { $exe.digest='' }
+          'bad-checksum' { $exe.digest='sha256:'+('0'*64) }
+          'wrong-size' { $exe.size++ }
+          'bad-url' { $exe.browser_download_url='https://example.invalid/L-Bridge.exe' }
+          'bad-manifest-url' { $list.browser_download_url='https://example.invalid/SHA256SUMS.txt' }
+          'missing-manifest-digest' { $list.digest='' }
+          'bad-manifest-digest' { $list.digest='sha256:'+('0'*64) }
+        }
+        $assets = @($exe)
+        if ($scenario -ne 'missing-manifest') { $assets += $list }
+        if ($scenario -eq 'duplicate-manifest') { $assets += $list }
+        return [pscustomobject]@{tag_name=$tag;draft=$false;prerelease=($scenario -eq 'preview');assets=$assets}
       }
+      if ($MaximumRedirection -ne 0 -or $Headers.Authorization -cne 'Bearer fixture-only') { throw 'Invalid local request' }
       if ($Uri -like '*/api/state') { return [pscustomobject]@{version=$currentVersion;data_dir=$dataDir;executable=$(if($scenario -eq 'wrong-owner'){'other.exe'}else{$target});busy=($scenario -eq 'busy');goals=@(@{team=@{status=$(if($scenario -eq 'active-team'){'running'}else{'idle'})}})} }
+      if ($Uri -eq 'http://127.0.0.1:12345/api/update-stop') {
+        $req = $Body | ConvertFrom-Json
+        if ($Method -ne 'POST' -or $ContentType -ne 'application/json' -or $req.pid -ne 999999 -or $req.version -cne $currentVersion) { throw 'Incorrect stop request' }
+        $testState.stops++
+        switch ($scenario) {
+          'stop-refused' { return @{ok=$false} }
+          'wrong-stop-type' { return @{ok='true'} }
+          'owner-change' { [IO.File]::WriteAllText($epPath,'{"url":"http://127.0.0.1:12345","pid":999999,"token":"other"}') }
+          'timeout' {}
+          default { Remove-Item -LiteralPath $epPath }
+        }
+        return @{ok=$true}
+      }
       if ($Uri -like '*/api/health') { return [pscustomobject]@{ready=$true;version=$(if($scenario -eq 'rollback'){'0.4.0'}else{'0.5.0'})} }
       throw 'Unexpected network operation in fixture'
     }
-    function Invoke-WebRequest { param([switch]$UseBasicParsing,$Uri,$OutFile,$TimeoutSec) [IO.File]::WriteAllBytes($OutFile,$newBytes) }
+    function Invoke-WebRequest {
+      param([switch]$UseBasicParsing,$Uri,$OutFile,$TimeoutSec)
+      if ($Uri -like '*/SHA256SUMS.txt') { [IO.File]::WriteAllBytes($OutFile,$manifest) }
+      else { [IO.File]::WriteAllBytes($OutFile,$newBytes) }
+    }
     function Start-Process {
       param($FilePath,$ArgumentList,[switch]$Wait,[switch]$PassThru)
-      if ($ArgumentList -contains '--stop') { $testState.stops++; return [pscustomobject]@{ExitCode=0} }
+      [IO.File]::WriteAllText($epPath,'{"url":"http://127.0.0.1:12345","pid":999998,"token":"fixture-only"}')
       $testState.starts++
       if ($scenario -eq 'rollback' -and $testState.starts -eq 1) { [IO.File]::WriteAllText((Join-Path $dataDir 'state.json'), 'failed migration') }
-      $fake = [pscustomobject]@{Id=999999;HasExited=$false}
+      $fake = [pscustomobject]@{Id=999998;HasExited=$false}
       $fake | Add-Member ScriptMethod Kill { $this.HasExited=$true }
       $fake | Add-Member ScriptMethod WaitForExit { return $this.HasExited }
       if ($PassThru) { return $fake }
@@ -51,7 +105,8 @@ foreach ($scenario in @('current','older','preview','missing-digest','bad-checks
       $expected = if ($scenario -eq 'healthy') {[Text.Encoding]::UTF8.GetString($newBytes)} else {'old executable fixture'}
       if ($actual -cne $expected) { throw "$scenario changed the executable incorrectly $($testState.errors)" }
       if ([IO.File]::ReadAllText((Join-Path $dataDir 'state.json')) -cne '{"goals":[]}') { throw "$scenario changed saved goals" }
-      if ($scenario -in @('current','older','preview','missing-digest','bad-checksum','busy','wrong-owner','active-team','wrong-size','bad-url') -and ($testState.starts -or $testState.stops)) { throw "$scenario stopped or started an app" }
+      if ($scenario -in $reject -and ($testState.starts -or $testState.stops)) { throw "$scenario stopped or started an app" }
+      if ($scenario -in @('stop-refused','wrong-stop-type','owner-change','timeout') -and ($testState.starts -or $testState.stops -ne 1)) { throw "$scenario failed to guard shutdown $($testState.errors)" }
       if ($scenario -eq 'healthy' -and ($testState.starts -ne 1 -or $testState.stops -ne 1)) { throw 'Healthy update did not stop and restart' }
       if ($scenario -eq 'rollback' -and ($testState.starts -ne 2 -or $testState.stops -ne 1)) { throw 'Rollback did not restart the previous executable' }
       if ($scenario -in @('healthy','rollback') -and -not (Test-Path (Join-Path $dataDir 'state.before-update.json'))) { throw 'Missing pre-update backup' }

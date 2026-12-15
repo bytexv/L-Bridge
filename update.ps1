@@ -19,19 +19,29 @@ try {
   if ($next -cnotmatch '\A(0|[1-9][0-9]{0,4}|100000)(\.(0|[1-9][0-9]{0,4}|100000)){2}\z' -or $release.draft -or $release.prerelease) { throw 'The release is not a supported stable version.' }
   $base = $currentVersion -creplace '-rc\.[1-9][0-9]*$',''
   if ([version]$next -lt [version]$base -or ($base -eq $currentVersion -and [version]$next -eq [version]$base)) { Write-Host ('Already up to date: '+$currentVersion); return }
-  $asset = @($release.assets | Where-Object { $_.name -eq 'L-Bridge.exe' })
-  if ($asset.Count -ne 1 -or $asset[0].digest -notmatch '^sha256:[a-fA-F0-9]{64}$') { throw 'This release is missing its EXE or GitHub SHA-256 digest.' }
-  $asset = $asset[0]
-  if ($asset.size -lt 1024 -or $asset.size -gt 200MB) { throw 'Unexpected release size.' }
-  $expectedURL = 'https://github.com/'+$repository+'/releases/download/'+$release.tag_name+'/L-Bridge.exe'
-  if ($asset.browser_download_url -cne $expectedURL) { throw 'Unexpected release download address.' }
   $stage = Join-Path (Split-Path $target) ('.lbridge-update-'+[guid]::NewGuid().ToString())
   New-Item -ItemType Directory -Path $stage | Out-Null
+  function Get-VerifiedAsset($name,$min,$max) {
+    $a = @($release.assets | Where-Object { $_.name -eq $name })
+    if ($a.Count -ne 1 -or $a[0].name -cne $name -or $a[0].digest -cnotmatch '\Asha256:[a-fA-F0-9]{64}\z') { throw "Missing or ambiguous asset or digest: $name" }
+    $a = $a[0]
+    if ($a.size -lt $min -or $a.size -gt $max) { throw "Unexpected size: $name" }
+    $url = 'https://github.com/'+$repository+'/releases/download/'+$release.tag_name+'/'+$name
+    if ($a.browser_download_url -cne $url) { throw "Unexpected address: $name" }
+    $file = Join-Path $stage $name
+    Invoke-WebRequest -UseBasicParsing -Uri $url -OutFile $file -TimeoutSec 180
+    if ((Get-Item -LiteralPath $file).Length -ne $a.size) { throw "Size mismatch: $name" }
+    $hash = (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash.ToLowerInvariant()
+    if (('sha256:'+$hash) -ne $a.digest) { throw "Checksum mismatch: $name" }
+    return $hash
+  }
+  $null = Get-VerifiedAsset 'SHA256SUMS.txt' 1 1MB
+  $lines = [IO.File]::ReadAllLines((Join-Path $stage 'SHA256SUMS.txt'))
+  $entries = @($lines | Where-Object { $_ -match 'L-Bridge\.exe\s*$' })
+  if ($entries.Count -ne 1 -or $entries[0] -cnotmatch '\A[a-fA-F0-9]{64}  L-Bridge\.exe\z') { throw 'Expected one exact EXE checksum entry.' }
+  $hash = Get-VerifiedAsset 'L-Bridge.exe' 1024 200MB
+  if ($hash -ne $entries[0].Substring(0,64)) { throw 'EXE does not match published checksums.' }
   $download = Join-Path $stage 'L-Bridge.exe'
-  Invoke-WebRequest -UseBasicParsing -Uri $expectedURL -OutFile $download -TimeoutSec 180
-  if ((Get-Item -LiteralPath $download).Length -ne $asset.size) { throw 'Download size mismatch.' }
-  $actual = (Get-FileHash -LiteralPath $download -Algorithm SHA256).Hash.ToLowerInvariant()
-  if (('sha256:'+$actual) -cne $asset.digest.ToLowerInvariant()) { throw 'Download checksum mismatch. The existing version was not changed.' }
   $endpointPath = Join-Path $dataDir 'endpoint.json'
   if (Test-Path -LiteralPath $endpointPath) {
     $ep = Get-Content -LiteralPath $endpointPath -Raw | ConvertFrom-Json
@@ -39,8 +49,16 @@ try {
     $state = Invoke-RestMethod -MaximumRedirection 0 -Uri ($ep.url+'/api/state') -Headers @{Authorization=('Bearer '+$ep.token)} -TimeoutSec 5
     if ($state.executable -ne $target -or $state.data_dir -ne $dataDir -or $state.version -ne $currentVersion -or $state.busy -isnot [bool]) { throw 'The running bridge does not match this installation. Stop it first.' }
     if ($state.busy -or @($state.goals | Where-Object { $_.team.status -eq 'running' }).Count) { throw 'Stop the team and wait for active tools before updating.' }
-    $stop = Start-Process -FilePath $target -ArgumentList @('--stop','--data-dir',('"'+$dataDir+'"')) -Wait -PassThru
-    if ($stop.ExitCode -ne 0) { throw 'The running bridge could not stop. The existing EXE was not changed.' }
+    $body = @{pid=$ep.pid;version=$currentVersion} | ConvertTo-Json -Compress
+    $stop = Invoke-RestMethod -MaximumRedirection 0 -Method Post -Uri ($ep.url+'/api/update-stop') -Headers @{Authorization=('Bearer '+$ep.token)} -ContentType 'application/json' -Body $body -TimeoutSec 5
+    if ($stop.ok -isnot [bool] -or !$stop.ok) { throw 'The running bridge refused to stop.' }
+    for ($i=0; Test-Path -LiteralPath $endpointPath; $i++) {
+      if ($i -ge 100) { throw 'The bridge did not finish stopping.' }
+      try { $owner = Get-Content -LiteralPath $endpointPath -Raw | ConvertFrom-Json }
+      catch { if (!(Test-Path -LiteralPath $endpointPath)) { break }; throw }
+      if ($owner.pid -ne $ep.pid -or $owner.url -cne $ep.url -or $owner.token -cne $ep.token) { throw 'Bridge owner changed during shutdown.' }
+      Start-Sleep -Milliseconds 100
+    }
     $stopped = $true
   }
   foreach ($path in @($statePath, ($statePath+'.bak'))) {
@@ -54,6 +72,7 @@ try {
   $backup = $target+'.previous-'+[guid]::NewGuid().ToString()+'.exe'
   # Running desktop adapters may still hold this EXE open. Give them time to close.
   for ($i=0; $i -lt 40; $i++) {
+    if (Test-Path -LiteralPath $endpointPath) { $stopped = $false; throw 'Another bridge started during the update.' }
     try { Move-Item -LiteralPath $target -Destination $backup; break } catch { if ($i -eq 39) { throw 'Close the connected Claude/Codex apps and try again; the EXE is still in use.' }; Start-Sleep -Milliseconds 500 }
   }
   Move-Item -LiteralPath $download -Destination $target
