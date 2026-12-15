@@ -60,7 +60,18 @@ function captureConnections() {
 }
 document.addEventListener('click', async (e) => {
   const b = e.target.closest('button');
-  if (!b) return;
+  // Only manage buttons owned by this panel. Other handlers keep their
+  // controls disabled while a native dialog or a request is outstanding.
+  if (
+    !b ||
+    !(
+      ['runner-check', 'mcp-add', 'mcp-preset'].includes(b.dataset.action) ||
+      b.dataset.setupAgent ||
+      b.dataset.testServer ||
+      b.dataset.resetServer
+    )
+  )
+    return;
   try {
     if (b.dataset.action === 'runner-check') {
       b.disabled = true;

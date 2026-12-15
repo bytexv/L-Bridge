@@ -307,14 +307,22 @@ def exercise(options, root, browser):
         drop("#root", path=str(workspace))
         expect(feedback).to_contain_text("already selected")
 
+        waiting_for_picker = []
+
         def cancel(route):
             if route.request.post_data_json.get("browse"):
-                route.fulfill(json={"cancelled": True})
+                waiting_for_picker.append(route)
             else:
                 route.continue_()
 
         page.route("**/api/workspace-input", cancel)
         page.locator("#browse-folder").click()
+        expect(page.locator("#browse-folder")).to_be_disabled()
+        expect(page.locator("#open-text")).to_be_disabled()
+        expect(feedback).to_contain_text("system dialog")
+        assert len(waiting_for_picker) == 1
+        waiting_for_picker.pop().fulfill(json={"cancelled": True})
+        expect(page.locator("#browse-folder")).to_be_enabled()
         expect(feedback).to_contain_text("cancelled")
         expect(page.locator("#root")).to_have_value(str(workspace))
         page.unroute("**/api/workspace-input", cancel)
