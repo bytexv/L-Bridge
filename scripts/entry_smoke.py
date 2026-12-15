@@ -10,6 +10,7 @@ import json
 import os
 from pathlib import Path
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
@@ -144,6 +145,22 @@ def open_service(binary, profile, root, browser, commit, reopen):
             process.wait(timeout=10)
 
 
+def windows_sections(binary):
+    # Short diagnostics for cross-host comparisons. Never print binary contents.
+    raw = binary.read_bytes()
+    pe = struct.unpack_from("<I", raw, 60)[0]
+    assert raw[:2] == b"MZ" and raw[pe:pe + 4] == b"PE\0\0"
+    machine, count = struct.unpack_from("<HH", raw, pe + 4)
+    assert machine == 0x8664 and struct.unpack_from("<H", raw, pe + 24 + 68)[0] == 2
+    start = pe + 24 + struct.unpack_from("<H", raw, pe + 20)[0]
+    for i in range(count):
+        offset = start + 40 * i
+        name = raw[offset:offset + 8].rstrip(b"\0").decode("ascii")
+        size, pos = struct.unpack_from("<II", raw, offset + 16)
+        assert pos + size <= len(raw)
+        print("PE section", name, size, hashlib.sha256(raw[pos:pos + size]).hexdigest())
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("executable", type=Path)
@@ -159,6 +176,7 @@ def main():
         profile = root / "Test profile 例"
         copy = binary
         if sys.platform == "win32":
+            windows_sections(binary)
             copy = root / "Standalone 資料" / "L-Bridge.exe"
             copy.parent.mkdir()
             with zipfile.ZipFile(binary.with_name("L-Bridge-Windows.zip")) as archive:

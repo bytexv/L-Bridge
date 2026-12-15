@@ -104,13 +104,19 @@ def archive(root, path, stamp=(1980, 1, 1, 0, 0, 0)):
 def build(ROOT, OUT, commit, stamp):
     APP_VERSION = re.search(r'const version = "([^"]+)"', (ROOT / "store.go").read_text()).group(1)
 
-    env = dict(os.environ, GOOS="windows", GOARCH="amd64", CGO_ENABLED="0", GOFLAGS="", GOWORK="off")
+    # The compiler's default build ID may depend on its host. Keep a source
+    # identifier in the PE and verify the file itself separately by SHA-256.
+    env = dict(
+        os.environ, GOOS="windows", GOARCH="amd64", GOAMD64="v1", CGO_ENABLED="0",
+        GOFLAGS="", GOWORK="off",
+    )
     subprocess.run(
         [
             "go",
             "build",
             "-trimpath",
-            f"-ldflags=-s -w -H windowsgui -X main.buildCommit={commit}",
+            "-buildvcs=false",
+            f"-ldflags=-s -w -H windowsgui -buildid={commit} -X main.buildCommit={commit}",
             "-o",
             str(OUT / "L-Bridge.exe"),
             ".",
@@ -119,6 +125,13 @@ def build(ROOT, OUT, commit, stamp):
         env=env,
         check=True,
     )
+    exe = OUT / "L-Bridge.exe"
+    identity = subprocess.check_output(
+        ["go", "tool", "buildid", str(exe)], cwd=ROOT, env=env, text=True
+    ).strip()
+    if identity != commit:
+        raise ValueError("Unexpected Windows executable build identity")
+    print("Windows x64", identity, "SHA256", hashlib.sha256(exe.read_bytes()).hexdigest())
     with tempfile.TemporaryDirectory() as temp:
         temp = pathlib.Path(temp)
         claude = temp / "claude"
