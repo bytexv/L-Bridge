@@ -4,6 +4,7 @@ import hashlib, json, os, pathlib, shutil, subprocess, sys, tempfile, zipfile, t
 PROJECT = pathlib.Path(__file__).resolve().parents[1]
 ALLOWED = set("""
 .github/workflows/verify.yml .gitignore CHANGELOG.md PRIVACY.md README.md TESTING.md
+adapter_test.go autoswitch_test.go inputs.go inputs_test.go localapp.go localapp_test.go main.go mcp.go mcp_client.go mcp_hub.go process_unix.go process_windows.go runners.go runtime.go service.go service_test.go setup.go setup_test.go store.go store_test.go team_test.go tools.go update.go update_version_test.go vault_darwin.go vault_other.go vault_windows.go
 docs/GUIDE.md docs/banner.svg docs/preview.png go.mod go.sum update.ps1
 scripts/build.py scripts/build_mac.py scripts/connection_integration.py scripts/input_test.js
 scripts/integration.py scripts/restart_integration.py scripts/team_integration.py
@@ -30,7 +31,7 @@ def stage_source(source_dir, empty_dir):
         name = raw.decode('utf-8')
         if mode not in (b'100644', b'100755') or kind != b'blob':
             raise ValueError('Refusing symbolic link or submodule: '+name)
-        if name not in ALLOWED and not re.fullmatch(r'[A-Za-z0-9_]+\.go', name):
+        if name not in ALLOWED:
             raise ValueError('Review and explicitly allow tracked file: '+name)
         target = dest / name
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -70,7 +71,7 @@ def build(ROOT, OUT, commit):
     APP_VERSION=re.search(r'const version = "([^"]+)"',(ROOT/'store.go').read_text()).group(1)
 
     env=dict(os.environ,GOOS='windows',GOARCH='amd64',CGO_ENABLED='0',GOFLAGS='',GOWORK='off')
-    subprocess.run(['go','build','-trimpath','-ldflags=-s -w -H windowsgui','-o',str(OUT/'L-Bridge.exe'),'.'],cwd=ROOT,env=env,check=True)
+    subprocess.run(['go','build','-trimpath',f'-ldflags=-s -w -H windowsgui -X main.buildCommit={commit}','-o',str(OUT/'L-Bridge.exe'),'.'],cwd=ROOT,env=env,check=True)
     with tempfile.TemporaryDirectory() as temp:
         temp=pathlib.Path(temp)
         claude=temp/'claude';(claude/'server').mkdir(parents=True)

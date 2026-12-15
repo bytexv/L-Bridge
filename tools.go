@@ -561,7 +561,7 @@ func (s *Store) runCommand(ctx context.Context, agent string, a M) (any, error) 
 	}
 	cmd := exec.CommandContext(runCtx, program, args...)
 	cmd.Dir = root
-	cmd.Env = os.Environ()
+	cmd.Env = withoutProviderKeys(os.Environ())
 	prepareProcess(cmd)
 	output := &cappedBuffer{}
 	cmd.Stdout = output

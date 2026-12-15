@@ -43,6 +43,10 @@ type RunnerEvent struct {
 }
 
 func (rt *Runtime) start(gid string) (any, error) {
+	if !rt.providers.gate.TryLock() {
+		return nil, errors.New("finish credential setup first")
+	}
+	defer rt.providers.gate.Unlock()
 	s := rt.s
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -346,11 +350,15 @@ func (rt *Runtime) runAgent(parent context.Context, gid, runID, agent string, ro
 		return err
 	}
 	cmd := exec.CommandContext(ctx, command, append(prefix, args...)...)
+	key, err := rt.providers.authorizeRunner(cmd, agent, prefix)
+	if err != nil {
+		return err
+	}
 	cmd.Dir = dir
 	cmd.Stdin = strings.NewReader(prompt)
 	cmd.WaitDelay = 2 * time.Second
 	prepareProcess(cmd)
-	stream := &runnerStream{agent: agent, onEvent: func(text string) { rt.event(gid, runID, agent, text) }}
+	stream := &runnerStream{agent: agent, key: key, token: token, onEvent: func(text string) { rt.event(gid, runID, agent, text) }}
 	stderr := &cappedBuffer{tail: true}
 	cmd.Stdout = stream
 	cmd.Stderr = stderr
@@ -387,7 +395,12 @@ func (rt *Runtime) runAgent(parent context.Context, gid, runID, agent string, ro
 		}
 	})
 	if err != nil {
-		detail := strings.TrimSpace(string(stderr.data))
+		detail := ""
+		if key == "" {
+			detail = strings.ReplaceAll(strings.TrimSpace(string(stderr.data)), token, "[redacted]")
+		} else {
+			detail = "Check provider access and the selected API key. Private diagnostics withheld."
+		}
 		if runes := []rune(detail); len(runes) > 900 {
 			detail = "…" + string(runes[len(runes)-900:])
 		}
@@ -433,6 +446,7 @@ func runnerArgs(agent string, cfg Settings, work, home, exe, token string) ([]st
 // Only surface human-readable output and measured usage; never publish model
 // reasoning, raw environment, MCP payloads or verbose initialization records.
 type runnerStream struct {
+	key, token            string
 	mu                    sync.Mutex
 	agent                 string
 	buf                   []byte
@@ -485,6 +499,12 @@ func (s *runnerStream) flush() {
 func (s *runnerStream) line(b []byte) {
 	var event M
 	if json.Unmarshal(b, &event) != nil {
+		return
+	}
+	// Never persist an echoed credential, even across fragmented writes or
+	// escaped JSON. Drop the entire event including any tool or error details.
+	if containsValue(event, s.key) || containsValue(event, s.token) {
+		s.failure = "Runner returned protected credentials. Output withheld."
 		return
 	}
 	typ := str(event, "type")

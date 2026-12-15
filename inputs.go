@@ -28,7 +28,7 @@ func workspaceInput(r *http.Request, a M) (any, error) {
 		default:
 			return nil, errors.New("a folder picker is already open")
 		}
-		ctx, cancel := context.WithTimeout(r.Context(), 150*time.Second)
+		ctx, cancel := context.WithTimeout(r.Context(), 120*time.Second)
 		defer cancel()
 		picked, err := pickFolder(ctx)
 		if err != nil {
@@ -42,7 +42,7 @@ func workspaceInput(r *http.Request, a M) (any, error) {
 	if err := validateWorkspace(path); err != nil {
 		return nil, err
 	}
-	return M{"path": path}, nil
+	return M{"path": filepath.Clean(path)}, nil
 }
 
 func validateWorkspace(path string) error {
@@ -80,6 +80,7 @@ try { if ($f.ShowDialog() -eq 'OK') { [Console]::Write($f.SelectedPath) } } fina
 	default:
 		cmd = exec.CommandContext(ctx, "zenity", "--file-selection", "--directory", "--title=Choose an L-Bridge workspace")
 	}
+	cmd.Env = withoutProviderKeys(os.Environ())
 	out, err := cmd.Output()
 	if ctx.Err() != nil {
 		return "", errors.New("folder selection timed out. Try again or paste the full path")

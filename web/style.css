@@ -118,3 +118,81 @@ dialog::backdrop {background:#09252d88}
   .bridge-metrics,.bridge-row,.team-title,.section-label {flex-wrap:wrap;gap:8px}
   .routes button {padding-inline:4px;gap:12px}
 }
+
+.desktop-launch,.provider-row {display:flex;align-items:center;flex-wrap:wrap;justify-content:space-between;gap:12px 22px}
+.desktop-launch {border:1px solid var(--line);border-radius:12px;background:#fff; padding:20px 24px;margin-bottom:20px}
+.desktop-launch h3,.provider-panel h3 {font-size:16px;margin:0}
+.desktop-launch>div:first-child {flex:1 1 285px}
+.desktop-launch p,.host-guides p {font-size:14px;color:var(--muted);line-height:1.55;margin:7px 0 0}
+.host-guides p{margin:12px 0}
+.host-guides .agent p {margin:3px 0 0}
+.host-guides .code {max-height:18rem; overflow:auto; font-size:12px;line-height:1.5}
+.host-guides summary,.handoff summary {cursor:pointer;color:var(--green);font-weight:600;font-size:14px;margin:16px 0}
+.host-guides a {display:inline-block;margin:10px}
+.provider-row {padding:14px 0;border-top:1px solid var(--line);font-size:14px}
+.provider-row small {display:block;margin-top:4px;font-size:13px;color:var(--green)}
+.launch-result,.provider-panel .key-result {flex-basis:100%;color:var(--green);font-size:14px}
+.launch-result:empty,.key-result:empty{display:none}
+.provider-panel h3 span {margin-left:6px;font-weight:500}
+.provider-panel .note {font-size:13px}
+.actions {flex-wrap:wrap}
+
+/* Workspace and draft controls */
+.note {color:var(--muted)!important;font-size:12px!important}
+.agent-status,.switch,.msg-head time,.task small,.artifact small,.badge,.msg-type {color:var(--muted);font-size:12px}
+.demo-banner,.demo-banner button {font-size:12px;color:#554273}
+.agent-strip {display:grid;grid-template-columns:1fr 1fr 1fr;align-items:center;gap:22px;padding-bottom:18px}
+.agent-strip>* {min-width:0}
+.agent-strip .agent-info h3 {font-size:16px}
+.agent-strip .agent-status {color:#455d60}
+.agent-strip .dot.active,.page-heading .dot.active {background:#007462}
+.bridge {margin-bottom:18px;padding:20px 22px 0}
+.bridge-metrics {gap:12px 24px;flex-wrap:wrap;font-size:12px}
+.bridge-metrics .text-link {margin-left:auto}
+.text-link,.full-goal summary {color:var(--green);font-weight:600;cursor:pointer;text-underline-offset:3px}
+.text-link:hover {text-decoration:underline}
+.full-goal {font-size:14px;line-height:1.6;margin-top:6px}
+.full-goal p {white-space:pre-wrap;max-width:82ch}
+.goal-progress {margin:0;padding:0 0 0 24px;border-left:1px solid var(--line)}
+.goal-progress progress,.mini-progress progress {display:block;appearance:none;background:#dbe9e5;border:0;border-radius:6px;height:7px;margin:12px 0;overflow:hidden;width:100%}
+.goal-progress progress::-webkit-progress-bar,.mini-progress progress::-webkit-progress-bar {background:#dbe9e5}
+.goal-progress progress::-webkit-progress-value,.mini-progress progress::-webkit-progress-value {background:var(--green);border-radius:6px}
+.goal-progress progress::-moz-progress-bar,.mini-progress progress::-moz-progress-bar {background:var(--green)}
+.mini-progress progress {margin:0}
+#new-form h2 {margin:0}
+#new-form .dialog-subtitle {margin:6px 0 14px}
+#new-form .field {margin:10px 0;gap:6px}
+#new-form .field-row .field {margin-top:3px}
+#new-form textarea {min-height:85px}
+#new-form .input-drop {padding:7px 10px}
+#new-form .input-drop small {flex:1 1 170px;line-height:1.4}
+#new-form .folder-field {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 10px}
+.folder-field label,.folder-field small {grid-column:1/-1}
+#browse-folder {padding-inline:18px}
+#new-form .help-setting {padding:10px 0}
+#new-form .help-setting small {margin-top:3px}
+#new-form .modal-actions {background:white;padding:14px 0 0;margin-top:6px}
+#new-form .modal-close {color:var(--muted);width:32px}
+#new-form #input-feedback {font-size:13px;font-weight:550}
+#new-form .field:focus-within label {color:#006655}
+#modal:has(#new-form) {width:min(670px,calc(100% - 24px));padding:22px 26px}
+.compose-box {background:#f5f8f7}
+.compose-box:focus-within {outline:3px solid #be481b;outline-offset:1px}
+.compose-box textarea {font-size:14px;min-width:0}
+.compose-note {flex-wrap:wrap;gap:6px}
+.start-options {padding:24px 12px;border-top:1px solid var(--line)}
+.start-options .actions {justify-content:center;gap:10px}
+.msg-head {flex-wrap:wrap}
+.msg-content,.agent-info {min-width:0}
+@media(max-width:1020px){
+ .agent-strip {grid-template-columns:1fr 1fr}
+ .goal-progress {grid-column:1/-1;padding:15px 0 0;border:0;border-top:1px solid var(--line)}
+}
+@media(max-width:550px) {
+ .agent-strip {grid-template-columns:1fr;gap:16px}
+ .agent-strip .agent {justify-content:flex-start}
+ .bridge-metrics .text-link {margin:0}
+ .bridge {padding:16px 16px 0}
+ .desktop-launch {padding:16px}
+ #modal:has(#new-form) {padding:16px}
+}

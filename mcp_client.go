@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"os/exec"
 	"sync"
 	"time"
@@ -34,6 +35,7 @@ type rpcReply struct {
 func startMCP(ctx context.Context, cfg ServerConfig) (*MCPClient, error) {
 	life, cancel := context.WithCancel(context.Background())
 	cmd := exec.CommandContext(life, cfg.Command, cfg.Args...)
+	cmd.Env = withoutProviderKeys(os.Environ())
 	prepareProcess(cmd)
 	in, err := cmd.StdinPipe()
 	if err != nil {

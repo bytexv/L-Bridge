@@ -16,7 +16,7 @@ async function goalText(files, current) {
   }
   if (!text || /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(text))
     throw Error('Choose a non-empty UTF-8 text document.');
-  if (current.includes(text)) throw Error('This text is already in the goal.');
+  if (current.trim()===text || current.endsWith('\n\n'+text) || current.includes('\n\n'+text+'\n\n') || current.startsWith(text+'\n\n')) throw Error('This text is already in the goal.');
   const next = current ? current + '\n\n' + text : text;
   if (new TextEncoder().encode(next).length > 32000) throw Error('The combined goal exceeds 32,000 bytes. Shorten the draft first.');
   return next;
@@ -28,14 +28,14 @@ function mountInputs(form) {
     <div class="input-drop">
       <button class="btn small" type="button" id="open-text">Open text</button>
       <input id="goal-file" type="file" hidden>
-      <small>Drop one UTF-8 file to append its text. Review for secrets before creating the goal.</small>
+      <small>Drop one UTF-8 file here. Review its text before sharing.</small>
     </div>`);
   root.insertAdjacentHTML('afterend', `
     <button class="btn small" type="button" id="browse-folder">Browse…</button>
     <small id="input-feedback" role="status" aria-live="polite"></small>`);
   const feedback = form.querySelector('#input-feedback');
   const hint = feedback.nextElementSibling;
-  if (hint?.matches('small')) hint.textContent = 'Paste or drop a full folder path. Browsers hide folder locations when you drag a folder itself.';
+  if (hint?.matches('small')) hint.textContent = 'Paste or drop a full path. For folders dragged from disk, use Browse.';
   const file = form.querySelector('#goal-file');
   const open = form.querySelector('#open-text');
   const browse = form.querySelector('#browse-folder');

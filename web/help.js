@@ -49,14 +49,14 @@ document.addEventListener('click',e=>{
   if(b.dataset.guideStep!==undefined){e.preventDefault();showGuide(Number(b.dataset.guideStep))}
   if(b.dataset.help){
     e.preventDefault();const t=helpTopics[b.dataset.help];if(!t)return;
-    const draft=modal.querySelector('#new-form');if(draft)helpReturn=Object.fromEntries(new FormData(draft));
+    const draft=modal.open&&modal.querySelector('#new-form');if(draft)helpReturn=Object.fromEntries(new FormData(draft));
     if(modal.open)modal.close();
     showModal(`<div class="modal-head"><div class="eyebrow">A LITTLE CONTEXT</div><button class="modal-close" data-action="close" aria-label="Close help">×</button></div><h2>${esc(t.title)}</h2><p class="guide-body">${esc(t.text)}</p><div class="modal-actions"><button class="btn" data-action="guide">Full walkthrough</button><button class="btn dark" data-action="close">Got it</button></div>`);
   }
 });
 document.addEventListener('change',e=>{
-  if(e.target.id==='help-toggle'){helpEnabled=e.target.checked;localStorage.setItem('lbridge-help',helpEnabled?'on':'off');render();toast(helpEnabled?'Help icons shown':'Help icons hidden. The walkthrough is always in Settings.')}
+  if(e.target.id==='help-toggle'){helpEnabled=e.target.checked;localStorage.setItem('lbridge-help',helpEnabled?'on':'off');render(true);toast(helpEnabled?'Help icons shown':'Help icons hidden. The walkthrough is always in Settings.')}
 });
 
-function restoreGoalForm(){const values=helpReturn;helpReturn=null;if(modal.open)modal.close();newGoal();for(const [key,value] of Object.entries(values||{})){const input=modal.querySelector('[name="'+key+'"]');if(input)input.value=value}}
+function restoreGoalForm(){const values=helpReturn;helpReturn=null;if(modal.open)modal.close();newGoal();for(const [key,value] of Object.entries(values||{})){const input=modal.querySelector('[name="'+key+'"]');if(input){if(input.type==="checkbox")input.checked=true;else input.value=value}}}
 document.addEventListener('DOMContentLoaded',()=>modal.addEventListener('cancel',e=>{if(helpReturn){e.preventDefault();restoreGoalForm()}}));

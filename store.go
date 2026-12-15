@@ -14,7 +14,7 @@ import (
 	"time"
 )
 
-const version = "0.4.2"
+const version = "0.5.0-rc.1"
 
 type Message struct {
 	Seq     int    `json:"seq"`

@@ -24,6 +24,9 @@ import (
 //go:embed web/*
 var web embed.FS
 
+// Set by the isolated release builders.
+var buildCommit = "local"
+
 type Endpoint struct {
 	URL   string `json:"url"`
 	Token string `json:"token"`
@@ -57,12 +60,13 @@ func openBrowser(url string) error {
 	var cmd *exec.Cmd
 	switch runtime.GOOS {
 	case "windows":
-		cmd = exec.Command("rundll32", "url.dll,FileProtocolHandler", url)
+		cmd = exec.Command(filepath.Join(os.Getenv("SystemRoot"), "System32", "rundll32.exe"), "url.dll,FileProtocolHandler", url)
 	case "darwin":
 		cmd = exec.Command("open", url)
 	default:
 		cmd = exec.Command("xdg-open", url)
 	}
+	cmd.Env = withoutProviderKeys(os.Environ())
 	if err := cmd.Start(); err != nil {
 		return err
 	}
@@ -70,6 +74,7 @@ func openBrowser(url string) error {
 	return nil
 }
 func main() {
+	showVersion := flag.Bool("version", false, "Print version and build commit")
 	mcp := flag.Bool("mcp", false, "Run the MCP stdio adapter")
 	agent := flag.String("agent", "chatgpt", "Host identity: chatgpt or claude")
 	serve := flag.Bool("serve", false, "Run local bridge service")
@@ -80,6 +85,10 @@ func main() {
 	dir := flag.String("data-dir", dataDir(), "Local state directory")
 	port := flag.Int("port", 48471, "Loopback service port")
 	flag.Parse()
+	if *showVersion {
+		fmt.Println(version, buildCommit)
+		return
+	}
 	automaticPort := true
 	flag.Visit(func(f *flag.Flag) {
 		if f.Name == "port" {
@@ -127,6 +136,23 @@ func main() {
 	if found {
 		if !*noOpen {
 			openBrowser(e.URL + "/#token=" + e.Token)
+		}
+		return
+	}
+	// A Finder launch is short-lived. Leave the service detached so clicking
+	// the .app again opens another tab even when the first one was closed.
+	if runtime.GOOS == "darwin" && !*noOpen && !*serve && strings.Contains(executablePath(), ".app/Contents/MacOS/") {
+		args := []string{"--serve", "--no-open", "--data-dir", *dir}
+		if !automaticPort {
+			args = append(args, "--port", fmt.Sprint(*port))
+		}
+		service, err := startServiceProcess(context.Background(), *dir, args)
+		if err == nil {
+			err = openBrowser(service.URL + "/#token=" + service.Token)
+		}
+		if err != nil {
+			showStartupError(err.Error())
+			os.Exit(1)
 		}
 		return
 	}
@@ -254,7 +280,7 @@ func (app *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		w.Header().Set("Content-Type", "application/json")
 		if r.URL.Path == "/api/health" && r.Method == "GET" {
-			json.NewEncoder(w).Encode(M{"version": version, "ready": true})
+			json.NewEncoder(w).Encode(M{"version": version, "commit": buildCommit, "ready": true})
 			return
 		}
 		var a M
@@ -265,6 +291,10 @@ func (app *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				apiError(w, errors.New("invalid JSON or request exceeds the 8 MiB limit"))
 				return
 			}
+		}
+		if a != nil && app.s.runtime != nil && (app.s.runtime.providers.containsKey(a) || (scoped && containsValue(a, strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")))) {
+			apiError(w, errors.New("request contains protected credentials"))
+			return
 		}
 		if r.URL.Path == "/rpc" && r.Method == "POST" {
 			params, _ := a["arguments"].(map[string]any)
@@ -327,7 +357,7 @@ func (app *App) ui(r *http.Request, a M) (any, error) {
 		if r.Method != "GET" {
 			break
 		}
-		b, _ := json.Marshal(M{"busy": s.runtime.busy() || s.runtime.hub.busy() || activeCommands(), "version": version, "goals": s.state.Goals, "data_dir": s.dir, "platform": runtime.GOOS, "executable": executablePath(), "settings": s.state.Settings, "mcp_status": s.runtime.hub.snapshot()})
+		b, _ := json.Marshal(M{"commit": buildCommit, "provider_modes": M{"claude": s.runtime.providers.status("claude"), "chatgpt": s.runtime.providers.status("chatgpt")}, "busy": s.runtime.busy() || s.runtime.hub.busy() || activeCommands(), "version": version, "goals": s.state.Goals, "data_dir": s.dir, "platform": runtime.GOOS, "executable": executablePath(), "settings": s.state.Settings, "mcp_status": s.runtime.hub.snapshot()})
 		return json.RawMessage(b), nil
 	case "/api/create":
 		if r.Method != "POST" {

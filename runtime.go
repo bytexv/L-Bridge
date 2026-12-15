@@ -89,16 +89,17 @@ func validID(s string) bool {
 }
 
 type Runtime struct {
-	s      *Store
-	mu     sync.Mutex
-	runs   map[string]context.CancelFunc
-	tokens map[string]RunnerScope
-	hub    *MCPHub
+	providers *providerSessions
+	s         *Store
+	mu        sync.Mutex
+	runs      map[string]context.CancelFunc
+	tokens    map[string]RunnerScope
+	hub       *MCPHub
 }
 type RunnerScope struct{ Goal, Agent string }
 
 func newRuntime(s *Store) *Runtime {
-	rt := &Runtime{s: s, runs: map[string]context.CancelFunc{}, tokens: map[string]RunnerScope{}, hub: newMCPHub()}
+	rt := &Runtime{providers: newProviderSessions(), s: s, runs: map[string]context.CancelFunc{}, tokens: map[string]RunnerScope{}, hub: newMCPHub()}
 	for sid, warning := range s.state.MCPWarnings {
 		rt.hub.connection(sid).uncertain = warning
 	}
@@ -168,6 +169,10 @@ func (app *App) runtimeUI(r *http.Request, a M) (any, error) {
 		rt.stop(str(a, "goal_id"))
 		return M{"ok": true}, nil
 	case "/api/runner/settings":
+		if !rt.providers.gate.TryLock() {
+			return nil, errors.New("finish credential setup first")
+		}
+		defer rt.providers.gate.Unlock()
 		b, _ := json.Marshal(a)
 		var cfg Settings
 		if err := json.Unmarshal(b, &cfg); err != nil {
@@ -304,6 +309,10 @@ func resolveRunner(path, agent string) (string, []string, error) {
 		if !filepath.IsAbs(path) && (path == "claude" || path == "codex") {
 			home, _ := os.UserHomeDir()
 			candidates := []string{filepath.Join(home, ".local", "bin", path), filepath.Join(home, ".cargo", "bin", path)}
+			if runtime.GOOS == "darwin" {
+				// Finder launches have a short PATH. Check common user and Homebrew bins.
+				candidates = append(candidates, filepath.Join("/opt/homebrew/bin", path), filepath.Join("/usr/local/bin", path), filepath.Join(home, ".npm-global", "bin", path))
+			}
 			if runtime.GOOS == "windows" {
 				candidates = append(candidates, filepath.Join(home, ".local", "bin", path+".exe"), filepath.Join(os.Getenv("APPDATA"), "npm", path+".cmd"))
 			}
@@ -353,6 +362,7 @@ func probeRunner(ctx context.Context, agent, path string) M {
 		c, cancel := context.WithTimeout(ctx, 8*time.Second)
 		defer cancel()
 		cmd := exec.CommandContext(c, exe, append(append([]string{}, prefix...), args...)...)
+		cmd.Env = withoutProviderKeys(os.Environ())
 		prepareProcess(cmd)
 		buf := &cappedBuffer{}
 		cmd.Stdout = buf

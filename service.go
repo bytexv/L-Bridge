@@ -237,11 +237,16 @@ func ensureServerContext(ctx context.Context, dir string) (Endpoint, error) {
 			return Endpoint{}, fmt.Errorf("L-Bridge %s is still running. Closing its browser tab does not stop it. Close the connected hosts and run Restart L-Bridge.cmd from the %s folder, then reopen the hosts", running, version)
 		}
 	}
+	return startServiceProcess(ctx, dir, []string{"--serve", "--no-open", "--data-dir", dir})
+}
+
+func startServiceProcess(ctx context.Context, dir string, args []string) (Endpoint, error) {
 	exe, err := os.Executable()
 	if err != nil {
 		return Endpoint{}, err
 	}
-	cmd := exec.Command(exe, "--serve", "--no-open", "--data-dir", dir)
+	cmd := exec.Command(exe, args...)
+	cmd.Env = withoutProviderKeys(os.Environ())
 	backgroundProcess(cmd)
 	if err = cmd.Start(); err != nil {
 		return Endpoint{}, err
