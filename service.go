@@ -75,15 +75,23 @@ func validateEndpoint(e Endpoint) error {
 	return nil
 }
 
-func versionParts(v string) ([3]int, error) {
-	var out [3]int
+func versionParts(v string) ([4]int, error) {
+	// A stable release sorts after all candidates with the same core version.
+	out := [4]int{0, 0, 0, 100001}
+	if core, rc, found := strings.Cut(v, "-rc."); found {
+		n, err := strconv.Atoi(rc)
+		if err != nil || n < 1 || n > 100000 || strconv.Itoa(n) != rc {
+			return out, errors.New("invalid bridge candidate")
+		}
+		v, out[3] = core, n
+	}
 	parts := strings.Split(v, ".")
 	if len(parts) != 3 {
 		return out, errors.New("invalid bridge version")
 	}
 	for i, p := range parts {
 		n, err := strconv.Atoi(p)
-		if err != nil || n < 0 || n > 100000 {
+		if err != nil || n < 0 || n > 100000 || strconv.Itoa(n) != p {
 			return out, errors.New("invalid bridge version")
 		}
 		out[i] = n
