@@ -94,35 +94,36 @@ def build(ROOT, OUT, commit):
         shutil.copy2(ROOT/'TESTING.md',release/'TESTING.md')
         shutil.copy2(ROOT/'PRIVACY.md',release/'PRIVACY.md')
         shutil.copytree(ROOT/'docs',release/'docs')
-        start_text = f"""L-BRIDGE {APP_VERSION} • UNPUBLISHED RELEASE CANDIDATE
+        start_text = f"""L-BRIDGE {APP_VERSION} / UNPUBLISHED RELEASE CANDIDATE
 
-PORT OCCUPIED OR UPGRADING: Closing the browser tab leaves the service running. Close connected Claude/Codex hosts, then double-click Restart L-Bridge.cmd in THIS extracted folder. It stops the verified old service and starts this release, preserving saved goals. Update BOTH installed plugin packages too; their bundled EXEs do not update when you replace the standalone EXE.
+Extract the entire ZIP and open L-Bridge.exe. The dashboard opens in your browser.
+If upgrading, back up your data first. Finish running tasks, close connected
+hosts, then run Restart L-Bridge.cmd from the new folder. Replace installed
+desktop plugins separately. Each includes its own copy of the executable.
 
-CONNECTION FIX: Both agents discover one shared service and its current port. If another app owns the default port, the bridge chooses a free loopback port automatically. For a custom data folder, copy the updated configurations from Connections into both hosts. Restart hosts after updating.
+Create a goal
+1. Choose New goal. Type your instructions, choose Open text or drop one UTF-8
+   file up to 32,000 bytes. Review the draft for private information.
+2. Use Browse or paste a full folder path. Browsers hide paths on folder drops.
+3. Check the goal's permissions before creating it. Choose how to continue.
 
-To quit without reopening: use Stop L-Bridge.cmd or Settings -> Stop local bridge.
-The EXE also offers a restart when it finds an older running version. A newer running version is reopened rather than downgraded. Back up the data folder before updating.
+Desktop handoff
+Open Claude, Codex or both. Choose the conversation and send the starter
+yourself. Opening a window does not submit your goal or start a managed run.
+Connections provides manual configuration for compatible hosts.
 
-1. Open L-Bridge.exe.
-2. In Team & tools, click Install for each agent. Finish in the Windows setup window.
-3. Click Sign in for each agent. If Codex needs Node.js, install it from the page that opens, then click Install Codex again.
-4. Click Check connections. Advanced paths are optional.
-5. Create one goal, then press Start Team.
-6. Add follow-up directions in the goal message box. Stop Team cancels the runners.
-7. Auto switch in goal Settings lets the surviving Start Team runner take over after a peer fails. Estimated progress follows the shared task board.
-8. Replace BOTH desktop plugin packages and restart both hosts to receive the adapter reconnection fixes.
-9. Enable Web research in the goal Settings for live search. After a stopped run, use Continue task.
-10. Use Settings -> Check & install update, or Update L-Bridge.cmd, for future versions.
-11. Open ? Guide for the built-in tutorial. Settings -> Learning & help toggles information icons.
+Managed CLI runs
+Use Team & tools to configure Claude Code and Codex. Install and sign in,
+then check connections. Optional provider keys belong only in the masked
+system dialog. Do not put credentials in a goal. Review the workspace and
+tool access, then choose Start Team. Stop Team cancels the runners.
 
-ROBLOX: Enable Studio as MCP server in Roblox Assistant settings. In L-Bridge add the Roblox Studio preset and test the saved connection, then enable it under Tools for your goal. Use Files + commands access. Keep Studio open.
-
-MCP: Add MCP server opens a plain form for name, command, and one argument per line. Save, test, and enable it for your goal. Local stdio MCP only.
+Closing the browser tab leaves the service running. Use Stop L-Bridge.cmd
+to end the session. Update L-Bridge.cmd checks for a newer stable release.
+For troubleshooting, see README.md and TESTING.md.
 
 This is a portable EXE with a local browser interface; no MSI installation is needed.
 
-The original manual desktop plugin workflow is still available under Connections.
-Start Team uses Claude Code and OpenAI Codex; it does not wake existing chat windows.
 L-Bridge coordinates locally. Provider models, accounts, usage limits and billing still apply.
 This is an unsigned Windows x64 release candidate. Live Windows/Roblox/two-provider execution has not been verified here. Read TESTING.md.
 """
