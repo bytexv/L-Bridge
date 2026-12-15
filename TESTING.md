@@ -4,7 +4,7 @@ Use disposable folders and synthetic data. The regular suite needs no account ke
 
 ## Local checks
 
-Use Go 1.26, Python 3.11 or later, Node 22 and PowerShell 7. Windows PowerShell syntax should also be checked on Windows.
+Use Go 1.26.12, Python 3.11 or later, Node 22 and PowerShell 7. Windows PowerShell syntax should also be checked on Windows.
 
 ```sh
 go vet ./...
@@ -22,6 +22,8 @@ The team fixture uses two deterministic runner programs and real stdio adapters.
 
 Use `python3 scripts/restart_integration.py OLD NEW` with an actual 0.4.2 binary to exercise authenticated migration in a fresh profile. The test checks messages, settings, a Unicode project folder, the same port, duplicate startup and clean stop. With an isolated service already running, `python3 scripts/integration.py EXE /path/to/test/endpoint.json` exercises two manual stdio clients. The latter writes a test goal and text file. Never point it at production data.
 
+The verification workflow pins the Go patch version to keep native and cross-built Windows binaries comparable. For a matching local rebuild, run `go version` first. If needed, set `GOTOOLCHAIN=go1.26.12` for the build process only. Hosted Mac checks exercise Intel command-line programs. LaunchServices, the bundled model and the packaged interface require a separate Apple silicon Mac.
+
 ## Browser and native app
 
 Install Playwright for Python, Chrome and a local copy of axe-core. A POSIX browser-launch fixture intercepts the browser destination for an isolated Chrome context. On Mac, pass the extracted application to test two launches through LaunchServices. You can also pass a development executable.
@@ -33,6 +35,8 @@ python3 scripts/gui_smoke.py '/path/to/L-Bridge RC.app' --color-scheme dark --sc
 ```
 
 The suite exercises the actual dashboard, Open text chooser, simulated drop events, cancellation, invalid and duplicate data, checked folder paths, keyboard navigation, drafts across polling and reload, browser-only resources, mock handoff and login, start and stop, transcript export and shutdown. It checks the selected WCAG A/AA rules automatically on captured screens. This is not a complete manual accessibility audit. Picker replies, desktop launch responses and the sign-in UI are simulated. The tests do not drive personal desktop chats.
+
+For an additional Mac-only check, run `python3 scripts/picker_smoke.py '/path/to/L-Bridge RC.app'` from the exact checkout that built the app. It opens the real system folder chooser in a temporary profile. Leave it untouched. The test verifies that a second dashboard cannot open a competing dialog and that stopping the test service closes the first one. Manual Choose and Cancel still need a person.
 
 The full suite follows simulated system changes, checks both manual overrides, changes text size and motion, synchronizes two tabs, rejects a failed save and resets the display. It checks a draft selection, a running task and unsaved workspace settings during those changes. The Go tests reopen a saved profile on another port and verify first paint, invalid data and failed writes.
 

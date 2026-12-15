@@ -15,7 +15,7 @@ L-Bridge gives Claude and Codex a common project folder, conversation and task b
 | --- | --- |
 | Apple silicon Mac | Extract `L-Bridge-macOS-arm64.zip` or choose `L-Bridge-Offline-macOS-arm64.zip` for a built-in Qwen3 reviewer. Keep `L-Bridge RC.app` in a stable location and double-click it. The app has an ad-hoc signature for local testing. It has no Developer ID signature or notarization. |
 | Windows x64 | Extract `L-Bridge-Windows.zip` and open `L-Bridge.exe`. The same portable EXE works on its own. The EXE is unsigned. See [Windows checks](TESTING.md#windows-and-updater-validation) for tested paths and manual steps. |
-| Other builds | Build from source with Go 1.26. Linux can use a browser, CLI runs and manual host setup. The Linux picker and session-key dialog require Zenity. |
+| Other builds | Build this candidate with Go 1.26.12. Linux can use a browser, CLI runs and manual host setup. The Linux picker and session-key dialog require Zenity. |
 
 L-Bridge opens a local browser tab and keeps the service running when you close the tab. Reopen the app to get a fresh tab. Choose **Settings → Stop local bridge** to quit. This candidate uses its own **L-Bridge RC** profile unless you explicitly supply a data directory.
 

@@ -8,7 +8,6 @@ import argparse
 import hashlib
 import json
 import os
-from pathlib import Path
 import shutil
 import struct
 import subprocess
@@ -17,7 +16,9 @@ import tempfile
 import time
 import urllib.request
 import zipfile
+from pathlib import Path
 
+from playwright.sync_api import Error as PlaywrightError
 from playwright.sync_api import expect, sync_playwright
 
 
@@ -27,13 +28,19 @@ def open_service(binary, profile, root, browser, commit, reopen):
         environment.pop(key, None)
     args = [binary, "--no-open", "--port", "0", "--data-dir", profile]
     process = subprocess.Popen(
-        args, cwd=root, env=environment, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+        args,
+        cwd=root,
+        env=environment,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
     )
     endpoint = profile / "endpoint.json"
     try:
         deadline = time.monotonic() + 25
         while not endpoint.is_file():
-            assert process.poll() is None, "Standalone application exited before it was ready"
+            assert process.poll() is None, (
+                "Standalone application exited before it was ready"
+            )
             assert time.monotonic() < deadline, "Timed out waiting for the test profile"
             time.sleep(0.05)
         ep = json.loads(endpoint.read_text(encoding="utf-8"))
@@ -42,7 +49,8 @@ def open_service(binary, profile, root, browser, commit, reopen):
 
         def state():
             req = urllib.request.Request(
-                ep["url"] + "/api/state", headers={"Authorization": "Bearer " + ep["token"]}
+                ep["url"] + "/api/state",
+                headers={"Authorization": "Bearer " + ep["token"]},
             )
             with opener.open(req, timeout=8) as response:
                 return json.load(response)
@@ -53,13 +61,15 @@ def open_service(binary, profile, root, browser, commit, reopen):
         assert Path(info["executable"]).samefile(binary)
         assert Path(info["data_dir"]).samefile(profile)
         assert not info["busy"]
-        page = browser.new_page(color_scheme="light", viewport={"width": 1280, "height": 870})
+        page = browser.new_page(
+            color_scheme="light", viewport={"width": 1280, "height": 870}
+        )
         errors = []
         page.on("pageerror", lambda error: errors.append(error.name))
         page.set_default_timeout(12000)
         try:
             page.goto(ep["url"] + "/#token=" + ep["token"])
-        except Exception:
+        except PlaywrightError:
             raise AssertionError("Could not open the disposable dashboard") from None
         html = page.locator("html")
         settings = page.locator(".nav [data-page=settings]")
@@ -69,7 +79,7 @@ def open_service(binary, profile, root, browser, commit, reopen):
             expect(page.locator("#compose")).to_be_visible()
             expect(html).to_have_attribute("data-theme", "dark")
             expect(html).to_have_attribute("data-text-size", "large")
-            goal, = info["goals"]
+            (goal,) = info["goals"]
             assert goal["mode"] == "read" and Path(goal["root"]).samefile(workspace)
             assert goal["prompt"] == "Check keyboard input.\nResume at 資料."
             settings.click()
@@ -78,7 +88,9 @@ def open_service(binary, profile, root, browser, commit, reopen):
             expect(html).to_have_attribute("data-theme", "light")
             page.emulate_media(color_scheme="dark")
             expect(html).to_have_attribute("data-theme", "dark")
-            print("PASS restored goal, permissions, display preferences and live System theme")
+            print(
+                "PASS restored goal, permissions, display preferences and live System theme"
+            )
         else:
             assert not info["goals"]
             expect(page.locator("#title")).to_be_visible()
@@ -133,7 +145,9 @@ def open_service(binary, profile, root, browser, commit, reopen):
             page.locator("#new-form .btn.dark").click()
             expect(page.locator("#compose")).to_be_visible()
             settings.click()
-            print("PASS packaged dashboard, file chooser and drop parity, invalid input, duplicate, cancel, Unicode path")
+            print(
+                "PASS packaged dashboard, file chooser and drop parity, invalid input, duplicate, cancel, Unicode path"
+            )
         assert "#" not in page.url and not errors
         page.once("dialog", lambda dialog: dialog.accept())
         page.locator("[data-action=shutdown]").click()
@@ -149,29 +163,38 @@ def windows_sections(binary):
     # Short diagnostics for cross-host comparisons. Never print binary contents.
     raw = binary.read_bytes()
     pe = struct.unpack_from("<I", raw, 60)[0]
-    assert raw[:2] == b"MZ" and raw[pe:pe + 4] == b"PE\0\0"
+    assert raw[:2] == b"MZ" and raw[pe : pe + 4] == b"PE\0\0"
     machine, count = struct.unpack_from("<HH", raw, pe + 4)
     assert machine == 0x8664 and struct.unpack_from("<H", raw, pe + 24 + 68)[0] == 2
     start = pe + 24 + struct.unpack_from("<H", raw, pe + 20)[0]
     for i in range(count):
         offset = start + 40 * i
-        name = raw[offset:offset + 8].rstrip(b"\0").decode("ascii")
+        name = raw[offset : offset + 8].rstrip(b"\0").decode("ascii")
         size, pos = struct.unpack_from("<II", raw, offset + 16)
         assert pos + size <= len(raw)
-        print("PE section", name, size, hashlib.sha256(raw[pos:pos + size]).hexdigest())
+        print(
+            "PE section", name, size, hashlib.sha256(raw[pos : pos + size]).hexdigest()
+        )
 
 
 def main():
+    if not __debug__:
+        raise SystemExit("Run with Python assertions enabled.")
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("executable", type=Path)
     args = parser.parse_args()
     binary = args.executable.resolve(strict=True)
     project = Path(__file__).resolve().parents[1]
-    commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=project, text=True).strip()
+    commit = subprocess.check_output(
+        ["git", "rev-parse", "HEAD"], cwd=project, text=True
+    ).strip()
     with binary.open("rb") as stream:
         digest = hashlib.file_digest(stream, "sha256").hexdigest()
     print("Testing", sys.platform, commit, "SHA256", digest, flush=True)
-    with tempfile.TemporaryDirectory(prefix="L-Bridge check ") as folder, sync_playwright() as pw:
+    with (
+        tempfile.TemporaryDirectory(prefix="L-Bridge check ") as folder,
+        sync_playwright() as pw,
+    ):
         root = Path(folder).resolve()
         profile = root / "Test profile 例"
         copy = binary
@@ -179,9 +202,12 @@ def main():
             windows_sections(binary)
             copy = root / "Standalone 資料" / "L-Bridge.exe"
             copy.parent.mkdir()
-            with zipfile.ZipFile(binary.with_name("L-Bridge-Windows.zip")) as archive:
-                with archive.open("L-Bridge.exe") as src, copy.open("xb") as dst:
-                    shutil.copyfileobj(src, dst)
+            with (
+                zipfile.ZipFile(binary.with_name("L-Bridge-Windows.zip")) as archive,
+                archive.open("L-Bridge.exe") as src,
+                copy.open("xb") as dst,
+            ):
+                shutil.copyfileobj(src, dst)
             with copy.open("rb") as stream:
                 assert hashlib.file_digest(stream, "sha256").hexdigest() == digest
         browser = pw.chromium.launch(channel="chrome", headless=True)
