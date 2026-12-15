@@ -26,6 +26,25 @@ def file_hash(path):
         return hashlib.file_digest(file, "sha256").hexdigest()
 
 
+def verify_target(description, minimum, *, exact=False):
+    # vtool can show multiple builds in a file. Verify the selected arm64 slice.
+    targets = re.findall(r"^\s*minos\s+(\d+\.\d+(?:\.\d+)?)\s*$", description, re.M)
+    if len(targets) != 1 or not re.search(r"^\s*platform\s+MACOS\s*$", description, re.M):
+        raise ValueError("Missing macOS deployment target")
+    def numeric(s):
+        return tuple(map(int, (s.split(".") + ["0"])[:3]))
+    actual, advertised = numeric(targets[0]), numeric(minimum)
+    if actual > advertised or (exact and actual != advertised):
+        raise ValueError(f"Expected macOS {minimum} compatibility, found {targets[0]}")
+
+
+def verify_binary(path, minimum, *, exact=False):
+    description = subprocess.check_output(
+        ["/usr/bin/xcrun", "vtool", "-arch", "arm64", "-show-build", path], text=True
+    )
+    verify_target(description, minimum, exact=exact)
+
+
 def stage_offline(source, assets, dest):
     # Read only the pins from the reviewed source checkout. Never extract a
     # member by its own path or accept a symlink from a binary distribution.
@@ -77,9 +96,20 @@ def package_mac(project, output, assets=None):
         binary.parent.mkdir(parents=True)
         resources = contents / "Resources"
         resources.mkdir()
+        minimum = "13.3" if assets else "13.0"
         if assets:
-            stage_offline(source, assets, resources / "OfflineReview")
-        env = dict(os.environ, GOOS="darwin", GOARCH="arm64", CGO_ENABLED="1", GOFLAGS="", GOWORK="off")
+            runtime = resources / "OfflineReview"
+            stage_offline(source, assets, runtime)
+            for executable in [runtime / "llama-server", *runtime.glob("*.dylib")]:
+                verify_binary(executable, minimum)
+        # Include the target in cgo's build cache key. Otherwise an object
+        # compiled for the SDK default may survive a deployment-target change.
+        flags = f"-O2 -g -mmacosx-version-min={minimum}"
+        env = dict(
+            os.environ, GOOS="darwin", GOARCH="arm64", CGO_ENABLED="1", GOFLAGS="", GOWORK="off",
+            MACOSX_DEPLOYMENT_TARGET=minimum, CGO_CFLAGS=flags + " -Werror=unguarded-availability-new",
+            CGO_CXXFLAGS=flags, CGO_LDFLAGS=flags, CGO_CPPFLAGS="",
+        )
         run(
             "go",
             "build",
@@ -91,6 +121,7 @@ def package_mac(project, output, assets=None):
             env=env,
             cwd=source,
         )
+        verify_binary(binary, minimum, exact=True)
         icons = base / "L-Bridge.iconset"
         icons.mkdir()
         for size in [16, 32, 128, 256, 512]:
@@ -122,7 +153,7 @@ def package_mac(project, output, assets=None):
                     "CFBundleShortVersionString": version.split("-")[0],
                     "CFBundleVersion": version.split("-")[0],
                     "LBridgeBuild": {"version": version, "commit": commit},
-                    "LSMinimumSystemVersion": "13.0",
+                    "LSMinimumSystemVersion": minimum,
                     "NSHighResolutionCapable": True,
                 }
             )
@@ -140,7 +171,7 @@ def package_mac(project, output, assets=None):
         (folder / "BUILD.txt").write_text(f"{version} {commit}\n")
         (folder / "START-HERE.txt").write_text(
             f"L-Bridge {version} for Apple silicon • Desktop release candidate\n\n"
-            "Move L-Bridge RC.app to Applications and double-click it. Requires macOS 13+.\n"
+            f"Move L-Bridge RC.app to Applications and double-click it. Requires macOS {minimum}+.\n"
             "Choose Connect my apps. Review the selection and click Connect & open.\n"
             "If an app was already running, save your work, quit it fully and reopen it.\n"
             "Enable L-Bridge if asked, then start a local chat. No API key needed.\n"

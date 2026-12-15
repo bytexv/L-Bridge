@@ -2,7 +2,7 @@
 
 ## First launch
 
-Extract the package and keep the app in a stable location. Open **L-Bridge RC.app** on Apple silicon or **L-Bridge.exe** on Windows x64. The desktop window uses the system web view. Closing it leaves the bridge available for your apps. Open L-Bridge again to return to the same workspace. Use **Settings → Stop local bridge** when you want to quit.
+Extract the package and keep the app in a stable location. Open **L-Bridge RC.app** on Apple silicon or **L-Bridge.exe** on Windows x64. The standard Mac app targets macOS 13.0 or later. The offline edition needs 13.3 or later for its model runtime. Windows uses Microsoft WebView2. Closing the window leaves the bridge available for your apps. Open L-Bridge again to return to the same workspace. Use **Settings → Stop local bridge** when you want to quit.
 
 The first screen is an editable goal. **View sample** creates a read-only example. To work on your own project, use the plus beside Goals or **New goal**. Choose a test folder while you try the candidate. It has a separate local profile by default.
 
@@ -40,7 +40,7 @@ Keep L-Bridge where you plan to use it. Review **What will change?** for exact p
 
 **Configured** means the settings file contains this copy of L-Bridge. A recent response means an MCP client for that role initialized or requested tools within the last 25 seconds. This check does not establish account sign-in or approval for a specific tool. If you see **Waiting for app**, open a supported local chat, check that the L-Bridge tools are enabled and make sure that the signed-in app uses the same profile. Some managed installations restrict local tools. Use **Check again** to reread the settings.
 
-Select a real goal, copy its starter and send it yourself in each chat. The app can find and open your desktop clients. Each host decides when a conversation runs. A manual connector can list the goals in the configured profile. No keys or cloud account credentials are needed by L-Bridge for desktop setup.
+Select a real goal. **Copy goal message** appears when at least one app responds. Paste the message into each chat you want to use, review it and send it yourself. To add a second app later, choose **Connections → Connect my apps**. Each host decides when a conversation runs. A manual connector can list the goals in the configured profile. No keys or cloud account credentials are needed by L-Bridge for desktop setup.
 
 **To disconnect**, use **Connections → Remove** for the selected host, confirm and fully restart the host. Each modification of an existing configuration creates a private backup alongside it. Expand **Backup locations** after setup. Backups can contain other servers’ secrets. If manual recovery is necessary, fully exit the host and compare the backup to the current file before restoring any entry. Removing a connection keeps your goals.
 
@@ -72,7 +72,7 @@ If an executable is missing, expand **Advanced agent settings**, enter a trusted
 For accounts billed through an API, open **Team & tools → Provider API keys**. Review the conditions of your provider account before enabling a key.
 
 1. Select Anthropic or OpenAI. Choose **Session only**, **Save in Keychain** or **Save in Credential Manager**, as available. Check the runner paths in the confirmation. Cancel if any path is unfamiliar.
-2. Enter the value only in the masked system dialog. The website has no password field. The approved process receives the corresponding credential for managed CLI work. See [Claude Code authentication](https://code.claude.com/docs/en/authentication) and [Codex non-interactive authentication](https://developers.openai.com/codex/noninteractive/).
+2. Enter the value only in the masked system dialog. The workspace never receives the value. The approved process receives the corresponding credential for managed CLI work. See [Claude Code authentication](https://code.claude.com/docs/en/authentication) and [Codex non-interactive authentication](https://developers.openai.com/codex/noninteractive/).
 3. If saving is unavailable, L-Bridge reports session-only use. Session access lasts until you disable it or stop the service. After restarting, choose **Use saved** to authorize a stored key for the current runner. A changed runner needs fresh approval.
 4. **Use CLI sign-in** disables key use for the service. **Remove key** also deletes the saved item for that provider and profile. Stop active work first. To revoke the credential everywhere, use your provider's console. [Privacy details](../PRIVACY.md)
 

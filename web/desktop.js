@@ -122,7 +122,7 @@ const canConnect = () => ['windows', 'darwin'].includes(state.platform);
 function quickButton() {
   if (!canConnect()) return '';
   const responding = providers.filter((p) => state.desktop_recent?.[p.agent]);
-  if (responding.length === providers.length && current() && !current().demo)
+  if (responding.length && current() && !current().demo)
     return `<button type="button" class="btn dark quick-connect" data-action="prompt">${icon('copy', 15)}Copy goal message</button>`;
   if (responding.length === providers.length)
     return `<button type="button" class="btn quick-connect" data-page="connections">${icon('check', 15)}Both apps responded</button>`;

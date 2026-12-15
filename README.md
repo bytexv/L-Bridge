@@ -16,7 +16,7 @@ L-Bridge gives Claude and Codex a common project folder, conversation and task b
 
 ![Connect my apps with Claude Desktop and Codex selected](docs/connect.png)
 
-Open a local chat and enable L-Bridge if asked. The status changes when the app requests the tools. You can close the L-Bridge window while the connection stays available. No terminal, manual configuration or provider key is needed for this setup.
+Open a local chat and enable L-Bridge if asked. The status changes when the app requests the tools. As soon as one app responds, choose **Copy goal message** in a live goal. Paste it into each chat you want to use, review it and send it. You can close the L-Bridge window while the connection stays available. No terminal, manual configuration or provider key is needed for this setup.
 
 **Connections** shows which settings were saved and which adapters recently responded. Choose **Remove** there to disconnect a host. [Setup, recovery and manual options](docs/GUIDE.md#desktop-apps).
 
@@ -24,7 +24,7 @@ Open a local chat and enable L-Bridge if asked. The status changes when the app 
 
 | Platform | Entry point |
 | --- | --- |
-| Apple silicon Mac, macOS 13+ | Extract `L-Bridge-macOS-arm64.zip` or choose `L-Bridge-Offline-macOS-arm64.zip` for a built-in Qwen3 reviewer. Move `L-Bridge RC.app` to Applications and double-click it. The app has an ad-hoc signature for local testing. It has no Developer ID signature or notarization. |
+| Apple silicon Mac | Extract `L-Bridge-macOS-arm64.zip` for macOS 13.0+ or choose `L-Bridge-Offline-macOS-arm64.zip` for a built-in Qwen3 reviewer on macOS 13.3+. Move `L-Bridge RC.app` to Applications and double-click it. The app has an ad-hoc signature for local testing. It has no Developer ID signature or notarization. |
 | Windows x64 | Extract `L-Bridge-Windows.zip` and open `L-Bridge.exe`. The same portable EXE works on its own with the [Microsoft WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/). The EXE is unsigned. See [Windows checks](TESTING.md#windows-and-updater-validation) for tested paths and manual steps. |
 | Other builds | Build this candidate with Go 1.26.12. Linux can use a browser, CLI runs and manual host setup. The Linux picker and session-key dialog require Zenity. |
 

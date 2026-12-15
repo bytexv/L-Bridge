@@ -10,7 +10,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Apple silicon bundles are exercised locally. Test the CLI on Intel as well.
+        # Test the CLI on Intel as well as the Apple silicon app below.
         os: [ubuntu-latest, windows-latest, macos-26-intel]
     runs-on: ${{ matrix.os }}
     steps:
@@ -100,7 +100,8 @@ jobs:
           if-no-files-found: error
   apple-silicon:
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/release/')
-    runs-on: macos-26
+    # Exercise the older supported system WebKit as well as local current macOS.
+    runs-on: macos-15
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
@@ -117,6 +118,7 @@ jobs:
           ditto -x -k release/L-Bridge-macOS-arm64.zip "$RUNNER_TEMP/desktop-test"
           codesign --verify --deep --strict "$RUNNER_TEMP/desktop-test/L-Bridge RC.app"
           "$RUNNER_TEMP/desktop-test/L-Bridge RC.app/Contents/MacOS/L-Bridge" --version
+          python3 scripts/window_smoke.py "$RUNNER_TEMP/desktop-test/L-Bridge RC.app"
           shasum -a 256 release/L-Bridge-macOS-arm64.zip
       - name: Share the signed Mac archive
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7

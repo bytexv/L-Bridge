@@ -354,9 +354,8 @@ h3 {
   justify-content: center;
   font-size: 0.75rem;
   font-weight: 550;
-  transition:
-    transform 0.15s,
-    background 0.15s;
+  /* Foreground and background must switch together on a theme change. */
+  transition: transform 0.15s;
 }
 .btn.dark {
   background: var(--ink);

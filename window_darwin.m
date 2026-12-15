@@ -4,7 +4,7 @@
 #import <WebKit/WebKit.h>
 
 // No native bridge is exposed to content. Only the exact local document
-// may navigate in this window. Two user-clicked help links open externally.
+// may navigate in this window. Only known user-clicked links open externally.
 @interface LBController : NSObject <NSApplicationDelegate, NSWindowDelegate, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate>
 @property(retain) NSWindow *window;
 @property(copy) NSString *root;
@@ -36,7 +36,10 @@
         }
     }
     if (action.navigationType == WKNavigationTypeLinkActivated &&
-        ([target isEqualToString:@"https://developers.openai.com/codex/mcp/"] ||
+        ([target isEqualToString:@"https://github.com/bytexv/L-Bridge/releases"] ||
+         [target isEqualToString:@"https://code.claude.com/docs/en/setup"] ||
+         [target isEqualToString:@"https://developers.openai.com/codex/cli"] ||
+         [target isEqualToString:@"https://developers.openai.com/codex/mcp/"] ||
          [target isEqualToString:@"https://developers.openai.com/codex/app/"] ||
          [target isEqualToString:@"https://claude.com/download"] ||
          [target isEqualToString:@"https://support.claude.com/en/articles/10949351-getting-started-with-local-mcp-servers-on-claude-desktop"])) {

@@ -9,6 +9,7 @@ import build
 import build_mac
 import shutil
 import json
+import re
 
 
 class Packaging(unittest.TestCase):
@@ -76,6 +77,27 @@ class Packaging(unittest.TestCase):
         (self.project / "main.go").write_text("changed")
         with self.assertRaisesRegex(ValueError, "tracked changes"):
             build.stage_source(self.project, self.dest)
+
+    def test_mac_deployment_targets(self):
+        load_command = "      cmd LC_BUILD_VERSION\n platform MACOS\n    minos {}\n      sdk 26.2\n"
+        build_mac.verify_target(load_command.format("13.0"), "13.0", exact=True)
+        build_mac.verify_target(load_command.format("13.0.0"), "13.3")
+        for bad in ("", load_command.format("26.2"), load_command.format("13.3.1"),
+                    load_command.format("13.3").replace("MACOS", "IOS")):
+            with self.assertRaises(ValueError):
+                build_mac.verify_target(bad, "13.3")
+        with self.assertRaises(ValueError):
+            build_mac.verify_target(load_command.format("13.0"), "13.3", exact=True)
+
+    def test_desktop_help_links(self):
+        # The native views only pass known, user-clicked links to the system.
+        urls = re.compile(r"""https://[^'"\s<>`]+""")
+        pages = (build.PROJECT / "web").glob("*.js")
+        expected = {link for page in pages for link in urls.findall(page.read_text(encoding="utf-8"))}
+        self.assertIn("https://github.com/bytexv/L-Bridge/releases", expected)
+        for name in ("window_darwin.m", "window_windows.go"):
+            native = (build.PROJECT / name).read_text(encoding="utf-8")
+            self.assertEqual(set(re.findall(r'"(https://[^"]+)"', native)), expected, name)
 
     def test_link(self):
         try:

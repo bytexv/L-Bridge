@@ -150,6 +150,15 @@ def exercise(args, root, browser):
         quick.click()
         expect(page.locator('.quick-picker input[value="claude"]')).to_be_checked()
         expect(page.locator('.quick-picker input[value="chatgpt"]')).not_to_be_checked()
+        # A theme change must never leave light labels on a light button
+        # while its background is still transitioning to the dark palette.
+        for theme in ("dark", "light"):
+            page.emulate_media(color_scheme=theme)
+            expect(page.locator("html")).to_have_attribute("data-theme", theme)
+            assert page.locator("#modal .btn").evaluate_all("""buttons => buttons.every(b =>
+                !getComputedStyle(b).transitionProperty.split(/,\\s*/).some(p =>
+                    ['all', 'background', 'background-color', 'color'].includes(p)))""")
+            expect(page.locator('.quick-picker input[value="claude"]')).to_be_focused()
         expect(page.locator('.quick-picker a')).to_have_attribute("href","https://developers.openai.com/codex/app/")
         detected.update(chatgpt="open")
         page.locator("#scan-again").click()
@@ -254,6 +263,30 @@ def exercise(args, root, browser):
         assert api("desktop-window")["loads"] == 0
         assert goal not in json.dumps(first)
         print("PASS cold start on first MCP call, shared goal in the same profile, no window", flush=True)
+
+        # A single app is enough. Drop both previous presence records by
+        # restarting the disposable service, then let only Codex reconnect.
+        adapters.pop().close()
+        stop()
+        assert goal in json.dumps(adapters[0].tool("bridge_goals"))
+        ep = json.loads(endpoint.read_text(encoding="utf-8"))
+        single = browser.new_page()
+        single.add_init_script("sessionStorage.setItem('lbridge-token'," + json.dumps(ep["token"]) + ")")
+        single.add_init_script("""Object.defineProperty(navigator, 'clipboard', {value:{
+            writeText: async text => {window.testCopy = text;}
+        }})""")
+        single.goto(ep["url"])
+        copy_button = single.locator('.bridge-metrics [data-action="prompt"]')
+        expect(copy_button).to_be_visible(timeout=22000)
+        before = api("state")
+        assert before["desktop_recent"] == {"chatgpt": True, "claude": False}
+        copy_button.click()
+        expect(single.locator("#toast")).to_contain_text("Paste into each connected chat")
+        copied = single.evaluate("window.testCopy")
+        assert goal in copied and ep["token"] not in copied and str(profile) not in copied
+        assert before["goals"] == api("state")["goals"]
+        single.close()
+        print("PASS single app can copy the goal without sending or changing it", flush=True)
     finally:
         for adapter in adapters:
             adapter.close()

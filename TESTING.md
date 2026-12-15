@@ -22,13 +22,13 @@ The team fixture uses two deterministic runner programs and real stdio adapters.
 
 Use `python3 scripts/restart_integration.py OLD NEW` with an actual 0.4.2 binary to exercise authenticated migration in a fresh profile. The test checks messages, settings, a Unicode project folder, the same port, duplicate startup and clean stop. With an isolated service already running, `python3 scripts/integration.py EXE /path/to/test/endpoint.json` exercises two manual stdio clients. The latter writes a test goal and text file. Never point it at production data.
 
-The verification workflow pins the Go patch version to keep native and cross-built Windows binaries comparable. For a matching local rebuild, run `go version` first. If needed, set `GOTOOLCHAIN=go1.26.12` for the build process only. Hosted Mac checks exercise Intel command-line programs. Release branch pushes also build a standard Apple silicon archive on an Arm Mac and verify its ad-hoc signature and version. The LaunchServices, bundled model and native window checks run separately on an Apple silicon Mac.
+The verification workflow pins the Go patch version to keep native and cross-built Windows binaries comparable. For a matching local rebuild, run `go version` first. If needed, set `GOTOOLCHAIN=go1.26.12` for the build process only. Hosted Mac checks exercise Intel command-line programs. Release branch pushes also build the standard Apple silicon archive, check its ad-hoc signature, deployment target and version, then launch it twice through LaunchServices. The bundled model is tested on a local Apple silicon Mac.
 
 ## Packaged desktop entry and host registration
 
 Run `python3 scripts/window_smoke.py "/path/to/L-Bridge RC.app"` on Apple silicon or `python scripts/window_smoke.py release/L-Bridge.exe` on Windows x64. This launches the normal app twice with a disposable profile, checks both authenticated embedded renders, verifies one service owner, then stops the service. The Windows test also finds and resizes the EXE’s own top-level window, closes it and reopens it against the running service. No external browser is used by this test.
 
-With Playwright and Chrome installed, run `python3 scripts/desktop_integration.py ENTRY` for a separate test of setup and removal. Add `--browser webkit` for WebKit or `--codex /path/to/codex` for discovery against the installed Codex CLI with isolated settings. The test mocks launch requests, confirms no automatic edits, checks backups and invokes both configured MCP commands. It directly checks tool discovery, recent activity, cold start and one shared goal. It uses no signed-in desktop chats.
+With Playwright and Chrome installed, run `python3 scripts/desktop_integration.py ENTRY` for a separate test of setup and removal. Add `--browser webkit` for WebKit or `--codex /path/to/codex` for discovery against the installed Codex CLI with isolated settings. The test mocks launch requests, confirms no automatic edits, checks backups and invokes both configured MCP commands. It directly checks tool discovery, recent activity, cold start and one shared goal. It also checks keyboard focus across theme changes and the single-app handoff using a temporary clipboard. It uses no signed-in desktop chats.
 
 ## Browser and native app
 
@@ -66,7 +66,7 @@ The Windows builder targets amd64 v1 with cgo disabled. The Windows build embeds
 
 For the optional offline edition, place the exact files listed in `scripts/offline.json` under `inputs` into a separate directory. Each input has its source URL and SHA-256. Use `python3 scripts/build_mac.py /path/to/new-offline-output --offline-inputs /path/to/inputs`. The builder reads the pinned manifest from Git, validates each input and extracts only the listed regular runtime files. It never downloads a model automatically.
 
-Verify each SHA-256 manifest from its own directory. On Mac, use `shasum -a 256 -c SHA256SUMS.txt`. Inspect the extracted signature with `codesign --verify --deep --strict 'L-Bridge RC.app'`. The Mac executable prints its semantic version and source commit with `--version`. The dashboard and authenticated health endpoint also report the build.
+Verify each SHA-256 manifest from its own directory. On Mac, use `shasum -a 256 -c SHA256SUMS.txt`. Inspect the extracted signature with `codesign --verify --deep --strict 'L-Bridge RC.app'`. Run `xcrun vtool -show-build 'L-Bridge RC.app/Contents/MacOS/L-Bridge'` to check the minimum OS target. Expect 13.0 for the standard package and 13.3 for the offline package. The builder also checks every bundled model runtime binary. The Mac executable prints its semantic version and source commit with `--version`. The dashboard and authenticated health endpoint also report the build.
 
 ## Windows and updater validation
 

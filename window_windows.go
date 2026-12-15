@@ -230,6 +230,7 @@ func (h *nativeWin) newWindow(a *winCOM) {
 	}
 	switch target := a.uri(); target {
 	case "https://developers.openai.com/codex/mcp/", "https://developers.openai.com/codex/app/", "https://claude.com/download",
+		"https://github.com/bytexv/L-Bridge/releases", "https://code.claude.com/docs/en/setup", "https://developers.openai.com/codex/cli",
 		"https://support.claude.com/en/articles/10949351-getting-started-with-local-mcp-servers-on-claude-desktop":
 		_ = openBrowser(target)
 	}

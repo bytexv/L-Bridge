@@ -478,10 +478,10 @@ function editor(inline) {
   <label class="help-setting"><span><b>Auto switch ${helpIcon('auto-switch')}</b><small>Let one runner finish alone if the other fails. No peer review.</small></span><input type="checkbox" name="auto_switch" aria-label="Auto switch"></label>
   <div class="modal-actions">${inline ? '<span class="note">Creating a goal doesn’t start a run.</span>' : '<button type="button" class="btn" data-action="close">Cancel</button>'}<button class="btn dark">Create goal</button></div></form>`;
 }
-async function copy(text) {
+async function copy(text, confirmation = 'Copied to clipboard') {
   try {
     await navigator.clipboard.writeText(text);
-    toast('Copied to clipboard');
+    toast(confirmation);
   } catch {
     showModal(
       `<div class="modal-head"><h2>Copy this text</h2><button data-action="close" class="modal-close" aria-label="Close">×</button></div><textarea class="code" rows="12" aria-label="Text to copy">${esc(text)}</textarea>`,
@@ -562,7 +562,7 @@ document.addEventListener('click', async (e) => {
         jump();
         break;
       case 'prompt':
-        await copy(starter());
+        await copy(starter(), 'Copied. Paste into each connected chat, review and send.');
         break;
       case 'pause':
       case 'resume':
