@@ -231,3 +231,78 @@ func TestPortFallbackRefusesUnrecordedLegacyBridge(t *testing.T) {
 		t.Fatal("stopped unverified bridge")
 	}
 }
+
+func TestStartupElection(t *testing.T) {
+	dir := t.TempDir()
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.Header().Set("X-LBridge-Version", version) }))
+	defer server.Close()
+	chosen := Endpoint{URL: server.URL, Token: id(), PID: 1234}
+	entered := make(chan struct{})
+	publish := make(chan struct{})
+	result := make(chan error, 6)
+	var launches atomic.Int32
+	compete := func() {
+		e, err := coordinateStartup(ctx, dir, func() (Endpoint, error) {
+			if launches.Add(1) != 1 {
+				return Endpoint{}, errors.New("duplicate startup")
+			}
+			close(entered)
+			select {
+			case <-publish:
+			case <-ctx.Done():
+				return Endpoint{}, ctx.Err()
+			}
+			return chosen, writeEndpoint(dir, chosen)
+		})
+		if err == nil && e != chosen {
+			err = errors.New("different service observed")
+		}
+		result <- err
+	}
+	go compete()
+	select {
+	case <-entered:
+	case <-ctx.Done():
+		t.Fatal(ctx.Err())
+	}
+	for i := 0; i < 5; i++ {
+		go compete()
+	}
+	close(publish)
+	for i := 0; i < 6; i++ {
+		if err := <-result; err != nil {
+			t.Fatal(err)
+		}
+	}
+	if launches.Load() != 1 {
+		t.Fatal("more than one service launched")
+	}
+	release, err := lockServiceFile(filepath.Join(dir, "startup.lock"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	release()
+}
+
+func TestCompetingLaunchCannotTakeOverAfterStop(t *testing.T) {
+	dir := t.TempDir()
+	release, err := holdServiceLock(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	deferredRelease := time.AfterFunc(75*time.Millisecond, release)
+	defer func() {
+		if deferredRelease.Stop() {
+			release()
+		}
+	}()
+	other, err := holdServiceLock(dir)
+	if other != nil {
+		other()
+	}
+	if !errors.Is(err, errServiceLocked) {
+		t.Fatal("a delayed launch acquired the stopped service's lock")
+	}
+}

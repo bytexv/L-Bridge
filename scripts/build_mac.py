@@ -151,9 +151,9 @@ def package_mac(project, output, assets=None):
         if assets:
             with (folder / "START-HERE.txt").open("a") as note:
                 note.write(
-                    "\\nThis copy includes Qwen3 0.6B. Create a goal and choose Ask local model.\\n"
-                    "Choose Built in, review the text, then click Ask model. No account needed.\\n"
-                    "See the guide for credits, limitations and third-party licenses.\\n"
+                    "\nThis copy includes Qwen3 0.6B. Create a goal and choose Ask local model.\n"
+                    "Choose Built in, review the text, then click Ask model. No account needed.\n"
+                    "See the guide for credits, limitations and third-party licenses.\n"
                 )
         package = base / ("L-Bridge-Offline-macOS-arm64.zip" if assets else "L-Bridge-macOS-arm64.zip")
         archive(folder, package, commit_time(project, commit))

@@ -29,7 +29,7 @@ function localReview(goal) {
     <button type="button" class="btn small" id="list-models">Refresh models</button>
     <div class="field"><label for="local-question">Text to send</label>
       <textarea id="local-question" maxlength="32000" required rows="5">${esc('Review this goal and suggest one improvement or missing test.\n\n' + goal.prompt.slice(0, 30000))}</textarea>
-      <small>Only this text and a short review instruction go to the server. No files, tools or conversation history.</small></div>
+      <small>The model receives this text and a short review instruction. No files, tools or conversation history.</small></div>
     <p role="status" id="local-status"></p>
     <div id="local-answer" hidden><h3>Private preview</h3><p class="model-reply" tabindex="0"></p>
       <small>Adding the reply to your draft lets you edit it. You decide whether to send it to connected agents.</small></div>

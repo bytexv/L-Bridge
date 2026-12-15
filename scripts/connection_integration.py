@@ -99,12 +99,27 @@ with tempfile.TemporaryDirectory(prefix='lbridge connection ') as temp:
         assert not third['url'].endswith(':48471')
         with urllib.request.urlopen('http://127.0.0.1:48471/', timeout=2) as r:
             assert r.read() == b'Unrelated application'
+        # Stop as soon as both adapters reconnect. A competing startup must
+        # never take over the lifetime lock after the requested stop.
+        for n in range(5):
+            command('--stop')
+            time.sleep(.4)
+            assert not endpoint.exists(), 'an in-flight launch revived the stopped service'
+            if n < 4:
+                both('bridge_sync', goal_id=gid)
+                assert not record()['url'].endswith(':48471')
+        with urllib.request.urlopen('http://127.0.0.1:48471/', timeout=2) as r:
+            assert r.read() == b'Unrelated application'
         print(json.dumps({'result': 'PASS', 'checks': ['simultaneous cold adapters share one service',
               'occupied default port selects a free loopback port', 'both agents find the same goal',
               'large escaped request keeps adapter connected','long call progress notifications','cross-agent message handoff', 'existing adapters reconnect after stop',
-              'crash releases service lock', 'saved goal retained', 'unrelated application untouched']}))
+              'crash releases service lock', 'saved goal retained', 'unrelated application untouched', 'five rapid stops stay stopped']}))
     finally:
         for c in clients: c.close()
-        if endpoint.exists():
-            subprocess.run([exe, '--stop', '--data-dir', temp], capture_output=True, timeout=15)
-        other.shutdown(); other.server_close()
+        try:
+            if endpoint.exists():
+                command('--stop')
+            time.sleep(.45)
+            assert not endpoint.exists(), 'the connection fixture leaked a service'
+        finally:
+            other.shutdown(); other.server_close()

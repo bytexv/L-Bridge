@@ -30,14 +30,9 @@ func holdServiceLock(dir string) (func(), error) {
 	if err := os.MkdirAll(dir, 0700); err != nil {
 		return nil, err
 	}
-	// Allow the previous process to release its handle during graceful restart.
-	for i := 0; ; i++ {
-		release, err := lockServiceFile(filepath.Join(dir, "service.lock"))
-		if !errors.Is(err, errServiceLocked) || i == 3 {
-			return release, err
-		}
-		time.Sleep(100 * time.Millisecond)
-	}
+	// A second launch is a waiter. Retrying the lifetime lock could start a
+	// new service after the first one has already been deliberately stopped.
+	return lockServiceFile(filepath.Join(dir, "service.lock"))
 }
 
 func listenForService(port int, automatic bool) (net.Listener, error) {
@@ -181,9 +176,19 @@ func stopService(ctx context.Context, dir string, e Endpoint) error {
 		if os.IsNotExist(fileErr) {
 			conn, dialErr := net.DialTimeout("tcp4", address, 100*time.Millisecond)
 			if dialErr != nil {
-				return nil
+				// The endpoint is removed just before the old process releases
+				// its file handle. Do not send a restart into that gap.
+				release, lockErr := lockServiceFile(filepath.Join(dir, "service.lock"))
+				if lockErr == nil {
+					release()
+					return nil
+				}
+				if !errors.Is(lockErr, errServiceLocked) {
+					return lockErr
+				}
+			} else {
+				conn.Close()
 			}
-			conn.Close()
 		} else if current, err := loadEndpoint(dir); err == nil && (current.Token != e.Token || current.URL != e.URL) {
 			return errors.New("another bridge started during restart; close connected hosts and try again")
 		}
@@ -241,6 +246,46 @@ func ensureServerContext(ctx context.Context, dir string) (Endpoint, error) {
 }
 
 func startServiceProcess(ctx context.Context, dir string, args []string) (Endpoint, error) {
+	return coordinateStartup(ctx, dir, func() (Endpoint, error) {
+		return launchService(ctx, dir, args)
+	})
+}
+
+// serviceStartup serializes callers in this process. This separate OS handle
+// arbitrates between independent desktop adapters before spawning a child.
+// Contenders can observe the winner but never queue a delayed replacement.
+func coordinateStartup(ctx context.Context, dir string, launch func() (Endpoint, error)) (Endpoint, error) {
+	if err := ctx.Err(); err != nil {
+		return Endpoint{}, err
+	}
+	if err := os.MkdirAll(dir, 0700); err != nil {
+		return Endpoint{}, err
+	}
+	release, err := lockServiceFile(filepath.Join(dir, "startup.lock"))
+	if errors.Is(err, errServiceLocked) {
+		return waitForService(ctx, dir, nil)
+	}
+	if err != nil {
+		return Endpoint{}, err
+	}
+	defer release()
+	// Another launcher could have published the endpoint between the caller's
+	// initial probe and acquiring the startup lock.
+	if e, err := loadEndpoint(dir); err == nil {
+		if v, err := probeService(ctx, e); err == nil {
+			if compareVersions(v, minimumServiceVersion) >= 0 {
+				return e, nil
+			}
+			return Endpoint{}, errors.New("an older bridge is running. Stop that copy before reconnecting")
+		}
+	}
+	if err := ctx.Err(); err != nil {
+		return Endpoint{}, err
+	}
+	return launch()
+}
+
+func launchService(ctx context.Context, dir string, args []string) (Endpoint, error) {
 	exe, err := os.Executable()
 	if err != nil {
 		return Endpoint{}, err
