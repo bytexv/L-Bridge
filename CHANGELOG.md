@@ -7,7 +7,7 @@
 - Review a draft with the optional built-in Qwen3 model on Apple silicon or connect Ollama, LM Studio or llama.cpp. Choose what to add to the draft.
 - Authorize optional provider keys through a masked system dialog. Use Keychain on Mac, Credential Manager on Windows or session memory. Keys require fresh authorization after restart.
 - Preserve a recovered Codex turn after a transport retry. Keep stop controls and task ownership checks. Start new goals with file access and require an explicit choice for commands.
-- Elect a single launcher when both adapters reconnect. A pending second launch can no longer reopen the bridge after a stop.
+- Elect a single launcher when both adapters reconnect. A pending second launch can no longer reopen the bridge after a stop. Shutdown retries a blocked Windows endpoint cleanup and leaves replacement services alone.
 - Package an Apple silicon app and a Windows x64 EXE from reviewed Git blobs. Verify the published checksum manifest, asset digests, owned service and rollback before accepting a Windows update.
 
 

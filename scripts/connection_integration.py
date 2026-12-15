@@ -51,12 +51,19 @@ with tempfile.TemporaryDirectory(prefix='lbridge connection ') as temp:
     directory = pathlib.Path(temp); endpoint = directory / 'endpoint.json'
     def record(): return json.loads(endpoint.read_text())
     def command(*args):
-        result = subprocess.run([exe, *args, '--data-dir', temp], capture_output=True, text=True, timeout=15)
+        result = subprocess.run([exe, '--no-open', *args, '--data-dir', temp], capture_output=True, text=True, timeout=15)
         assert result.returncode == 0, result.stderr
     def both(name, **args):
         with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
             return list(pool.map(lambda c: c.call(name, **args), clients))
     try:
+        # Background operations must fail promptly, without a modal error.
+        invalid = directory / 'Invalid profile'
+        invalid.mkdir()
+        (invalid / 'endpoint.json').write_text('{}')
+        refused = subprocess.run([exe, '--stop', '--no-open', '--data-dir', invalid],
+                                 capture_output=True, text=True, timeout=6)
+        assert refused.returncode != 0 and 'invalid local endpoint' in refused.stderr
         clients = [Client(directory, agent) for agent in ('claude', 'chatgpt')]
         # A rejected frame must not terminate the pipe or consume the next frame.
         clients[0].p.stdin.write(' ' * (8 * 1024 * 1024 + 10) + '\n')
@@ -110,7 +117,7 @@ with tempfile.TemporaryDirectory(prefix='lbridge connection ') as temp:
                 assert not record()['url'].endswith(':48471')
         with urllib.request.urlopen('http://127.0.0.1:48471/', timeout=2) as r:
             assert r.read() == b'Unrelated application'
-        print(json.dumps({'result': 'PASS', 'checks': ['simultaneous cold adapters share one service',
+        print(json.dumps({'result': 'PASS', 'checks': ['noninteractive stop refuses invalid records', 'simultaneous cold adapters share one service',
               'occupied default port selects a free loopback port', 'both agents find the same goal',
               'large escaped request keeps adapter connected','long call progress notifications','cross-agent message handoff', 'existing adapters reconnect after stop',
               'crash releases service lock', 'saved goal retained', 'unrelated application untouched', 'five rapid stops stay stopped']}))

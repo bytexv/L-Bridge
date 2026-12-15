@@ -92,6 +92,15 @@ func main() {
 	dir := flag.String("data-dir", dataDir(), "Local state directory")
 	port := flag.Int("port", 48471, "Loopback service port")
 	flag.Parse()
+	reportStartupError := func(err error) {
+		// A hidden service or a caller using --no-open cannot dismiss a
+		// modal Windows error. Keep normal interactive launcher feedback.
+		if *serve || *noOpen || *mcp {
+			fmt.Fprintln(os.Stderr, "L-Bridge:", err)
+			return
+		}
+		showStartupError(err.Error())
+	}
 	if *showVersion {
 		fmt.Println(version, buildCommit)
 		return
@@ -104,7 +113,7 @@ func main() {
 	})
 	absolute, err := filepath.Abs(*dir)
 	if err != nil {
-		showStartupError(err.Error())
+		reportStartupError(err)
 		os.Exit(1)
 	}
 	*dir = absolute
@@ -115,14 +124,14 @@ func main() {
 	}
 	if *update {
 		if err := launchUpdate(*dir); err != nil {
-			showStartupError(err.Error())
+			reportStartupError(err)
 			os.Exit(1)
 		}
 		return
 	}
 	if *stopOnly {
 		if err := stopRecordedService(*dir); err != nil {
-			showStartupError(err.Error())
+			reportStartupError(err)
 			os.Exit(1)
 		}
 		return
@@ -142,7 +151,7 @@ func main() {
 	}
 	e, found, err := existingService(*dir, *restart, choose)
 	if err != nil {
-		showStartupError(err.Error())
+		reportStartupError(err)
 		os.Exit(1)
 	}
 	if found {
@@ -163,7 +172,7 @@ func main() {
 			err = openBrowser(service.URL + "/#token=" + service.Token)
 		}
 		if err != nil {
-			showStartupError(err.Error())
+			reportStartupError(err)
 			os.Exit(1)
 		}
 		return
@@ -181,7 +190,7 @@ func main() {
 				time.Sleep(100 * time.Millisecond)
 			}
 		}
-		showStartupError(err.Error())
+		reportStartupError(err)
 		os.Exit(1)
 	}
 }
@@ -261,11 +270,9 @@ func runLocalServer(dir string, port int, show, automaticPort bool) error {
 		cancel()
 	}
 	jobs.Unlock()
-	if current, er := loadEndpoint(dir); er == nil && current.Token == e.Token {
-		os.Remove(endpointFile(dir))
-	}
-	if errors.Is(err, http.ErrServerClosed) {
-		return nil
+	cleanupErr := removeOwnedEndpoint(dir, e, os.Remove)
+	if errors.Is(err, http.ErrServerClosed) || err == nil {
+		return cleanupErr
 	}
 	return err
 }

@@ -323,6 +323,30 @@ func waitForService(ctx context.Context, dir string, finished <-chan error) (End
 	}
 }
 
+// The service still holds the lifetime lock. On Windows a status reader
+// can briefly prevent a delete. Re-read the record before every attempt so
+// a retry never targets a replacement service or an unrecognized record.
+func removeOwnedEndpoint(dir string, owner Endpoint, remove func(string) error) error {
+	var err error
+	for retry := 0; retry <= 7; retry++ {
+		if retry > 0 {
+			time.Sleep((10 * time.Millisecond) << (retry - 1))
+		}
+		var current Endpoint
+		current, err = loadEndpoint(dir)
+		if err == nil {
+			if current != owner {
+				return nil
+			}
+			err = remove(endpointFile(dir))
+		}
+		if err == nil || os.IsNotExist(err) {
+			return nil
+		}
+	}
+	return fmt.Errorf("could not clear the stopped bridge's endpoint: %w", err)
+}
+
 func stopRecordedService(dir string) error {
 	e, err := loadEndpoint(dir)
 	if os.IsNotExist(err) {

@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -33,7 +34,11 @@ func runningService(t *testing.T, v string) (string, Endpoint, *atomic.Int32) {
 		if r.URL.Path == "/api/shutdown" && r.Method == "POST" {
 			stops.Add(1)
 			w.Write([]byte("{}"))
-			go func() { time.Sleep(20 * time.Millisecond); server.Close(); os.Remove(endpointFile(dir)) }()
+			go func() {
+				time.Sleep(20 * time.Millisecond)
+				server.Close()
+				_ = removeOwnedEndpoint(dir, Endpoint{URL: server.URL, Token: token, PID: os.Getpid()}, os.Remove)
+			}()
 			return
 		}
 		http.NotFound(w, r)
@@ -304,5 +309,64 @@ func TestCompetingLaunchCannotTakeOverAfterStop(t *testing.T) {
 	}
 	if !errors.Is(err, errServiceLocked) {
 		t.Fatal("a delayed launch acquired the stopped service's lock")
+	}
+}
+
+func TestShutdownRetainsReplacementRecord(t *testing.T) {
+	dir := t.TempDir()
+	owner := Endpoint{URL: "http://127.0.0.1:54321", Token: id(), PID: 21}
+	if err := writeEndpoint(dir, owner); err != nil {
+		t.Fatal(err)
+	}
+	replacement := owner
+	replacement.PID++
+	calls := 0
+	err := removeOwnedEndpoint(dir, owner, func(string) error {
+		calls++
+		if err := writeEndpoint(dir, replacement); err != nil {
+			t.Fatal(err)
+		}
+		return os.ErrPermission
+	})
+	got, readErr := loadEndpoint(dir)
+	if err != nil || readErr != nil || calls != 1 || got != replacement {
+		t.Fatal("shutdown did not preserve replacement endpoint")
+	}
+}
+
+func TestShutdownRetriesBlockedEndpoint(t *testing.T) {
+	dir := t.TempDir()
+	owner := Endpoint{URL: "http://127.0.0.1:54322", Token: id(), PID: 22}
+	if err := writeEndpoint(dir, owner); err != nil {
+		t.Fatal(err)
+	}
+	calls := 0
+	err := removeOwnedEndpoint(dir, owner, func(path string) error {
+		calls++
+		if calls > 1 {
+			return os.Remove(path)
+		}
+		if runtime.GOOS != "windows" {
+			return os.ErrPermission
+		}
+		// On Windows, reproduce a concurrent status read using a real handle.
+		reader, err := os.Open(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer reader.Close()
+		if err = os.Remove(path); err == nil {
+			t.Fatal("expected a Windows sharing violation")
+		}
+		return err
+	})
+	if err != nil || calls != 2 {
+		t.Fatalf("endpoint was not retired after a transient read: %v (%d calls)", err, calls)
+	}
+	if _, err := os.Stat(endpointFile(dir)); !os.IsNotExist(err) {
+		t.Fatal("endpoint still present")
+	}
+	if err := removeOwnedEndpoint(dir, owner, func(string) error { t.Fatal("tried to remove a missing endpoint"); return nil }); err != nil {
+		t.Fatal(err)
 	}
 }
