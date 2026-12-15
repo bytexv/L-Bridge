@@ -28,7 +28,7 @@ function runners() {
     .join('')}</div>
 
   <p class="note">${state.platform === 'windows' ? 'Finish installation or sign-in in the Windows setup window, then return here.' : 'If a runner is missing, enter its full path in Advanced agent settings and save connections.'}</p></section>
-  <section class="settings-block" id="local-setup" tabindex="-1"><h3>Local model review</h3><p>Run a trusted model server on this computer. In a goal, choose Ask local model, select the server and refresh its model list. The reply stays private until you add it to a draft and send it.</p>
+  <section class="settings-block" id="local-setup" tabindex="-1"><h3>Local model review</h3><p>${state.offline_review ? 'Qwen3 is ready on this Mac. In a goal, choose Ask local model to review a draft offline.' : 'Run a trusted model server on this computer. In a goal, choose Ask local model, select the server and refresh its model list.'} The reply stays private until you add it to a draft and send it.</p>
    <p>Ollama uses port 11434, LM Studio uses 1234 and llama.cpp uses 8080. Use locally loaded models and check that cloud features are off. No CLI account is required.</p>
    ${g && !g.demo ? '<button type="button" class="btn" data-action="local-model">Ask local model</button>' : '<button type="button" class="btn" data-action="new">Create a goal</button>'}</section>
   ${window.credentialsPanel?.() || ''}

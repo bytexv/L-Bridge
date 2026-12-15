@@ -7,7 +7,7 @@ ALLOWED = set(
     """
 .github/workflows/verify.yml .gitignore CHANGELOG.md PRIVACY.md README.md TESTING.md
 adapter_test.go autoswitch_test.go inputs.go inputs_test.go localapp.go localapp_test.go localmodel.go localmodel_test.go main.go mcp.go mcp_client.go mcp_hub.go process_unix.go process_windows.go runners.go runtime.go service.go service_test.go setup.go setup_test.go store.go store_test.go team_test.go tools.go update.go update_version_test.go vault_darwin.go vault_other.go vault_windows.go
-docs/GUIDE.md docs/banner.svg docs/preview.png go.mod go.sum update.ps1
+offline.go offline_test.go scripts/offline.json docs/GUIDE.md docs/banner.svg docs/preview.png go.mod go.sum update.ps1
 scripts/build.py scripts/build_mac.py scripts/connection_integration.py scripts/input_test.js
 scripts/integration.py scripts/restart_integration.py scripts/team_integration.py
 scripts/update_test.ps1 scripts/gui_smoke.py scripts/cli_smoke.py scripts/build_test.py
@@ -84,9 +84,21 @@ def archive(root, path, stamp=(1980, 1, 1, 0, 0, 0)):
                 entry = zipfile.ZipInfo(p.relative_to(root).as_posix(), stamp)
                 entry.create_system = 3
                 entry.external_attr = (
-                    0o100755 if p.stat().st_mode & 0o111 and p.name == "L-Bridge" else 0o100644
+                    0o100755
+                    if p.stat().st_mode & 0o111
+                    and (
+                        p.name == "L-Bridge"
+                        or (p.parent.name == "OfflineReview" and p.name == "llama-server")
+                    )
+                    else 0o100644
                 ) << 16
-                z.writestr(entry, p.read_bytes(), compress_type=zipfile.ZIP_DEFLATED, compresslevel=9)
+                if p.suffix == ".gguf":
+                    entry.compress_type = zipfile.ZIP_STORED
+                    entry.file_size = p.stat().st_size
+                    with p.open("rb") as src, z.open(entry, "w") as dst:
+                        shutil.copyfileobj(src, dst)
+                else:
+                    z.writestr(entry, p.read_bytes(), compress_type=zipfile.ZIP_DEFLATED, compresslevel=9)
 
 
 def build(ROOT, OUT, commit, stamp):

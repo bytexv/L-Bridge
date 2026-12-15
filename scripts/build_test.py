@@ -6,6 +6,9 @@ from subprocess import run
 from zipfile import ZipFile
 import unittest
 import build
+import build_mac
+import shutil
+import json
 
 
 class Packaging(unittest.TestCase):
@@ -56,6 +59,18 @@ class Packaging(unittest.TestCase):
         self.commit()
         with self.assertRaisesRegex(ValueError, "explicitly allow"):
             build.stage_source(self.project, self.root / "other")
+
+    def test_optional_model_requires_pinned_inputs(self):
+        fake = self.root / "assets"
+        fake.mkdir()
+        source = self.root / "source"
+        (source / "scripts").mkdir(parents=True)
+        spec = Path(__file__).with_name("offline.json")
+        shutil.copyfile(spec, source / "scripts/offline.json")
+        for name in json.loads(spec.read_text())["inputs"]:
+            (fake / name).write_bytes(b"wrong offline payload")
+        with self.assertRaisesRegex(ValueError, "changed offline input"):
+            build_mac.stage_offline(source, fake, self.dest)
 
     def test_dirty(self):
         (self.project / "main.go").write_text("changed")

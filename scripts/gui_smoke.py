@@ -61,6 +61,25 @@ def exercise(options, root, browser):
     path = str(root) + ":/usr/bin:/bin"
     process = None
 
+    def active_review():
+        child = subprocess.run(
+            ["/usr/bin/pgrep", "-P", str(ep["pid"]), "-x", "llama-server"], capture_output=True, text=True
+        ).stdout.strip()
+        return int(child) if child else None
+
+    def start_builtin_check(view):
+        view.fill("#local-question", "Make a numbered list of 100 checks for the keyboard search test.")
+        view.locator("#local-send").click()
+        expect(view.locator("#local-cancel")).to_have_text("Cancel request")
+        wait_for(active_review, 30)
+        pid = active_review()
+        assert pid and api("state")["busy"]
+        check = subprocess.run(
+            ["/usr/sbin/lsof", "-n", "-P", "-a", "-p", str(pid), "-iTCP"], capture_output=True
+        )
+        assert check.returncode == 1 and not check.stdout
+        return pid
+
     def start():
         nonlocal process
         args = ["--port", "0", "--data-dir", str(profile)]
@@ -149,9 +168,7 @@ def exercise(options, root, browser):
         page.on("pageerror", lambda error: errors.append(error.name))
         page.on("request", lambda request: requests.append(request.url.split("#")[0]))
         page.goto(ep["url"] + "/#token=" + ep["token"])
-        expect(
-            page.locator(".desktop-launch" if sys.platform == "darwin" else ".first-run")
-        ).to_be_visible()
+        expect(page.locator(".desktop-launch" if sys.platform == "darwin" else ".first-run")).to_be_visible()
         assert "#" not in page.url
         assert all(ep["token"] not in x for x in requests)
         assert all(x.startswith(ep["url"] + "/") for x in requests)
@@ -349,8 +366,31 @@ def exercise(options, root, browser):
         if options.local_model:
             before = api("state")["goals"][-1]["messages"]
             page.locator("[data-action=local-model]").click()
-            page.select_option("#model-service", "llamacpp")
-            page.locator("#list-models").click()
+            if options.local_server == "builtin":
+                assert initial["offline_review"]
+                expect(page.locator("#model-service")).to_have_value("builtin")
+                expect(page.locator("#list-models")).to_be_hidden()
+                expect(page.locator("#model-name")).to_have_value(options.local_model)
+                expect(page.locator("#local-send")).to_be_enabled()
+                page.fill("#local-question", "字" * 2200)
+                expect(page.locator("#local-send")).to_be_disabled()
+                expect(page.locator("#local-status")).to_contain_text("6,500")
+                model_pid = start_builtin_check(page)
+                page.locator("#local-cancel").click()
+                wait_for(lambda: child_exited(model_pid))
+                wait_for(lambda: not api("state")["busy"])
+                assert api("state")["goals"][-1]["messages"] == before
+                page.locator("[data-action=local-model]").click()
+                print("PASS offline size limit, private child, cancellation, no message sent", flush=True)
+            else:
+                page.select_option("#model-service", options.local_server)
+                page.locator("#list-models").click()
+                expect(page.locator("#model-name")).to_be_enabled()
+            if options.local_server == "lmstudio":
+                names = page.locator("#model-name option").all_text_contents()
+                assert not any(x.startswith("text-embedding-") for x in names)
+            if options.local_server != "builtin":
+                page.select_option("#model-name", options.local_model)
             expect(page.locator("#model-name")).to_have_value(options.local_model)
             page.fill(
                 "#local-question",
@@ -360,6 +400,8 @@ def exercise(options, root, browser):
             expect(page.locator("#local-answer")).to_be_visible(timeout=115000)
             assert page.locator(".model-reply").inner_text().strip()
             assert api("state")["goals"][-1]["messages"] == before
+            if options.local_server == "builtin":
+                assert not active_review()
             screenshot("07-local-review")
             page.locator("#local-insert").click()
             expect(compose).to_have_value(__import__("re").compile("Local review"))
@@ -420,22 +462,27 @@ def exercise(options, root, browser):
             raise AssertionError("Accessibility violations")
         go("settings")
         if sys.platform == "darwin":
-            # Start a pending login from a second dashboard and shut down from this one.
+            # Start pending work from a second dashboard and shut down from this one.
             held.touch()
             second = browser.new_page()
             second.goto(ep["url"] + "/#token=" + ep["token"])
             expect(second.locator("#compose")).to_be_visible()
-            second.locator(".nav [data-page=runners]").click()
-            second.locator("[data-setup-agent=claude][data-setup-action=login]").click()
-            wait_for(lambda: login_pid.exists() and login_pid.stat().st_size)
-            child = int(login_pid.read_text())
+            if options.local_model and options.local_server == "builtin":
+                second.locator("[data-action=local-model]").click()
+                child = start_builtin_check(second)
+            else:
+                second.locator(".nav [data-page=runners]").click()
+                second.locator("[data-setup-agent=claude][data-setup-action=login]").click()
+                wait_for(lambda: login_pid.exists() and login_pid.stat().st_size)
+                child = int(login_pid.read_text())
         page.once("dialog", lambda dialog: dialog.accept())
         page.locator("[data-action=shutdown]").click()
         wait_for(lambda: not endpoint.exists())
         if sys.platform == "darwin":
             wait_for(lambda: child_exited(child))
             second.close()
-            print("PASS shutdown reaped pending sign-in from another tab", flush=True)
+            kind = "offline model" if options.local_model and options.local_server == "builtin" else "sign-in"
+            print("PASS shutdown reaped pending", kind, "from another tab", flush=True)
         saved = json.loads((profile / "state.json").read_text())
         assert saved["goals"][-1]["limit"] == 95 and saved["settings"]["rounds"] == 3
         print(
@@ -462,15 +509,29 @@ if __name__ == "__main__":
         "--inline", action="store_true", help="Test the first goal in a separate clean profile"
     )
     parser.add_argument("--axe", type=Path)
+    parser.add_argument("--browser", choices=["chrome", "webkit", "firefox"], default="chrome")
     parser.add_argument(
-        "--local-model", help="Optional trusted test model already loaded in llama.cpp on 127.0.0.1:8080"
+        "--local-server", choices=["llamacpp", "lmstudio", "ollama", "builtin"], default="llamacpp"
+    )
+    parser.add_argument(
+        "--local-model", help="Optional test model already loaded on the selected local server"
     )
     options = parser.parse_args()
     with (
         tempfile.TemporaryDirectory(prefix="L-Bridge review ", dir="/tmp") as temp,
         sync_playwright() as pw,
     ):
-        browser = pw.chromium.launch(channel="chrome", headless=True)
+        if options.browser == "chrome":
+            browser = pw.chromium.launch(channel="chrome", headless=True)
+        else:
+            browser = getattr(pw, options.browser).launch(headless=True)
+        print(
+            "GUI",
+            options.browser,
+            browser.version,
+            options.local_server if options.local_model else "",
+            flush=True,
+        )
         try:
             exercise(options, Path(temp), browser)
         finally:

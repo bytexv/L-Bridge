@@ -20,6 +20,7 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
+	"syscall"
 	"time"
 )
 
@@ -248,7 +249,7 @@ func runLocalServer(dir string, port int, show, automaticPort bool) error {
 	if show {
 		openBrowser(e.URL + "/#token=" + e.Token)
 	}
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	go func() { <-ctx.Done(); app.shutdown() }()
 	err = server.Serve(listener)
@@ -406,7 +407,7 @@ func (app *App) ui(r *http.Request, a M) (any, error) {
 		if r.Method != "GET" {
 			break
 		}
-		b, _ := json.Marshal(M{"commit": buildCommit, "provider_modes": M{"claude": s.runtime.providers.status("claude"), "chatgpt": s.runtime.providers.status("chatgpt")}, "busy": s.runtime.busy() || s.runtime.hub.busy() || activeCommands(), "version": version, "goals": s.state.Goals, "data_dir": s.dir, "platform": runtime.GOOS, "executable": executablePath(), "settings": s.state.Settings, "mcp_status": s.runtime.hub.snapshot()})
+		b, _ := json.Marshal(M{"commit": buildCommit, "offline_review": s.runtime.local.offline != "", "provider_modes": M{"claude": s.runtime.providers.status("claude"), "chatgpt": s.runtime.providers.status("chatgpt")}, "busy": s.runtime.busy() || s.runtime.hub.busy() || activeCommands(), "version": version, "goals": s.state.Goals, "data_dir": s.dir, "platform": runtime.GOOS, "executable": executablePath(), "settings": s.state.Settings, "mcp_status": s.runtime.hub.snapshot()})
 		return json.RawMessage(b), nil
 	case "/api/create":
 		if r.Method != "POST" {

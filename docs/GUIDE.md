@@ -53,7 +53,19 @@ For accounts billed through an API, open **Team & tools → Provider API keys**.
 
 ## Local model review
 
-Start a trusted server on this computer and load a chat model yourself. No model weights or server binaries are bundled. This workflow works on its own without Claude or Codex accounts.
+No Claude or Codex account is required. Create a live goal, then choose **Ask local model**. The sample goal is a read-only tour.
+
+### Offline Mac edition
+
+In **L-Bridge-Offline-macOS-arm64.zip**, select **Built in · This Mac**. Edit the text and choose **Ask model**. This runs Qwen3 0.6B locally for one short review. The question can contain up to 6,500 UTF-8 bytes. The model is small, so check its suggestions carefully. It cannot inspect files, use tools, send messages or run the project.
+
+L-Bridge verifies the bundled files before each request. The model loads on demand, uses a private Unix socket and stops after the answer, cancellation or normal shutdown. There is no extra TCP listener. If verification fails, reopen a trusted copy of the offline app. No fallback provider receives your text. The standard Mac and Windows downloads contain no weights. Stop the local bridge in Settings before switching Mac editions because they share the candidate profile.
+
+The offline edition includes unmodified [Qwen3 0.6B Q8_0](https://huggingface.co/Qwen/Qwen3-0.6B-GGUF) under Apache 2.0 and selected [llama.cpp b13335](https://github.com/ggml-org/llama.cpp/releases/tag/b13335) binaries under MIT. License texts and third-party notices are in `L-Bridge RC.app/Contents/Resources/OfflineReview`. Choose Show Package Contents in Finder to view them.
+
+### Other local models
+
+Start a trusted server on this computer and load a chat model yourself.
 
 | Server | Loopback port | Setup reference |
 | --- | --- | --- |
@@ -61,7 +73,9 @@ Start a trusted server on this computer and load a chat model yourself. No model
 | LM Studio | 1234 | [Local OpenAI-compatible server](https://lmstudio.ai/docs/developer/openai-compat) |
 | llama.cpp | 8080 | [llama-server](https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md) |
 
-Choose **Ask local model** in a live goal. Select the server, refresh its model list, choose an installed chat model, and edit the visible text. **Ask model** sends just that text, a short review instruction and generation settings. A local review has no bridge tools. You can cancel a pending request, though the server might continue computing it.
+Use an Ollama version that reports text generation in the [model details](https://docs.ollama.com/api-reference/show-model-details). L-Bridge checks this before sending the prompt. In LM Studio, load a language model first. L-Bridge uses the [v1 model list](https://lmstudio.ai/docs/developer/rest/list) to identify loaded language models and exclude embeddings and decision models.
+
+Select the server, refresh its model list, choose an installed chat model, and edit the visible text. **Ask model** sends just that text, a short review instruction and generation settings. A local review has no bridge tools. You can cancel a pending request, though the server might continue computing it.
 
 Inspect the preview. **Add to draft** appends it to the current goal's unsent direction. Edit it or delete it before you send. Closing the preview discards the answer. If you see no models, check the port, local server and model loading. Only unauthenticated loopback requests are supported. Cloud-labeled entries are filtered. The bridge cannot enforce what a local server does after receiving a request.
 

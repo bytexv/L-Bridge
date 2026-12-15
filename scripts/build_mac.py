@@ -1,5 +1,8 @@
 """Build an ad-hoc signed Apple silicon application from the exact Git tree."""
 
+import argparse
+import json
+import tarfile
 import hashlib
 import os
 import pathlib
@@ -18,7 +21,44 @@ def run(*args, **kwargs):
     subprocess.run(args, check=True, **kwargs)
 
 
-def package_mac(project, output):
+def file_hash(path):
+    with path.open("rb") as file:
+        return hashlib.file_digest(file, "sha256").hexdigest()
+
+
+def stage_offline(source, assets, dest):
+    # Read only the pins from the reviewed source checkout. Never extract a
+    # member by its own path or accept a symlink from a binary distribution.
+    spec = json.loads((source / "scripts/offline.json").read_text())
+    assets = pathlib.Path(assets)
+    if not assets.is_dir() or assets.is_symlink():
+        raise ValueError("Choose a directory of verified model inputs")
+    dest.mkdir()
+    for name, meta in spec["inputs"].items():
+        item = assets / name
+        if item.is_symlink() or not item.is_file() or file_hash(item) != meta["sha256"]:
+            raise ValueError("Missing or changed offline input: " + name)
+        if not name.endswith(".tar.gz"):
+            shutil.copyfile(item, dest / name)
+            if file_hash(dest / name) != meta["sha256"]:
+                raise ValueError("Changed offline asset during copy")
+    with tarfile.open(assets / "llama-b13335-bin-macos-arm64.tar.gz", "r:gz") as t:
+        for name, meta in spec["runtime"].items():
+            member = t.getmember(meta["member"])
+            if not member.isfile():
+                raise ValueError("Expected regular runtime file: " + name)
+            output = dest / name
+            with t.extractfile(member) as src, output.open("xb") as dst:
+                shutil.copyfileobj(src, dst)
+            if file_hash(output) != meta["sha256"]:
+                raise ValueError("Runtime checksum mismatch: " + name)
+            if name == "llama-server":
+                output.chmod(0o755)
+            if name == "llama-server" or name.endswith(".dylib"):
+                run("/usr/bin/codesign", "--verify", "--strict", output)
+
+
+def package_mac(project, output, assets=None):
     if sys.platform != "darwin":
         raise RuntimeError("Requires macOS, Xcode Command Line Tools and Go")
     output = pathlib.Path(output).absolute()
@@ -37,6 +77,8 @@ def package_mac(project, output):
         binary.parent.mkdir(parents=True)
         resources = contents / "Resources"
         resources.mkdir()
+        if assets:
+            stage_offline(source, assets, resources / "OfflineReview")
         env = dict(os.environ, GOOS="darwin", GOARCH="arm64", CGO_ENABLED="1", GOFLAGS="", GOWORK="off")
         run(
             "go",
@@ -106,7 +148,14 @@ def package_mac(project, output):
             "Ad-hoc signed for local testing only. No Developer ID or notarization.\n"
             "If macOS blocks the app, use a trusted local build. Keep protections on.\n"
         )
-        package = base / "L-Bridge-macOS-arm64.zip"
+        if assets:
+            with (folder / "START-HERE.txt").open("a") as note:
+                note.write(
+                    "\\nThis copy includes Qwen3 0.6B. Create a goal and choose Ask local model.\\n"
+                    "Choose Built in, review the text, then click Ask model. No account needed.\\n"
+                    "See the guide for credits, limitations and third-party licenses.\\n"
+                )
+        package = base / ("L-Bridge-Offline-macOS-arm64.zip" if assets else "L-Bridge-macOS-arm64.zip")
         archive(folder, package, commit_time(project, commit))
         with zipfile.ZipFile(package) as z:
             member = binary.relative_to(folder).as_posix()
@@ -118,9 +167,17 @@ def package_mac(project, output):
                 raise ValueError("Damaged Mac package")
         output.mkdir(exist_ok=True)
         with (output / package.name).open("xb") as out:
-            out.write(package.read_bytes())
-        print("Built", package.name, commit, hashlib.sha256(package.read_bytes()).hexdigest())
+            shutil.copyfileobj(package, out)
+        print("Built", package.name, commit, file_hash(package))
 
 
 if __name__ == "__main__":
-    package_mac(PROJECT, sys.argv[1] if len(sys.argv) > 1 else PROJECT / "dist")
+    parser = argparse.ArgumentParser()
+    parser.add_argument("output", nargs="?", default=PROJECT / "dist")
+    parser.add_argument(
+        "--offline-inputs",
+        type=pathlib.Path,
+        help="Directory containing the pinned model, runtime archive and licenses",
+    )
+    args = parser.parse_args()
+    package_mac(PROJECT, args.output, args.offline_inputs)

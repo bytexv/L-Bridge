@@ -1,6 +1,6 @@
 # Candidate verification
 
-Use disposable folders and synthetic data. The regular suite needs no account keys. Do not target a running installation or a real workspace. The package contains code and fixtures. Test dependencies, local model weights and provider CLIs are installed separately.
+Use disposable folders and synthetic data. The regular suite needs no account keys. Do not target a running installation or a real workspace. The package contains code and fixtures. Test dependencies and provider CLIs are installed separately. The optional offline Mac edition includes local model weights.
 
 ## Local checks
 
@@ -35,7 +35,7 @@ The suite exercises the actual dashboard, Open text chooser, simulated drop even
 
 Optional tests use explicit fixtures.
 
-- Add `--local-model MODEL_ID` to the second GUI command with a trusted test model already running under llama.cpp on port 8080. The suite sends only a synthetic keyboard-navigation question. It checks the private response and unsent draft. Unit tests cover request bounds, redirect rejection and model selection.
+- Add `--local-server builtin --local-model qwen3-0.6b` for the offline Mac edition. This also checks the input limit, child process cancellation, absence of a TCP listener, completion and shutdown.\n- Add `--local-model MODEL_ID` to the second GUI command with a trusted test model already running under llama.cpp on port 8080. For Ollama or LM Studio, also pass `--local-server ollama` or `--local-server lmstudio` with a matching local model name. Run the same suite with `--browser webkit` or `--browser firefox` when the corresponding Playwright browser is installed. The suite sends only a synthetic keyboard-navigation question. It checks the private response and unsent draft. Unit tests cover request bounds, redirect rejection and model selection.
 - `LBRIDGE_TEST_VAULT=1 go test -run TestDisposableNativeVault -count=1` creates, updates and deletes one random test-only item in the native vault. Use a test account. Never enter a real credential.
 - On a Mac with Python 3.14 or later, `python3 scripts/cli_smoke.py EXE CLAUDE CODEX` takes absolute paths to the bridge and the two official CLI programs. It uses fresh home and configuration directories, synthetic keys, a local HTTP fixture and local proxy settings for child processes. The test supplies canned model events, verifies real MCP calls, observes role assignment and checks the returned transcript. It exercises client compatibility without paid inference.
 
@@ -49,6 +49,8 @@ python3 scripts/build_mac.py /path/to/new-mac-output
 ```
 
 The Windows builder targets amd64 with cgo disabled. The Mac builder requires macOS, Apple command line tools and cgo for the Keychain implementation. It creates an Apple silicon .app with an ad-hoc signature. Use a new, empty directory for each output. The staging step reads the committed Git blobs, ignores untracked files and refuses unexpected tracked paths, links, submodules and dirty tracked files. Each package carries the source commit. The Windows build compares executable contents across plugin and bundle locations.
+
+For the optional offline edition, place the exact files listed in `scripts/offline.json` under `inputs` into a separate directory. Each input has its source URL and SHA-256. Use `python3 scripts/build_mac.py /path/to/new-offline-output --offline-inputs /path/to/inputs`. The builder reads the pinned manifest from Git, validates each input and extracts only the listed regular runtime files. It never downloads a model automatically.
 
 Verify each SHA-256 manifest from its own directory. On Mac, use `shasum -a 256 -c SHA256SUMS.txt`. Inspect the extracted signature with `codesign --verify --deep --strict 'L-Bridge RC.app'`. The Mac executable prints its semantic version and source commit with `--version`. The dashboard and authenticated health endpoint also report the build.
 

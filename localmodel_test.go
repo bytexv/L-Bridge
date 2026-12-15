@@ -36,6 +36,12 @@ func TestLocalModelBoundary(t *testing.T) {
 		switch r.URL.Path {
 		case "/api/tags":
 			return responseForFixture(200, `{"models":[{"name":"one"},{"name":"one"},{"name":"other","remote_host":"elsewhere"},{"name":"model:cloud"},{"name":"remote","remote_model":"fake"}]}`), nil
+		case "/api/show":
+			b, _ := io.ReadAll(r.Body)
+			if string(b) != `{"model":"one"}` {
+				t.Fatal("metadata check included extra data")
+			}
+			return responseForFixture(200, `{"capabilities":["completion"]}`), nil
 		case "/v1/chat/completions":
 			b, _ := io.ReadAll(r.Body)
 			var body M
@@ -65,7 +71,7 @@ func TestLocalModelBoundary(t *testing.T) {
 	data["model"] = "one"
 	before, _ := json.Marshal(s.state)
 	result, err := app.localModel(r, data)
-	if err != nil || result.(M)["reply"] != "Check focus." || calls != 3 {
+	if err != nil || result.(M)["reply"] != "Check focus." || calls != 4 {
 		t.Fatal("unexpected review", err)
 	}
 	after, _ := json.Marshal(s.state)
@@ -160,5 +166,49 @@ func TestUpdateStopGuard(t *testing.T) {
 	}
 	if check("/api/message", M{"goal_id": g.ID, "body": "late"}) != 400 {
 		t.Fatal("accepted work after handoff")
+	}
+}
+
+func TestLocalChatModelSelection(t *testing.T) {
+	s, g := fixture(t)
+	app := &App{s: s}
+	c := s.runtime.local
+	c.http.Transport = fixtureTransport(func(r *http.Request) (*http.Response, error) {
+		if r.URL.Path != "/api/v1/models" || r.URL.Host != "127.0.0.1:1234" {
+			t.Fatal("unexpected model discovery")
+		}
+		return responseForFixture(200, `{"models":[
+            {"type":"embedding","loaded_instances":[{"id":"a-search"}]},
+            {"type":"decision","loaded_instances":[{"id":"decision"}]},
+            {"type":"llm","key":"unloaded","loaded_instances":[]},
+            {"type":"llm","key":"remote-cloud","loaded_instances":[{"id":"hidden"}]},
+            {"type":"llm","key":"remote","remote_host":"elsewhere","loaded_instances":[{"id":"hidden"}]},
+            {"type":"llm","key":"qwen","loaded_instances":[{"id":"review-2"},{"id":"review-1"},{"id":"review-1"}]}
+        ]}`), nil
+	})
+	models, err := c.models(context.Background(), "lmstudio")
+	if err != nil || strings.Join(models, ",") != "review-1,review-2" {
+		t.Fatal("unexpected language model list", models, err)
+	}
+	for _, metadata := range []string{`{"capabilities":["embedding"]}`, `{}`, `{"capabilities":["completion"],"remote_model":"remote"}`} {
+		c.http.Transport = fixtureTransport(func(r *http.Request) (*http.Response, error) {
+			switch r.URL.Path {
+			case "/api/tags":
+				return responseForFixture(200, `{"models":[{"name":"unknown"}]}`), nil
+			case "/api/show":
+				data, _ := io.ReadAll(r.Body)
+				if string(data) != `{"model":"unknown"}` {
+					t.Fatal("prompt sent before approval")
+				}
+				return responseForFixture(200, metadata), nil
+			default:
+				t.Fatal("sent a question to a model without local text generation")
+			}
+			return nil, nil
+		})
+		_, err := app.localModel(httptest.NewRequest("POST", "/api/local-model", nil), M{"provider": "ollama", "op": "review", "goal_id": g.ID, "model": "unknown", "prompt": "do not send"})
+		if err == nil || !strings.Contains(err.Error(), "chat model") {
+			t.Fatal("invalid model guard", err)
+		}
 	}
 }

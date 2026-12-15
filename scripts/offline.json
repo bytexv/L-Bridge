@@ -1,0 +1,94 @@
+{
+  "inputs": {
+    "LICENSE-Qwen": {
+      "sha256": "5de36594c10839788a8c589443a8ef9d8b8d17c65a1b5807206ae037fc36c6bd",
+      "url": "https://huggingface.co/Qwen/Qwen3-0.6B-GGUF/resolve/23749fefcc72300e3a2ad315e1317431b06b590a/LICENSE"
+    },
+    "LICENSE-httplib": {
+      "sha256": "4b45cbe16d7b71b89ae6127e26e0d90a029198ca5e958ad8e3d0b8bbed364d8b",
+      "url": "https://raw.githubusercontent.com/ggml-org/llama.cpp/b13335/vendor/cpp-httplib/LICENSE"
+    },
+    "LICENSE-jsonhpp": {
+      "sha256": "c0d068392ea65358b798b8c165103560f06e9e3b38c4ab4e2d8810a7b931af86",
+      "url": "https://raw.githubusercontent.com/ggml-org/llama.cpp/b13335/licenses/LICENSE-jsonhpp"
+    },
+    "LICENSE-rotate": {
+      "sha256": "ca0b44aec101afb6b46f4c39b23369fa06a64fb9c0add37c2689d702156fee55",
+      "url": "https://raw.githubusercontent.com/ggml-org/llama.cpp/b13335/vendor/hash/rotate-bits/LICENSE.md"
+    },
+    "LICENSE-sha256": {
+      "sha256": "b81d0022ca6367918c67b57e9647d3513ee58809fd4b0ef0b3492f1356bced25",
+      "url": "https://raw.githubusercontent.com/ggml-org/llama.cpp/b13335/vendor/hash/sha256/LICENSE"
+    },
+    "LICENSE-shaderc": {
+      "sha256": "41441f1c0fbb0da00f21c706a4a7ef1bc1e83327161520d59f7ae75eaef3b256",
+      "url": "https://raw.githubusercontent.com/ggml-org/llama.cpp/b13335/licenses/LICENSE-shaderc"
+    },
+    "LICENSE-wuffs": {
+      "sha256": "f8ac2c75e7f629a87565c80d61ff9fe5aa15cdea0bda997d52a4dc13fdbd19cb",
+      "url": "https://raw.githubusercontent.com/ggml-org/llama.cpp/b13335/vendor/wuffs/LICENSE"
+    },
+    "LICENSE-xxhash": {
+      "sha256": "6ffedbc0f7878612d2b23589f1ff2ab15633e1df7963a5d9fc750ec5500c7e7a",
+      "url": "https://raw.githubusercontent.com/ggml-org/llama.cpp/b13335/vendor/hash/xxhash/LICENSE"
+    },
+    "Qwen3-0.6B-Q8_0.gguf": {
+      "sha256": "9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031",
+      "url": "https://huggingface.co/Qwen/Qwen3-0.6B-GGUF/resolve/23749fefcc72300e3a2ad315e1317431b06b590a/Qwen3-0.6B-Q8_0.gguf"
+    },
+    "llama-b13335-bin-macos-arm64.tar.gz": {
+      "sha256": "b2b4a5f84587254a49bdfe3a42ccd4678a15c87484d864e44a6f43f44defe2e6",
+      "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13335/llama-b13335-bin-macos-arm64.tar.gz"
+    }
+  },
+  "runtime": {
+    "LICENSE-llama.cpp": {
+      "member": "llama-b13335/LICENSE",
+      "sha256": "94f29bbed6a22c35b992c5c6ebf0e7c92f13b836b90f36f461c9cf2f0f1d010d"
+    },
+    "libggml-base.1.dylib": {
+      "member": "llama-b13335/libggml-base.1.2.0.dylib",
+      "sha256": "f467158f3d10450803a7a72ad36a398713794e3b14035ec50aff1bab312d567d"
+    },
+    "libggml-blas.1.dylib": {
+      "member": "llama-b13335/libggml-blas.1.2.0.dylib",
+      "sha256": "fdb82f877644c95b3b71cb86d8b8e84be3a069e048b173a243d8305e8f7050c3"
+    },
+    "libggml-cpu.1.dylib": {
+      "member": "llama-b13335/libggml-cpu.1.2.0.dylib",
+      "sha256": "64181e2ead32c772a0731b3c71052e5d0e4fffa1b2dc8853c7ad414db3b44bbf"
+    },
+    "libggml-metal.1.dylib": {
+      "member": "llama-b13335/libggml-metal.1.2.0.dylib",
+      "sha256": "51d8951b70ad3373983a650e7cb7a0b1231898375f96bb003588ecce40287757"
+    },
+    "libggml-rpc.1.dylib": {
+      "member": "llama-b13335/libggml-rpc.1.2.0.dylib",
+      "sha256": "433c6f98e36f2a5b18ba18f9d055d6eca2937ecc273560b6bc9356f8d38b9aa0"
+    },
+    "libggml.1.dylib": {
+      "member": "llama-b13335/libggml.1.2.0.dylib",
+      "sha256": "584c41dd68ce78b360f4e979217b1510b4b95624de2374fbec8e8db97d46980d"
+    },
+    "libllama-common.1.dylib": {
+      "member": "llama-b13335/libllama-common.1.1.1.dylib",
+      "sha256": "3292233407b71d96a0f4bd98636d0a19b2caf06934e1214b943f39aea6109233"
+    },
+    "libllama-server-impl.dylib": {
+      "member": "llama-b13335/libllama-server-impl.dylib",
+      "sha256": "1268ee39e9dbf379f4622d74a58de27bb3c93b9fefd7f9f0be563e5597957ab6"
+    },
+    "libllama.1.dylib": {
+      "member": "llama-b13335/libllama.1.1.1.dylib",
+      "sha256": "00cf1dde9bae1838960b1c7c2d7f24183a539ca6332bdb899b38e978e1f9faf3"
+    },
+    "libmtmd.1.dylib": {
+      "member": "llama-b13335/libmtmd.1.1.1.dylib",
+      "sha256": "7f2658db340a2ceea2cad9b4c2467c6cb57181438d88ac2ceb91df6bf92141f8"
+    },
+    "llama-server": {
+      "member": "llama-b13335/llama-server",
+      "sha256": "4f93ed7028b726f0df2db407d81621d939c7afff92625abd48ae1bba8f74bed6"
+    }
+  }
+}

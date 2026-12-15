@@ -10,7 +10,7 @@ L-Bridge gives Claude and Codex a common project folder, conversation and task b
 
 | Platform | Entry point |
 | --- | --- |
-| Apple silicon Mac | Extract `L-Bridge-macOS-arm64.zip`. Keep `L-Bridge RC.app` in a stable location and double-click it. The app has an ad-hoc signature for local testing. It has no Developer ID signature or notarization. |
+| Apple silicon Mac | Extract `L-Bridge-macOS-arm64.zip` or choose `L-Bridge-Offline-macOS-arm64.zip` for a built-in Qwen3 reviewer. Keep `L-Bridge RC.app` in a stable location and double-click it. The app has an ad-hoc signature for local testing. It has no Developer ID signature or notarization. |
 | Windows x64 | Extract `L-Bridge-Windows.zip` and open `L-Bridge.exe`. The same portable EXE works on its own. It is unsigned and needs native Windows validation. |
 | Other builds | Build from source with Go 1.26. Linux can use a browser, CLI runs and manual host setup. The Linux picker and session-key dialog require Zenity. |
 
@@ -29,7 +29,7 @@ L-Bridge opens a local browser tab and keeps the service running when you close 
 | --- | --- |
 | Desktop handoff | In **Connections**, follow the Claude Desktop and Codex MCP guides. Open either app or both. Review, paste and send the starter in each supported local chat. The host controls its own turns and approvals. |
 | Managed CLI run | In **Team & tools**, install and sign in to Claude Code and Codex, then check connections. **Start Team** launches separate CLI processes. Watch their activity, give direction and stop or continue from the workspace. Provider usage may be billed. |
-| Local review | In a live goal, choose **Ask local model**. Use a trusted Ollama, LM Studio or llama.cpp server on this computer. Review the text and click **Ask model**. The answer goes to a private preview. **Add to draft** lets you edit before sending. |
+| Local review | In a live goal, choose **Ask local model**. Choose Built in on the offline Mac edition or use a trusted Ollama, LM Studio or llama.cpp server. Review the text and click **Ask model**. The answer goes to a private preview. **Add to draft** lets you edit before sending. |
 
 Keys are optional. In **Team & tools → Provider API keys**, select session use or an OS vault, approve the installed runner and enter the key in the masked system dialog. **Use CLI sign-in** drops session access. **Remove key** also deletes the saved copy. [Setup and removal](docs/GUIDE.md#provider-keys) · [Data and access](PRIVACY.md)
 

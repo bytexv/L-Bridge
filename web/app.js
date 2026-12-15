@@ -381,7 +381,7 @@ function welcome() {
       <p>Use Start Team after creating a goal to run Claude Code and Codex from here.</p>
       <button class="text-link" data-page="runners">Set up runners ${icon('arrow', 13)}</button>
       <h2>Local review</h2>
-      <p>Ask a model running in Ollama, LM Studio or llama.cpp for feedback before sharing it.</p>
+      <p>${state.offline_review ? 'Review a draft with Qwen3 on this Mac. No sign-in or setup required.' : 'Ask a model running in Ollama, LM Studio or llama.cpp for feedback before sharing it.'}</p>
       <button class="text-link" data-page="runners" data-local-setup="yes">Local model setup ${icon('arrow', 13)}</button>
     </aside>
   </section>`;

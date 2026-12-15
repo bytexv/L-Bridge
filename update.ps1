@@ -8,15 +8,15 @@ $started = $null
 $stateCopies = @{}
 $statePath = Join-Path $dataDir 'state.json'
 function Assert-Endpoint($ep) {
-  if ($ep.url -cnotmatch '\Ahttp://127\.0\.0\.1:[1-9][0-9]{0,4}\z' -or [int]($ep.url.Split(':')[-1]) -gt 65535 -or !$ep.token -or !$ep.pid) { throw 'Invalid recorded local service.' }
+  if ($ep.url -isnot [string] -or $ep.token -isnot [string] -or ($ep.pid -isnot [int] -and $ep.pid -isnot [long]) -or $ep.pid -lt 1 -or $ep.url -cnotmatch '\Ahttp://127\.0\.0\.1:[1-9][0-9]{0,4}\z' -or [int]($ep.url.Split(':')[-1]) -gt 65535 -or !$ep.token -or !$ep.pid) { throw 'Invalid recorded local service.' }
 }
 try {
   $lockPath = Join-Path (Split-Path $target) '.lbridge-update.lock'
   $lock = [IO.File]::Open($lockPath, 'OpenOrCreate', 'ReadWrite', 'None')
   Write-Host 'Checking the official L-Bridge GitHub releases...'
   $release = Invoke-RestMethod -Uri ('https://api.github.com/repos/' + $repository + '/releases/latest') -Headers @{'User-Agent'='L-Bridge-Updater';'Accept'='application/vnd.github+json'} -TimeoutSec 30
-  $next = $release.tag_name -replace '^v',''
-  if ($next -cnotmatch '\A(0|[1-9][0-9]{0,4}|100000)(\.(0|[1-9][0-9]{0,4}|100000)){2}\z' -or $release.draft -or $release.prerelease) { throw 'The release is not a supported stable version.' }
+  $next = $release.tag_name -creplace '^v',''
+  if ($release.tag_name -isnot [string] -or $release.draft -isnot [bool] -or $release.prerelease -isnot [bool] -or $next -cnotmatch '\A(0|[1-9][0-9]{0,4}|100000)(\.(0|[1-9][0-9]{0,4}|100000)){2}\z' -or $release.draft -or $release.prerelease) { throw 'The release is not a supported stable version.' }
   $base = $currentVersion -creplace '-rc\.[1-9][0-9]*$',''
   if ([version]$next -lt [version]$base -or ($base -eq $currentVersion -and [version]$next -eq [version]$base)) { Write-Host ('Already up to date: '+$currentVersion); return }
   $stage = Join-Path (Split-Path $target) ('.lbridge-update-'+[guid]::NewGuid().ToString())
@@ -56,6 +56,7 @@ try {
       if ($i -ge 100) { throw 'The bridge did not finish stopping.' }
       try { $owner = Get-Content -LiteralPath $endpointPath -Raw | ConvertFrom-Json }
       catch { if (!(Test-Path -LiteralPath $endpointPath)) { break }; throw }
+      Assert-Endpoint $owner
       if ($owner.pid -ne $ep.pid -or $owner.url -cne $ep.url -or $owner.token -cne $ep.token) { throw 'Bridge owner changed during shutdown.' }
       Start-Sleep -Milliseconds 100
     }
@@ -86,7 +87,7 @@ try {
       Assert-Endpoint $ep
       if ($started.HasExited -or $ep.pid -ne $started.Id) { continue }
       $health = Invoke-RestMethod -MaximumRedirection 0 -Uri ($ep.url+'/api/health') -Headers @{Authorization=('Bearer '+$ep.token)} -TimeoutSec 2
-      if ($health.version -ceq $next -and $health.ready -eq $true) { $healthy = $true; break }
+      if (!$started.HasExited -and $health.version -is [string] -and $health.version -ceq $next -and $health.ready -is [bool] -and $health.ready) { $healthy = $true; break }
     } catch {}
   }
   if (-not $healthy) { throw 'The new version did not become ready. Restoring the previous EXE.' }
@@ -105,6 +106,7 @@ try {
       if ($started) {
         if (Test-Path -LiteralPath $endpointPath) {
           $owner = Get-Content -LiteralPath $endpointPath -Raw | ConvertFrom-Json
+          Assert-Endpoint $owner
           if ($owner.pid -ne $started.Id) { throw 'Another bridge is running. Restore state manually.' }
         }
         foreach ($path in $stateCopies.Keys) {

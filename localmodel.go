@@ -17,12 +17,13 @@ import (
 // client and cannot start work or write to a project. The person reviews and
 // shares a reply through the ordinary direction workflow.
 type modelClient struct {
-	http *http.Client
-	busy atomic.Bool
+	offline string
+	http    *http.Client
+	busy    atomic.Bool
 }
 
 func newModelClient() *modelClient {
-	return &modelClient{http: &http.Client{
+	return &modelClient{offline: bundledModel(), http: &http.Client{
 		Transport:     &http.Transport{Proxy: nil, DisableKeepAlives: true},
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 	}}
@@ -72,20 +73,34 @@ func (client *modelClient) request(ctx context.Context, url string, body M, out 
 func (client *modelClient) models(ctx context.Context, provider string) ([]string, error) {
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
+	if provider == "builtin" {
+		if client.offline == "" {
+			return nil, badModelPack
+		}
+		return []string{offlineID}, nil
+	}
 	base := modelAddress(provider)
 	if base == "" {
 		return nil, errors.New("choose a supported model server")
 	}
 	path := "/v1/models"
-	if provider == "ollama" {
+	switch provider {
+	case "ollama":
 		path = "/api/tags"
+	case "lmstudio":
+		// The OpenAI-compatible list also advertises embeddings and
+		// decision models. Only a loaded LLM instance can answer a review.
+		path = "/api/v1/models"
 	}
 	var result struct {
 		Data   []struct{ ID string }
 		Models []struct {
 			Name        string
-			RemoteHost  string `json:"remote_host"`
-			RemoteModel string `json:"remote_model"`
+			Type        string
+			Key         string
+			Instances   []struct{ ID string } `json:"loaded_instances"`
+			RemoteHost  string                `json:"remote_host"`
+			RemoteModel string                `json:"remote_model"`
 		}
 	}
 	if err := client.request(ctx, base+path, nil, &result); err != nil {
@@ -98,13 +113,23 @@ func (client *modelClient) models(ctx context.Context, provider string) ([]strin
 		}
 		list = append(list, id)
 	}
-	if provider == "ollama" {
+	switch provider {
+	case "ollama":
 		for _, m := range result.Models {
 			if m.RemoteHost == "" && m.RemoteModel == "" {
 				add(m.Name)
 			}
 		}
-	} else {
+	case "lmstudio":
+		for _, m := range result.Models {
+			if m.Type != "llm" || strings.Contains(strings.ToLower(m.Key), "cloud") || m.RemoteHost != "" || m.RemoteModel != "" {
+				continue
+			}
+			for _, instance := range m.Instances {
+				add(instance.ID)
+			}
+		}
+	default:
 		for _, m := range result.Data {
 			add(m.ID)
 		}
@@ -151,6 +176,21 @@ func (app *App) localModel(r *http.Request, a M) (any, error) {
 	if !allowed {
 		return nil, errors.New("select a live goal before requesting a review")
 	}
+	if provider == "ollama" {
+		// A local tag can also be an embedding model. Check the selected
+		// model without sending the question or fetching every model manifest.
+		var info struct {
+			Capabilities []string
+			RemoteHost   string `json:"remote_host"`
+			RemoteModel  string `json:"remote_model"`
+		}
+		if err := client.request(ctx, modelAddress(provider)+"/api/show", M{"model": model}, &info); err != nil {
+			return nil, err
+		}
+		if info.RemoteHost != "" || info.RemoteModel != "" || !slices.Contains(info.Capabilities, "completion") {
+			return nil, errors.New("choose a locally installed Ollama chat model that supports text generation")
+		}
+	}
 	// The editable prompt is the whole task payload. Never append file paths,
 	// transcripts, tool schemas, hidden history or account details.
 	body := M{"model": model, "stream": false, "temperature": 0, "max_tokens": 1024, "messages": []M{
@@ -163,7 +203,15 @@ func (app *App) localModel(r *http.Request, a M) (any, error) {
 			Finish  string `json:"finish_reason"`
 		}
 	}
-	if err = client.request(ctx, modelAddress(provider)+"/v1/chat/completions", body, &result); err != nil {
+	if provider == "builtin" {
+		if len(prompt) > 6500 {
+			return nil, errors.New("shorten the question to 6,500 bytes for the built-in model")
+		}
+		err = client.offlineReview(ctx, body, &result)
+	} else {
+		err = client.request(ctx, modelAddress(provider)+"/v1/chat/completions", body, &result)
+	}
+	if err != nil {
 		return nil, err
 	}
 	if len(result.Choices) == 0 {
