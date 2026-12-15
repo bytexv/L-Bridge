@@ -10,7 +10,7 @@ adapter_test.go autoswitch_test.go inputs.go inputs_test.go localapp.go localapp
 offline.go offline_test.go scripts/offline.json docs/GUIDE.md docs/banner.svg docs/preview.png docs/preview-dark.png go.mod go.sum update.ps1
 scripts/build.py scripts/build_mac.py scripts/connection_integration.py scripts/input_test.js
 scripts/integration.py scripts/restart_integration.py scripts/team_integration.py
-scripts/update_test.ps1 scripts/gui_smoke.py scripts/cli_smoke.py scripts/build_test.py
+scripts/update_test.ps1 scripts/gui_smoke.py scripts/entry_smoke.py scripts/cli_smoke.py scripts/build_test.py
 web/app.js web/appearance.js web/connections.js web/fonts.css web/help.js web/icon.svg
 web/index.html web/inputs.js web/localmodel.js web/style.css web/team.js
 """.split()
@@ -258,7 +258,7 @@ or llama.cpp. Confirm your local server's privacy settings. No model is included
 The portable EXE opens a local browser interface. No MSI installation is needed.
 
 L-Bridge coordinates locally. Provider models, accounts, usage limits and billing still apply.
-This is an unsigned Windows x64 release candidate. Live Windows/Roblox/two-provider execution has not been verified here. Read TESTING.md.
+This is an unsigned Windows x64 release candidate. Check the signature status and review the manual Windows validation steps in TESTING.md before distribution.
 """
         (release / "START-HERE.txt").write_text(start_text, encoding="utf-8")
         (OUT / "START-HERE.txt").write_text(start_text, encoding="utf-8")

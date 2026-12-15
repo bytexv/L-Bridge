@@ -1,0 +1,178 @@
+"""Launch the packaged executable twice with a disposable profile and a private browser.
+
+Run after scripts/build.py with Python 3.11+, Playwright and Chrome installed.
+The browser launch is intercepted by --no-open. No provider or desktop app is used.
+"""
+
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.request
+import zipfile
+
+from playwright.sync_api import expect, sync_playwright
+
+
+def open_service(binary, profile, root, browser, commit, reopen):
+    environment = dict(os.environ, HOME=str(root), LBRIDGE_HOME=str(profile))
+    for key in ("OPENAI_API_KEY", "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"):
+        environment.pop(key, None)
+    args = [binary, "--no-open", "--port", "0", "--data-dir", profile]
+    process = subprocess.Popen(
+        args, cwd=root, env=environment, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+    )
+    endpoint = profile / "endpoint.json"
+    try:
+        deadline = time.monotonic() + 25
+        while not endpoint.is_file():
+            assert process.poll() is None, "Standalone application exited before it was ready"
+            assert time.monotonic() < deadline, "Timed out waiting for the test profile"
+            time.sleep(0.05)
+        ep = json.loads(endpoint.read_text(encoding="utf-8"))
+        assert ep["pid"] == process.pid and ep["url"].startswith("http://127.0.0.1:")
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
+        def state():
+            req = urllib.request.Request(
+                ep["url"] + "/api/state", headers={"Authorization": "Bearer " + ep["token"]}
+            )
+            with opener.open(req, timeout=8) as response:
+                return json.load(response)
+
+        info = state()
+        expected_platform = "windows" if sys.platform == "win32" else sys.platform
+        assert info["commit"] == commit and info["platform"] == expected_platform
+        assert Path(info["executable"]).samefile(binary)
+        assert Path(info["data_dir"]).samefile(profile)
+        assert not info["busy"]
+        page = browser.new_page(color_scheme="light", viewport={"width": 1280, "height": 870})
+        errors = []
+        page.on("pageerror", lambda error: errors.append(error.name))
+        page.set_default_timeout(12000)
+        try:
+            page.goto(ep["url"] + "/#token=" + ep["token"])
+        except Exception:
+            raise AssertionError("Could not open the disposable dashboard") from None
+        html = page.locator("html")
+        settings = page.locator(".nav [data-page=settings]")
+        status = page.locator("#display-status")
+        workspace = root / "Search 資料"
+        if reopen:
+            expect(page.locator("#compose")).to_be_visible()
+            expect(html).to_have_attribute("data-theme", "dark")
+            expect(html).to_have_attribute("data-text-size", "large")
+            goal, = info["goals"]
+            assert goal["mode"] == "read" and Path(goal["root"]).samefile(workspace)
+            assert goal["prompt"] == "Check keyboard input.\nResume at 資料."
+            settings.click()
+            page.locator("[name=theme][value=system]").check()
+            expect(status).to_have_text("Saved in this profile")
+            expect(html).to_have_attribute("data-theme", "light")
+            page.emulate_media(color_scheme="dark")
+            expect(html).to_have_attribute("data-theme", "dark")
+            print("PASS restored goal, permissions, display preferences and live System theme")
+        else:
+            assert not info["goals"]
+            expect(page.locator("#title")).to_be_visible()
+            expect(html).to_have_attribute("data-theme", "light")
+            settings.click()
+            page.locator("[name=theme][value=dark]").check()
+            expect(html).to_have_attribute("data-theme", "dark")
+            page.select_option("#text-size", "large")
+            expect(status).to_have_text("Saved in this profile")
+            assert state()["appearance"]["text_size"] == "large"
+            page.locator(".nav [data-page=bridge]").click()
+            page.fill("#title", "Keyboard search")
+            page.select_option("#mode", "read")
+            workspace.mkdir()
+            file = workspace / "Test notes 計画.md"
+            text = "Check keyboard input.\r\nResume at 資料."
+            file.write_bytes(text.encode())
+            prompt = page.locator("#prompt")
+            with page.expect_file_chooser() as chooser:
+                page.locator("#open-text").click()
+            chooser.value.set_files(file)
+            expect(prompt).to_have_value(text.replace("\r\n", "\n"))
+            opened = prompt.input_value()
+
+            def drop(selector, value, name=None):
+                page.locator(selector).evaluate(
+                    """(el, [value, name]) => {
+                      const dataTransfer = new DataTransfer();
+                      if (name) dataTransfer.items.add(new File([value], name));
+                      else dataTransfer.setData("text/plain", value);
+                      for (const event of ["dragover", "drop"])
+                        el.dispatchEvent(new DragEvent(event, {bubbles:true, cancelable:true, dataTransfer}));
+                    }""",
+                    [value, name],
+                )
+
+            feedback = page.locator("#input-feedback")
+            drop(".input-drop", text, file.name)
+            expect(feedback).to_contain_text("already")
+            prompt.fill("")
+            drop("#prompt", text, file.name)
+            expect(prompt).to_have_value(opened)
+            drop(".input-drop", "\0", "invalid.txt")
+            expect(feedback).to_contain_text("UTF-8")
+            page.locator("#goal-file").dispatch_event("cancel")
+            expect(feedback).to_contain_text("cancelled")
+            expect(prompt).to_have_value(opened)
+            drop("#root", str(workspace))
+            expect(page.locator("#root")).to_have_value(str(workspace))
+            before = state()
+            assert not before["goals"] and not before["busy"]
+            page.locator("#new-form .btn.dark").click()
+            expect(page.locator("#compose")).to_be_visible()
+            settings.click()
+            print("PASS packaged dashboard, file chooser and drop parity, invalid input, duplicate, cancel, Unicode path")
+        assert "#" not in page.url and not errors
+        page.once("dialog", lambda dialog: dialog.accept())
+        page.locator("[data-action=shutdown]").click()
+        assert process.wait(timeout=20) == 0 and not endpoint.exists()
+        page.close()
+    finally:
+        if process.poll() is None:
+            process.terminate()
+            process.wait(timeout=10)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("executable", type=Path)
+    args = parser.parse_args()
+    binary = args.executable.resolve(strict=True)
+    project = Path(__file__).resolve().parents[1]
+    commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=project, text=True).strip()
+    with binary.open("rb") as stream:
+        digest = hashlib.file_digest(stream, "sha256").hexdigest()
+    print("Testing", sys.platform, commit, "SHA256", digest, flush=True)
+    with tempfile.TemporaryDirectory(prefix="L-Bridge check ") as folder, sync_playwright() as pw:
+        root = Path(folder).resolve()
+        profile = root / "Test profile 例"
+        copy = binary
+        if sys.platform == "win32":
+            copy = root / "Standalone 資料" / "L-Bridge.exe"
+            copy.parent.mkdir()
+            with zipfile.ZipFile(binary.with_name("L-Bridge-Windows.zip")) as archive:
+                with archive.open("L-Bridge.exe") as src, copy.open("xb") as dst:
+                    shutil.copyfileobj(src, dst)
+            with copy.open("rb") as stream:
+                assert hashlib.file_digest(stream, "sha256").hexdigest() == digest
+        browser = pw.chromium.launch(channel="chrome", headless=True)
+        print("Chrome", browser.version, flush=True)
+        open_service(copy, profile, root, browser, commit, False)
+        open_service(binary, profile, root, browser, commit, True)
+        browser.close()
+        print("PASS standalone startup, restart and clean shutdown", digest)
+
+
+if __name__ == "__main__":
+    main()

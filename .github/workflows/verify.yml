@@ -47,6 +47,20 @@ jobs:
         if: runner.os == 'Windows'
         shell: powershell
         run: ./scripts/update_test.ps1
+      - name: Run packaged Windows dashboard in Chrome
+        if: runner.os == 'Windows'
+        timeout-minutes: 10
+        env:
+          PYTHONUTF8: '1'
+        run: |
+          python -m pip install --disable-pip-version-check --only-binary=:all: playwright==1.65.2
+          python scripts/build.py release
+          python scripts/entry_smoke.py release/L-Bridge.exe
+      - name: Verify Windows Credential Manager with a disposable item
+        if: runner.os == 'Windows'
+        env:
+          LBRIDGE_TEST_VAULT: '1'
+        run: go test -count=1 -run '^TestDisposableNativeVault$' -v
       - name: Check JavaScript
         run: |
           node --check web/app.js
