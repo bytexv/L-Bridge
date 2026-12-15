@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"runtime"
+	"strings"
 	"syscall"
 )
 
@@ -41,7 +43,23 @@ func killDescendants(cmd *exec.Cmd) {
 }
 func backgroundProcess(cmd *exec.Cmd) { cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true} }
 
-func showStartupError(message string) { fmt.Fprintln(os.Stderr, "L-Bridge:", message) }
+func showStartupError(message string) {
+	fmt.Fprintln(os.Stderr, "L-Bridge:", message)
+	if runtime.GOOS != "darwin" || !strings.Contains(executablePath(), ".app/Contents/MacOS/") {
+		return
+	}
+	for _, arg := range os.Args[1:] {
+		if arg == "--no-open" || arg == "--serve" || arg == "--stop" || arg == "--mcp" {
+			return
+		}
+	}
+	// Finder launches have no terminal to display a startup error.
+	cmd := exec.Command("/usr/bin/osascript", "-e", `on run argv
+     display alert "L-Bridge couldn’t start" message (item 1 of argv) as warning giving up after 45
+   end run`, message)
+	cmd.Env = withoutProviderKeys(os.Environ())
+	_ = cmd.Run()
+}
 
 func offerRestart(running string) bool {
 	fmt.Fprintln(os.Stderr, "L-Bridge", running, "is still running. Reopening it. Use --restart to stop it and launch", version)

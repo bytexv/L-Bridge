@@ -1,0 +1,180 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"net/http"
+	"slices"
+	"strings"
+	"sync/atomic"
+	"time"
+)
+
+// Local reviews are one-shot, tool-free drafts. A model is never a dashboard
+// client and cannot start work or write to a project. The person reviews and
+// shares a reply through the ordinary direction workflow.
+type modelClient struct {
+	http *http.Client
+	busy atomic.Bool
+}
+
+func newModelClient() *modelClient {
+	return &modelClient{http: &http.Client{
+		Transport:     &http.Transport{Proxy: nil, DisableKeepAlives: true},
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+	}}
+}
+func modelAddress(provider string) string {
+	return map[string]string{"ollama": "http://127.0.0.1:11434", "lmstudio": "http://127.0.0.1:1234", "llamacpp": "http://127.0.0.1:8080"}[provider]
+}
+func (client *modelClient) request(ctx context.Context, url string, body M, out any) error {
+	var reader io.Reader
+	method := "GET"
+	if body != nil {
+		b, err := json.Marshal(body)
+		if err != nil {
+			return err
+		}
+		reader = bytes.NewReader(b)
+		method = "POST"
+	}
+	req, err := http.NewRequestWithContext(ctx, method, url, reader)
+	if err != nil {
+		return errors.New("invalid model service")
+	}
+	if body != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	resp, err := client.http.Do(req)
+	if err != nil {
+		if ctx.Err() != nil {
+			return errors.New("local request cancelled or timed out. Try a shorter prompt")
+		}
+		return errors.New("cannot reach the local server. Start it on the displayed port, then refresh the models")
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode == 401 || resp.StatusCode == 403 {
+		return errors.New("this server requires authorization. Local reviews only support trusted, unauthenticated loopback servers")
+	}
+	if resp.StatusCode != 200 {
+		return errors.New("the local server rejected the request. Check the model, context size and server settings")
+	}
+	data, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20+1))
+	if err != nil || len(data) > 1<<20 || json.Unmarshal(data, out) != nil {
+		return errors.New("invalid or oversized reply from the local server")
+	}
+	return nil
+}
+
+func (client *modelClient) models(ctx context.Context, provider string) ([]string, error) {
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	base := modelAddress(provider)
+	if base == "" {
+		return nil, errors.New("choose a supported model server")
+	}
+	path := "/v1/models"
+	if provider == "ollama" {
+		path = "/api/tags"
+	}
+	var result struct {
+		Data   []struct{ ID string }
+		Models []struct {
+			Name        string
+			RemoteHost  string `json:"remote_host"`
+			RemoteModel string `json:"remote_model"`
+		}
+	}
+	if err := client.request(ctx, base+path, nil, &result); err != nil {
+		return nil, err
+	}
+	list := []string{}
+	add := func(id string) {
+		if id == "" || len(id) > 256 || strings.ContainsAny(id, "\x00\r\n") || len(list) >= 200 || strings.Contains(strings.ToLower(id), "cloud") {
+			return
+		}
+		list = append(list, id)
+	}
+	if provider == "ollama" {
+		for _, m := range result.Models {
+			if m.RemoteHost == "" && m.RemoteModel == "" {
+				add(m.Name)
+			}
+		}
+	} else {
+		for _, m := range result.Data {
+			add(m.ID)
+		}
+	}
+	slices.Sort(list)
+	return slices.Compact(list), nil
+}
+func (app *App) localModel(r *http.Request, a M) (any, error) {
+	provider, model, op := str(a, "provider"), str(a, "model"), str(a, "op")
+	if op != "models" && op != "review" {
+		return nil, errors.New("unknown local request")
+	}
+	rt := app.s.runtime
+	client := rt.local
+	ctx, cancel := context.WithTimeout(r.Context(), 110*time.Second)
+	defer cancel()
+	if op == "review" {
+		if !client.busy.CompareAndSwap(false, true) {
+			return nil, errors.New("finish the current local review first")
+		}
+		defer client.busy.Store(false)
+	}
+	ids, err := client.models(ctx, provider)
+	if err != nil {
+		return nil, err
+	}
+	if rt.providers.containsKey(ids) || containsValue(ids, app.endpoint.Token) {
+		return nil, errors.New("model list withheld")
+	}
+	if op == "models" {
+		return M{"models": ids}, nil
+	}
+	if !slices.Contains(ids, model) {
+		return nil, errors.New("refresh and choose an available local model")
+	}
+	prompt := strings.TrimSpace(str(a, "prompt"))
+	if len(prompt) == 0 || len(prompt) > 32000 {
+		return nil, errors.New("use 1–32,000 bytes of text for a local review")
+	}
+	app.s.mu.Lock()
+	g, err := app.s.get(str(a, "goal_id"))
+	allowed := err == nil && !g.Demo
+	app.s.mu.Unlock()
+	if !allowed {
+		return nil, errors.New("select a live goal before requesting a review")
+	}
+	// The editable prompt is the whole task payload. Never append file paths,
+	// transcripts, tool schemas, hidden history or account details.
+	body := M{"model": model, "stream": false, "temperature": 0, "max_tokens": 1024, "messages": []M{
+		{"role": "system", "content": "You are a local reviewer. Reply concisely in plain text. Give actionable feedback on the provided material only. You have no tools or files. Do not claim to execute actions."},
+		{"role": "user", "content": prompt},
+	}}
+	var result struct {
+		Choices []struct {
+			Message struct{ Content string }
+			Finish  string `json:"finish_reason"`
+		}
+	}
+	if err = client.request(ctx, modelAddress(provider)+"/v1/chat/completions", body, &result); err != nil {
+		return nil, err
+	}
+	if len(result.Choices) == 0 {
+		return nil, errors.New("no answer from the selected model")
+	}
+	content := strings.TrimSpace(result.Choices[0].Message.Content)
+	if _, final, found := strings.Cut(content, "</think>"); found {
+		content = strings.TrimSpace(final)
+	}
+	if content == "" || strings.Contains(content, "<think>") || rt.providers.containsKey(content) || containsValue(content, app.endpoint.Token) {
+		return nil, errors.New("no shareable answer. Try a different model or shorter question")
+	}
+	return M{"reply": clip(content, 7500), "truncated": len(content) > 7500 || result.Choices[0].Finish == "length"}, nil
+}

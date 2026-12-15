@@ -1,12 +1,16 @@
 package main
 
 import (
+	"context"
 	"encoding/base64"
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"os"
+	"os/exec"
 	"runtime"
 	"strings"
+	"time"
 	"unicode/utf16"
 )
 
@@ -44,11 +48,22 @@ func setupScript(agent, action, executable string, prefix []string) (string, err
 	// Refresh PATH in this child only, so newly installed programs are discoverable.
 	return `$ErrorActionPreference='Stop'; $env:Path=[Environment]::GetEnvironmentVariable('Path','Machine')+';'+[Environment]::GetEnvironmentVariable('Path','User'); try { ` + body + `; Write-Host 'Return to L-Bridge and click Check connections.' } catch { Write-Host $_ -ForegroundColor Red }; Read-Host 'Press Enter to close'`, nil
 }
-func (app *App) setupAgent(a M) (any, error) {
-	if runtime.GOOS != "windows" {
-		return nil, errors.New("the guided installer and sign-in window are for Windows; use the linked official guide on this platform")
-	}
+func (app *App) setupAgent(ctx context.Context, a M) (any, error) {
 	agent, action := str(a, "agent"), str(a, "action")
+	if agent != "claude" && agent != "chatgpt" {
+		return nil, errors.New("choose Claude or Codex")
+	}
+	if runtime.GOOS != "windows" && !(action == "login" && runtime.GOOS == "darwin") {
+		return nil, errors.New("use the official guide on this platform")
+	}
+	rt := app.s.runtime
+	if !rt.providers.gate.TryLock() {
+		return nil, errors.New("finish the other sign-in or key dialog first")
+	}
+	defer rt.providers.gate.Unlock()
+	if rt.busy() {
+		return nil, errors.New("stop running work before changing accounts")
+	}
 	var executable string
 	var prefix []string
 	if action == "login" {
@@ -63,6 +78,9 @@ func (app *App) setupAgent(a M) (any, error) {
 		if err != nil {
 			return nil, err
 		}
+	}
+	if runtime.GOOS == "darwin" {
+		return browserLogin(ctx, agent, executable, prefix)
 	}
 	script, err := setupScript(agent, action, executable, prefix)
 	if err != nil {
@@ -81,4 +99,33 @@ func encodePowerShell(script string) string {
 		binary.LittleEndian.PutUint16(data[i*2:], v)
 	}
 	return base64.StdEncoding.EncodeToString(data)
+}
+
+// The CLI owns the login, callback and credential storage. Its output can
+// contain one-time URLs or account details. Never forward or record it.
+func browserLogin(parent context.Context, agent, executable string, prefix []string) (any, error) {
+	args := append([]string{}, prefix...)
+	switch agent {
+	case "claude":
+		args = append(args, "auth", "login")
+	case "chatgpt":
+		args = append(args, "login")
+	default:
+		return nil, errors.New("unknown provider")
+	}
+	ctx, cancel := context.WithTimeout(parent, 145*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, executable, args...)
+	cmd.Env = withoutProviderKeys(os.Environ())
+	prepareProcess(cmd)
+	cmd.WaitDelay = time.Second
+	err := cmd.Run()
+	killDescendants(cmd)
+	if ctx.Err() != nil {
+		return nil, errors.New("sign-in cancelled or timed out. Check connections before trying again")
+	}
+	if err != nil {
+		return nil, errors.New("sign-in did not finish. Use the official terminal login command, then check connections")
+	}
+	return M{"ok": true, "message": "Sign-in window finished. Check connections to confirm."}, nil
 }

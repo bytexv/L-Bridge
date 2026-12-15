@@ -90,6 +90,7 @@ func validID(s string) bool {
 
 type Runtime struct {
 	providers *providerSessions
+	local     *modelClient
 	s         *Store
 	mu        sync.Mutex
 	runs      map[string]context.CancelFunc
@@ -99,7 +100,7 @@ type Runtime struct {
 type RunnerScope struct{ Goal, Agent string }
 
 func newRuntime(s *Store) *Runtime {
-	rt := &Runtime{providers: newProviderSessions(), s: s, runs: map[string]context.CancelFunc{}, tokens: map[string]RunnerScope{}, hub: newMCPHub()}
+	rt := &Runtime{local: newModelClient(), providers: newProviderSessions(), s: s, runs: map[string]context.CancelFunc{}, tokens: map[string]RunnerScope{}, hub: newMCPHub()}
 	for sid, warning := range s.state.MCPWarnings {
 		rt.hub.connection(sid).uncertain = warning
 	}
@@ -136,7 +137,7 @@ func (rt *Runtime) scope(token string) (RunnerScope, bool) {
 func (rt *Runtime) busy() bool {
 	rt.mu.Lock()
 	defer rt.mu.Unlock()
-	return len(rt.runs) > 0
+	return len(rt.runs) > 0 || rt.local.busy.Load()
 }
 func cloneSettings(c Settings) Settings {
 	b, _ := json.Marshal(c)
@@ -199,7 +200,7 @@ func (app *App) runtimeUI(r *http.Request, a M) (any, error) {
 		}
 		return M{"ok": true}, launchUpdate(s.dir)
 	case "/api/runner/setup":
-		return app.setupAgent(a)
+		return app.setupAgent(r.Context(), a)
 	case "/api/runner/check":
 		s.mu.Lock()
 		cfg := cloneSettings(s.state.Settings)
@@ -358,34 +359,29 @@ func probeRunner(ctx context.Context, agent, path string) M {
 		out["message"] = err.Error()
 		return out
 	}
-	run := func(args ...string) (string, error) {
+	run := func(args ...string) error {
 		c, cancel := context.WithTimeout(ctx, 8*time.Second)
 		defer cancel()
 		cmd := exec.CommandContext(c, exe, append(append([]string{}, prefix...), args...)...)
 		cmd.Env = withoutProviderKeys(os.Environ())
 		prepareProcess(cmd)
-		buf := &cappedBuffer{}
-		cmd.Stdout = buf
-		cmd.Stderr = buf
 		cmd.WaitDelay = time.Second
 		e := cmd.Run()
 		killDescendants(cmd)
-		return strings.TrimSpace(string(buf.data)), e
+		return e
 	}
-	v, err := run("--version")
+	err = run("--version")
 	if err != nil {
-		out["message"] = "Could not run this executable: " + clip(v, 500)
+		out["message"] = "Could not run this executable. Check its path and permissions."
 		return out
 	}
 	out["installed"] = true
 	out["path"] = exe
-	lines := strings.Split(v, "\n")
-	out["version"] = clip(lines[len(lines)-1], 200)
 	args := []string{"auth", "status"}
 	if agent == "chatgpt" {
 		args = []string{"login", "status"}
 	}
-	_, err = run(args...)
+	err = run(args...)
 	out["authenticated"] = err == nil
 	if err != nil {
 		out["message"] = "Sign in using " + map[string]string{"claude": "claude auth login", "chatgpt": "codex login"}[agent] + " in a terminal, then check again."

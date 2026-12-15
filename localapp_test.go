@@ -209,3 +209,67 @@ func TestRunnerCredentialDiagnostics(t *testing.T) {
 		t.Fatal("persisted secret in runner data")
 	}
 }
+
+// Opt-in platform check. Use a fresh, random test-only service ID. Never query
+// an existing L-Bridge profile or prompt for a provider credential.
+func TestDisposableNativeVault(t *testing.T) {
+	if os.Getenv("LBRIDGE_TEST_VAULT") != "1" {
+		t.Skip("set LBRIDGE_TEST_VAULT=1 in a test profile")
+	}
+	account := "L-Bridge/fixture/" + id()
+	for i := 0; i < 2; i++ {
+		mock := id() + id()
+		if _, err := vault("save", account, mock); err != nil {
+			t.Fatal("native vault write", err)
+		}
+		if i == 0 {
+			t.Cleanup(func() {
+				if _, err := vault("remove", account, ""); err != nil {
+					t.Error("fixture cleanup failed", err)
+				}
+			})
+		}
+		if got, err := vault("read", account, ""); err != nil || got != mock {
+			t.Fatal("vault round trip failed")
+		}
+	}
+	if _, err := vault("remove", account, ""); err != nil {
+		t.Fatal("vault removal failed", err)
+	}
+	if got, err := vault("read", account, ""); err == nil || got != "" {
+		t.Fatal("removed fixture still present")
+	}
+}
+
+func TestRunnerConsentCoversFileContents(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "tool")
+	if err := os.WriteFile(file, []byte("version A"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	stamp, err := os.Stat(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	initial, err := runnerIdentity(file, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ps := newProviderSessions()
+	ps.set("claude", authorization{id(), initial, "Session only"})
+	if err = os.WriteFile(file, []byte("version B"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err = os.Chtimes(file, stamp.ModTime(), stamp.ModTime()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = ps.authorizeRunner(&exec.Cmd{Path: file}, "claude", nil); err == nil {
+		t.Fatal("a same-length runner replacement inherited consent")
+	}
+}
+
+func TestUnsetInheritedCredentials(t *testing.T) {
+	input := []string{"PATH=fixture", "CODEX_ACCESS_TOKEN=one", "ClAuDe_CoDe_OAUTH_TOKEN=two", "ANTHROPIC_AUTH_TOKEN=three", "OPENAI_API_KEY=four", "LBRIDGE_RUN_TOKEN=five", "CODEX_API_KEY=six", "ANTHROPIC_API_KEY=seven"}
+	if got := withoutProviderKeys(input); len(got) != 1 || got[0] != "PATH=fixture" {
+		t.Fatal("credential inherited by unrelated child")
+	}
+}

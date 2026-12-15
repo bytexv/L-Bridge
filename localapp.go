@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"os"
 	"os/exec"
@@ -150,6 +151,12 @@ func containsValue(value any, secret string) bool {
 				return true
 			}
 		}
+	case []string:
+		for _, item := range v {
+			if strings.Contains(item, secret) {
+				return true
+			}
+		}
 	case []any:
 		for _, item := range v {
 			if containsValue(item, secret) {
@@ -176,7 +183,17 @@ func runnerIdentity(command string, prefix []string) (string, error) {
 		if err != nil || !info.Mode().IsRegular() {
 			return "", errors.New("choose a regular runner executable")
 		}
-		fmt.Fprintf(&details, "%q %q %d %d\n", file, path, info.Size(), info.ModTime().UnixNano())
+		handle, err := os.Open(path)
+		if err != nil {
+			return "", errors.New("cannot verify runner contents")
+		}
+		digest := sha256.New()
+		_, readErr := io.Copy(digest, handle)
+		handle.Close()
+		if readErr != nil {
+			return "", errors.New("cannot verify runner contents")
+		}
+		fmt.Fprintf(&details, "%q %q %d %d %x\n", file, path, info.Size(), info.ModTime().UnixNano(), digest.Sum(nil))
 	}
 	return hash([]byte(details.String())), nil
 }
@@ -282,7 +299,7 @@ func withoutProviderKeys(env []string) []string {
 	for _, entry := range env {
 		name, _, _ := strings.Cut(entry, "=")
 		switch strings.ToUpper(name) {
-		case "OPENAI_API_KEY", "CODEX_API_KEY", "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "LBRIDGE_RUN_TOKEN":
+		case "OPENAI_API_KEY", "CODEX_API_KEY", "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "CODEX_ACCESS_TOKEN", "CLAUDE_CODE_OAUTH_TOKEN", "LBRIDGE_RUN_TOKEN":
 			continue
 		}
 		out = append(out, entry)

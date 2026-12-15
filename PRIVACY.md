@@ -1,13 +1,34 @@
-# Privacy and local data
+# Local data and access
 
-L-Bridge stores goals, shared messages, summaries, task history and MCP receipts in the local data folder shown in Settings. Workspace files live in the folder selected for each goal. The browser interface uses loopback only, with a per-service token. There is no analytics service, cloud relay or automatic upload to this repository.
+## What stays on this computer
 
-**Local coordination does not mean local AI.** Starting a team sends its prompt and relevant task context to the selected Claude and OpenAI runners. Their model providers process those requests under your account's terms and settings. Runners manage their own credentials; L-Bridge does not ask for your passwords. Installed runners and MCP servers may have their own logs and telemetry.
+The candidate stores its own data in the operating system's user configuration directory under `L-Bridge RC`. Settings shows the exact path. `LBRIDGE_HOME` or `--data-dir` overrides it. Keep the profile outside shared folders and source control.
 
-Web research is optional and off by default. Enabling it permits native search/page tools. Queries, visited addresses and relevant tool context can leave your PC. A prompt instruction tells the agents to avoid putting secrets and personal details in queries; this is not a technical guarantee against disclosure. Do not give agents material you cannot share with their providers. Turning Web research off is not a network firewall: enabled commands and MCP servers can also access the network.
+- `state.json` contains goals, settings, workspace paths, runner history, messages, summaries and task evidence. `state.json.bak` holds the previous valid snapshot. An update can create additional local backups.
+- `workspaces` contains new project folders. A folder you select already exists independently. External tool receipts may include images and private output.
+- `endpoint.json` is the private connection record for the running service. It contains a random bearer token. The app passes it to a browser in the initial URL fragment, then removes the fragment from the address bar. Reopen the app if the tab loses its connection. Keep launch links, profile files and screenshots of credentials private.
+- The browser keeps the connection and unsent conversation drafts in tab storage. Local preferences include help visibility, the selected goal and last chosen model server. Export produces a goal transcript with paths, messages and receipts. Review it before sharing.
+- A text import reads one selected document in memory. The resulting draft is editable. Selecting a file does not upload it or start work. Hidden names and common key-file extensions are rejected, but a normal text file can still contain secrets.
 
-Export saves a full goal transcript. Inspect it before sharing. Never publish the local data folder, `endpoint.json`, `state.json`, state backups, runner temporary directories, MCP receipts, `.env` files, credentials or personal projects. Screenshots can reveal workspace paths and messages; use the scripted demo for public screenshots.
+## Accounts and keys
 
-Public distributions contain application source, generic documentation and compiled binaries. The release packager uses an explicit source-file selection and excludes runtime data, credentials and Git internals. Public Git commits use project-only author metadata. GitHub still displays the repository owner's public account and release publisher.
+CLI sign-in is managed by Claude Code or Codex. L-Bridge does not collect account passwords or expose login output in the dashboard. For optional API keys, the dashboard sends an operation, a provider and a runner approval fingerprint. Key entry takes place in a separate masked OS dialog. The UI receives only the mode and outcome.
 
-Before sharing a bug report, remove tokens, account details, local usernames, private paths and task contents. Prefer a minimal invented example. L-Bridge does not automatically send diagnostic reports.
+Remembered keys use macOS Keychain or Windows Credential Manager. They are scoped to the profile path and provider. The service keeps an enabled key in memory until you disable it or stop the service. Closing the tab leaves that service running. Save failures fall back to session use when a key is available. Other systems support session use only with a suitable masked dialog. If the dialog is unavailable, use CLI sign-in.
+
+Each approved runner receives only its matching API key through its process environment. L-Bridge checks the resolved executable and launcher contents before use. An update to that runner may require another approval. Only authorize trusted software and check its own provider, proxy, logging and account settings. A process running under your user account may be able to inspect other processes. The OS and provider tools have their own security and retention policies.
+
+L-Bridge does not put configured keys into goal data, command arguments, URLs, dashboard JSON, exports, or release files. It rejects direct echoes of active keys in runner events and tool inputs. Never paste secrets into goals, tool arguments, logs or model prompts. No filter can detect every transformation or unrelated secret in project text. Remove a key before deleting or moving the profile. To revoke a key at its source, use the issuing provider's account controls.
+
+## What can leave the computer
+
+- Connected desktop chats and managed CLI runs may send prompts, relevant files, history and tool results to their providers. Opening a desktop app only requests launch. You select the chat, send each starter and manage the host's tool approvals. A manual host connector can discover live goals in its profile. Use a separate profile for unrelated projects.
+- **Web research** enables provider search and, for Claude, page fetching. Disabling web research does not block the network for programs, desktop apps or external tools.
+- Local model review uses fixed loopback addresses. Refresh lists models. Ask sends the selected model name, the text you review and a short instruction. No provider key, tool definitions, workspace files or chat history are automatically attached. The local server may keep logs or route requests elsewhere. Trust its configuration and disable cloud features before sharing private material.
+- Windows setup and update tools contact their respective publishers when you request installation, sign-in or an update. The updater fetches release metadata and verified assets from the official GitHub repository.
+
+## Access and stopping
+
+Bridge file tools stay in the selected workspace and reject symlinks. Writes require the expected file hash. **Files + commands** allows programs and enabled MCP servers to act with your OS permissions, including outside the folder. Testing a trusted connector starts its configured program. Desktop hosts can have additional permissions independent of L-Bridge.
+
+Pause or stop from the workspace. Inspect files and external tools before continuing after any interruption. Stopping a process cannot undo earlier edits or cancel work that an external service has already accepted. Treat task progress, completion votes and reported token counts as information to review. The action allowance is not a spending limit.

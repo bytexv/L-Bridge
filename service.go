@@ -23,7 +23,7 @@ const minimumServiceVersion = "0.2.0"
 
 var serviceStartup sync.Mutex
 
-var errServiceLocked = errors.New("another L-Bridge service is starting or running for this data folder; reopen L-Bridge.exe after it finishes starting")
+var errServiceLocked = errors.New("another L-Bridge service is starting or running for this data folder; reopen L-Bridge after it finishes starting")
 var errServiceRunning = errors.New("the recorded L-Bridge service is already running")
 
 func holdServiceLock(dir string) (func(), error) {
@@ -191,7 +191,7 @@ func stopService(ctx context.Context, dir string, e Endpoint) error {
 		case <-ctx.Done():
 			return ctx.Err()
 		case <-deadline.C:
-			return errors.New("the old bridge has not finished stopping; close connected hosts and retry Restart L-Bridge.cmd")
+			return errors.New("the old bridge has not finished stopping; close connected hosts and retry the restart")
 		case <-tick.C:
 		}
 	}
@@ -234,7 +234,7 @@ func ensureServerContext(ctx context.Context, dir string) (Endpoint, error) {
 			if compareVersions(running, minimumServiceVersion) >= 0 {
 				return e, nil
 			}
-			return Endpoint{}, fmt.Errorf("L-Bridge %s is still running. Closing its browser tab does not stop it. Close the connected hosts and run Restart L-Bridge.cmd from the %s folder, then reopen the hosts", running, version)
+			return Endpoint{}, fmt.Errorf("L-Bridge %s is still running. Closing its browser tab does not stop it. Close the connected hosts and restart from the %s folder, then reopen the hosts. On Windows, use Restart L-Bridge.cmd", running, version)
 		}
 	}
 	return startServiceProcess(ctx, dir, []string{"--serve", "--no-open", "--data-dir", dir})
@@ -270,7 +270,7 @@ func waitForService(ctx context.Context, dir string, finished <-chan error) (End
 		case <-ctx.Done():
 			return Endpoint{}, ctx.Err()
 		case <-deadline.C:
-			return Endpoint{}, errors.New("local bridge did not become ready; reopen L-Bridge.exe and check that both plugins use the same data folder")
+			return Endpoint{}, errors.New("local bridge did not become ready; reopen L-Bridge and check that both plugins use the same data folder")
 		case <-finished:
 			finished = nil // The other adapter may still be starting the shared service.
 		case <-tick.C:

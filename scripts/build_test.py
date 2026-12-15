@@ -1,4 +1,5 @@
 """Isolated packaging canaries. No network or real profile required."""
+
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from subprocess import run
@@ -20,8 +21,20 @@ class Packaging(unittest.TestCase):
         self.commit()
 
     def git(self, *args):
-        run(["git", "-c", "user.name=fixture", "-c", "user.email=test@example.invalid",
-             "-c", "commit.gpgSign=false", *args], cwd=self.project, check=True)
+        run(
+            [
+                "git",
+                "-c",
+                "user.name=fixture",
+                "-c",
+                "user.email=test@example.invalid",
+                "-c",
+                "commit.gpgSign=false",
+                *args,
+            ],
+            cwd=self.project,
+            check=True,
+        )
 
     def commit(self):
         self.git("add", ".")

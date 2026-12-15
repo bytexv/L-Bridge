@@ -1,23 +1,59 @@
-# L-Bridge 0.4.1 verification
+# Candidate verification
 
-Passed locally: Go race tests; auto-switch fixtures in both directions; task transfer, saved evidence, single-agent completion, both-failed and survivor-failed stopping, missing-executable fallback, disabled-mode behavior, and stop/review guards. Connection tests cover a large escaped JSON request, real MCP progress notifications, interrupted read recovery, no uncertain-edit replay, token rotation and competing startup. A real 0.4.0 to 0.4.1 local service upgrade preserves goals and messages.
+Use disposable folders and synthetic data. The regular suite needs no account keys. Do not target a running installation or a real workspace. The package contains code and fixtures. Test dependencies, local model weights and provider CLIs are installed separately.
 
-The estimated progress bar and Auto switch setting were checked in the browser with synthetic tasks. CI repeats Go and connection tests on Windows and Linux. Live provider outages and host-specific Claude/ChatGPT desktop timeout behavior remain unverified; fixtures establish protocol behavior, not compatibility with every host version.
+## Local checks
 
-# L-Bridge 0.4.0 verification
+Use Go 1.26, Python 3.11 or later, Node 22 and PowerShell 7. Windows PowerShell syntax should also be checked on Windows.
 
-Passed locally on macOS:
+```sh
+go vet ./...
+go test -race -count=1 ./...
+for file in web/*.js; do node --check "$file" || exit 1; done
+node --test scripts/input_test.js
+python3 scripts/build_test.py
+pwsh -NoProfile -File scripts/update_test.ps1
+go build -trimpath -o ./bridge-test .
+python3 scripts/team_integration.py ./bridge-test
+python3 scripts/connection_integration.py ./bridge-test
+```
 
-- Go race tests and go vet, including provider stream parsing, scoped runner tools, web on/off arguments and saved preference, MCP deadlines, workspace and service protections.
-- Team integration with two deterministic runner programs: shared MCP transport, image receipts, completion handshake, stop, provider failure, peer work preservation and continuation of the same saved goal with prior error history.
-- Simultaneous adapter connection, occupied-port fallback, reconnection after stop and crash, preserved goals, and no interference with the unrelated port owner.
-- Real upgrade from the previously built 0.3.0 service to 0.4.0, on the same port, with the saved goal and messages retained.
-- JavaScript syntax checks. The interface exposes per-goal web research, recovery history and the updater.
+The team fixture uses two deterministic runner programs and real stdio adapters. It covers collaboration, per-goal authorization, MCP leases and receipts, interruption, no progress, recovery, automatic transfer and solo completion. The connection test temporarily reserves 127.0.0.1 port 48471 for an unrelated listener. Run it on a free test machine. Never stop a process to make room for this check.
 
-GitHub Verify passed on Linux and Windows: Go race tests, native service connection recovery, and JavaScript syntax. Windows PowerShell 5.1 passed updater syntax and six fixture scenarios: already current, missing digest, checksum mismatch, busy task, successful replacement and failed-start rollback. These fixtures use real temporary files while replacing network and process operations with test doubles. [Verification run](https://github.com/bytexv/L-Bridge/actions/runs/43978299531).
+Use `python3 scripts/restart_integration.py OLD NEW` with an actual 0.4.2 binary to exercise authenticated migration in a fresh profile. The test checks messages, settings, a Unicode project folder, the same port, duplicate startup and clean stop. With an isolated service already running, `python3 scripts/integration.py EXE /path/to/test/endpoint.json` exercises two manual stdio clients. The latter writes a test goal and text file. Never point it at production data.
 
-Browser checks passed for web opt-in on goal creation, saved on/off preference after reload, visible errors after navigation and background refresh, unsent directions after reload, and no console errors. The public screenshot uses only the built-in scripted demo.
+## Browser and native app
 
-The Windows x64 release is cross-compiled and unsigned. Automated runner fixtures are not live models. Full live Claude Code + Codex + Roblox execution, native installer/sign-in windows, live provider web research, and an end-to-end Windows update/rollback have not been verified here. Updater syntax and unit coverage do not prove replacement behavior on every Windows installation.
+Install Playwright for Python, Chrome and a local copy of axe-core. A POSIX browser-launch fixture intercepts the browser destination for an isolated Chrome context. On Mac, pass the extracted application to test two launches through LaunchServices. You can also pass a development executable.
 
-The app opens a local browser interface; this is a portable EXE, not an MSI or native-window installer. Subscription quotas and costs are not measured or guaranteed. CLI flags and provider features may change; blocked tools are reported rather than bypassed.
+```sh
+python3 scripts/gui_smoke.py '/path/to/L-Bridge RC.app' --inline
+python3 scripts/gui_smoke.py '/path/to/L-Bridge RC.app' --screenshots ./captures --axe /path/to/axe.min.js
+```
+
+The suite exercises the actual dashboard, Open text chooser, simulated drop events, cancellation, invalid and duplicate data, checked folder paths, keyboard navigation, drafts across polling and reload, browser-only resources, mock handoff and login, start and stop, transcript export and shutdown. It checks the selected WCAG A/AA rules automatically on captured screens. This is not a complete manual accessibility audit. Picker replies, desktop launch responses and the sign-in UI are simulated. The tests do not drive personal desktop chats.
+
+Optional tests use explicit fixtures.
+
+- Add `--local-model MODEL_ID` to the second GUI command with a trusted test model already running under llama.cpp on port 8080. The suite sends only a synthetic keyboard-navigation question. It checks the private response and unsent draft. Unit tests cover request bounds, redirect rejection and model selection.
+- `LBRIDGE_TEST_VAULT=1 go test -run TestDisposableNativeVault -count=1` creates, updates and deletes one random test-only item in the native vault. Use a test account. Never enter a real credential.
+- On a Mac with Python 3.14 or later, `python3 scripts/cli_smoke.py EXE CLAUDE CODEX` takes absolute paths to the bridge and the two official CLI programs. It uses fresh home and configuration directories, synthetic keys, a local HTTP fixture and local proxy settings for child processes. The test supplies canned model events, verifies real MCP calls, observes role assignment and checks the returned transcript. It exercises client compatibility without paid inference.
+
+## Build from a reviewed commit
+
+The source ZIP is an allowlisted snapshot without Git metadata. To run the release builders, use a Git checkout of the candidate and commit any intended source changes first. If working from a snapshot, review its contents, initialize a new local repository and commit it. That produces a new build identity. For ordinary development, `go build .` works directly from the source snapshot.
+
+```sh
+python3 scripts/build.py /path/to/new-windows-output
+python3 scripts/build_mac.py /path/to/new-mac-output
+```
+
+The Windows builder targets amd64 with cgo disabled. The Mac builder requires macOS, Apple command line tools and cgo for the Keychain implementation. It creates an Apple silicon .app with an ad-hoc signature. Use a new, empty directory for each output. The staging step reads the committed Git blobs, ignores untracked files and refuses unexpected tracked paths, links, submodules and dirty tracked files. Each package carries the source commit. The Windows build compares executable contents across plugin and bundle locations.
+
+Verify each SHA-256 manifest from its own directory. On Mac, use `shasum -a 256 -c SHA256SUMS.txt`. Inspect the extracted signature with `codesign --verify --deep --strict 'L-Bridge RC.app'`. The Mac executable prints its semantic version and source commit with `--version`. The dashboard and authenticated health endpoint also report the build.
+
+## Windows and updater validation
+
+The updater fixture substitutes the network and process boundaries and performs file operations in temporary directories. It tests stable version selection, digest and manifest errors, occupied or busy installations, authenticated stop, ownership changes, healthy replacement and restoration of both program and state. No update is downloaded into a real installation.
+
+Before public distribution, run the actual Windows EXE on a clean Windows x64 profile. Check native dialogs and Credential Manager, official desktop app registration, the separate plugin packages, runner process cancellation, browser reopen, and a disposable update and rollback. Cross-compilation and PowerShell fixtures on Mac cannot establish those results. Review live provider and external-tool behavior separately with explicit permissions.

@@ -1,104 +1,220 @@
 """Build Windows bundles from a clean Git commit in an isolated directory."""
-import hashlib, json, os, pathlib, shutil, subprocess, sys, tempfile, zipfile, tarfile, re
+
+import hashlib, json, os, pathlib, shutil, subprocess, sys, tempfile, zipfile, tarfile, re, time
 
 PROJECT = pathlib.Path(__file__).resolve().parents[1]
-ALLOWED = set("""
+ALLOWED = set(
+    """
 .github/workflows/verify.yml .gitignore CHANGELOG.md PRIVACY.md README.md TESTING.md
-adapter_test.go autoswitch_test.go inputs.go inputs_test.go localapp.go localapp_test.go main.go mcp.go mcp_client.go mcp_hub.go process_unix.go process_windows.go runners.go runtime.go service.go service_test.go setup.go setup_test.go store.go store_test.go team_test.go tools.go update.go update_version_test.go vault_darwin.go vault_other.go vault_windows.go
+adapter_test.go autoswitch_test.go inputs.go inputs_test.go localapp.go localapp_test.go localmodel.go localmodel_test.go main.go mcp.go mcp_client.go mcp_hub.go process_unix.go process_windows.go runners.go runtime.go service.go service_test.go setup.go setup_test.go store.go store_test.go team_test.go tools.go update.go update_version_test.go vault_darwin.go vault_other.go vault_windows.go
 docs/GUIDE.md docs/banner.svg docs/preview.png go.mod go.sum update.ps1
 scripts/build.py scripts/build_mac.py scripts/connection_integration.py scripts/input_test.js
 scripts/integration.py scripts/restart_integration.py scripts/team_integration.py
-scripts/update_test.ps1 scripts/gui_smoke.py scripts/build_test.py
+scripts/update_test.ps1 scripts/gui_smoke.py scripts/cli_smoke.py scripts/build_test.py
 web/app.js web/connections.js web/fonts.css web/help.js web/icon.svg
-web/index.html web/inputs.js web/style.css web/team.js
-""".split())
+web/index.html web/inputs.js web/localmodel.js web/style.css web/team.js
+""".split()
+)
+
 
 def stage_source(source_dir, empty_dir):
     source = pathlib.Path(source_dir)
     dest = pathlib.Path(empty_dir)
     if dest.is_symlink() or (dest.exists() and any(dest.iterdir())):
-        raise ValueError('Source stage must be new or empty')
+        raise ValueError("Source stage must be new or empty")
+
     def git(*args):
-        return subprocess.check_output(['git', *args], cwd=source)
-    commit = git('rev-parse', 'HEAD').decode().strip()
-    if git('status', '--porcelain', '--untracked-files=no'):
-        raise ValueError('Commit all tracked changes first')
-    for record in git('ls-tree', '-rz', commit).split(b'\0'):
+        return subprocess.check_output(["git", *args], cwd=source)
+
+    commit = git("rev-parse", "HEAD").decode().strip()
+    if git("status", "--porcelain", "--untracked-files=no"):
+        raise ValueError("Commit all tracked changes first")
+    for record in git("ls-tree", "-rz", commit).split(b"\0"):
         if not record:
             continue
-        meta, raw = record.split(b'\t', 1)
+        meta, raw = record.split(b"\t", 1)
         mode, kind, oid = meta.split()
-        name = raw.decode('utf-8')
-        if mode not in (b'100644', b'100755') or kind != b'blob':
-            raise ValueError('Refusing symbolic link or submodule: '+name)
+        name = raw.decode("utf-8")
+        if mode not in (b"100644", b"100755") or kind != b"blob":
+            raise ValueError("Refusing symbolic link or submodule: " + name)
         if name not in ALLOWED:
-            raise ValueError('Review and explicitly allow tracked file: '+name)
+            raise ValueError("Review and explicitly allow tracked file: " + name)
         target = dest / name
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_bytes(git('cat-file', 'blob', oid.decode()))
+        target.write_bytes(git("cat-file", "blob", oid.decode()))
     return commit
 
+
 def verify_windows(out):
-    binary = (out / 'L-Bridge.exe').read_bytes()
-    if not binary.startswith(b'MZ'):
-        raise ValueError('Expected Windows executable')
-    plugins = ['L-Bridge-Claude-Windows.mcpb', 'L-Bridge-OpenAI-Windows.zip']
-    for name in plugins + ['L-Bridge-Windows.zip']:
+    binary = (out / "L-Bridge.exe").read_bytes()
+    if not binary.startswith(b"MZ"):
+        raise ValueError("Expected Windows executable")
+    plugins = ["L-Bridge-Claude-Windows.mcpb", "L-Bridge-OpenAI-Windows.zip"]
+    for name in plugins + ["L-Bridge-Windows.zip"]:
         with zipfile.ZipFile(out / name) as z:
             if z.testzip() is not None:
-                raise ValueError('Damaged archive: '+name)
-            paths = ['server/L-Bridge.exe']
+                raise ValueError("Damaged archive: " + name)
+            paths = ["server/L-Bridge.exe"]
             if name not in plugins:
-                paths = ['L-Bridge.exe','OpenAI-local-source/plugins/l-bridge/server/L-Bridge.exe']
+                paths = ["L-Bridge.exe", "OpenAI-local-source/plugins/l-bridge/server/L-Bridge.exe"]
                 for plugin in plugins:
                     if z.read(plugin) != (out / plugin).read_bytes():
-                        raise ValueError('Nested plugin mismatch: '+plugin)
+                        raise ValueError("Nested plugin mismatch: " + plugin)
             for path in paths:
                 if hashlib.sha256(z.read(path)).digest() != hashlib.sha256(binary).digest():
-                    raise ValueError('Executable mismatch: '+name+' / '+path)
+                    raise ValueError("Executable mismatch: " + name + " / " + path)
 
-def write(path,content):
-    path.parent.mkdir(parents=True,exist_ok=True)
-    path.write_text(json.dumps(content,indent=2)+'\n',encoding='utf-8')
 
-def archive(root,path):
-    with zipfile.ZipFile(path,'w',zipfile.ZIP_DEFLATED,compresslevel=9) as z:
-        for p in sorted(root.rglob('*')):
-            if p.is_symlink(): raise ValueError('Unexpected symlink: '+str(p))
-            if p.is_file() and p != path and '__pycache__' not in p.parts and '.git' not in p.parts:z.write(p,p.relative_to(root))
+def write(path, content):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(content, indent=2) + "\n", encoding="utf-8")
 
-def build(ROOT, OUT, commit):
-    APP_VERSION=re.search(r'const version = "([^"]+)"',(ROOT/'store.go').read_text()).group(1)
 
-    env=dict(os.environ,GOOS='windows',GOARCH='amd64',CGO_ENABLED='0',GOFLAGS='',GOWORK='off')
-    subprocess.run(['go','build','-trimpath',f'-ldflags=-s -w -H windowsgui -X main.buildCommit={commit}','-o',str(OUT/'L-Bridge.exe'),'.'],cwd=ROOT,env=env,check=True)
+def commit_time(project, commit):
+    timestamp = int(subprocess.check_output(["git", "show", "-s", "--format=%ct", commit], cwd=project))
+    return time.gmtime(timestamp)[:6]
+
+
+def archive(root, path, stamp=(1980, 1, 1, 0, 0, 0)):
+    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+        for p in sorted(root.rglob("*")):
+            if p.is_symlink():
+                raise ValueError("Unexpected symlink: " + str(p))
+            if p.is_file() and p != path and "__pycache__" not in p.parts and ".git" not in p.parts:
+                entry = zipfile.ZipInfo(p.relative_to(root).as_posix(), stamp)
+                entry.create_system = 3
+                entry.external_attr = (
+                    0o100755 if p.stat().st_mode & 0o111 and p.name == "L-Bridge" else 0o100644
+                ) << 16
+                z.writestr(entry, p.read_bytes(), compress_type=zipfile.ZIP_DEFLATED, compresslevel=9)
+
+
+def build(ROOT, OUT, commit, stamp):
+    APP_VERSION = re.search(r'const version = "([^"]+)"', (ROOT / "store.go").read_text()).group(1)
+
+    env = dict(os.environ, GOOS="windows", GOARCH="amd64", CGO_ENABLED="0", GOFLAGS="", GOWORK="off")
+    subprocess.run(
+        [
+            "go",
+            "build",
+            "-trimpath",
+            f"-ldflags=-s -w -H windowsgui -X main.buildCommit={commit}",
+            "-o",
+            str(OUT / "L-Bridge.exe"),
+            ".",
+        ],
+        cwd=ROOT,
+        env=env,
+        check=True,
+    )
     with tempfile.TemporaryDirectory() as temp:
-        temp=pathlib.Path(temp)
-        claude=temp/'claude';(claude/'server').mkdir(parents=True)
-        shutil.copy2(OUT/'L-Bridge.exe',claude/'server/L-Bridge.exe')
-        write(claude/'manifest.json',{'manifest_version':'0.3','name':'l-bridge','display_name':'L-Bridge','version':APP_VERSION,'description':'Share a local goal, messages, tasks and artifacts with a ChatGPT agent.','author':{'name':'L-Bridge contributors'},'server':{'type':'binary','entry_point':'server/L-Bridge.exe','mcp_config':{'command':'${__dirname}/server/L-Bridge.exe','args':['--mcp','--agent','claude']}},'compatibility':{'platforms':['win32']},'tools_generated':True})
-        archive(claude,OUT/'L-Bridge-Claude-Windows.mcpb')
-        plugin=temp/'plugin';(plugin/'server').mkdir(parents=True);(plugin/'assets').mkdir()
-        shutil.copy2(OUT/'L-Bridge.exe',plugin/'server/L-Bridge.exe');shutil.copy2(ROOT/'web/icon.svg',plugin/'assets/icon.svg')
-        write(plugin/'plugin.json',{'$schema':'https://agent-plugins.org/schemas/1.0.0/plugin.schema.json','name':'l-bridge','version':APP_VERSION,'description':'A local shared goal and messaging workspace for Claude and ChatGPT.','author':{'name':'L-Bridge contributors'},'extensions':{'com.openai':{'requires_local_executor':True,'interface':{'displayName':'L-Bridge','shortDescription':'Two minds. One mission.'}}}})
-        write(plugin/'mcp.json',{'$schema':'https://agent-plugins.org/schemas/1.0.0/mcp.schema.json','mcpServers':{'l-bridge':{'type':'stdio','command':'${PLUGIN_ROOT}/server/L-Bridge.exe','args':['--mcp','--agent','chatgpt'],'cwd':'${PLUGIN_ROOT}'}}})
+        temp = pathlib.Path(temp)
+        claude = temp / "claude"
+        (claude / "server").mkdir(parents=True)
+        shutil.copy2(OUT / "L-Bridge.exe", claude / "server/L-Bridge.exe")
+        write(
+            claude / "manifest.json",
+            {
+                "manifest_version": "0.3",
+                "name": "l-bridge",
+                "display_name": "L-Bridge",
+                "version": APP_VERSION,
+                "description": "Share a local goal, messages, tasks and artifacts with Codex.",
+                "author": {"name": "L-Bridge contributors"},
+                "server": {
+                    "type": "binary",
+                    "entry_point": "server/L-Bridge.exe",
+                    "mcp_config": {
+                        "command": "${__dirname}/server/L-Bridge.exe",
+                        "args": ["--mcp", "--agent", "claude"],
+                    },
+                },
+                "compatibility": {"platforms": ["win32"]},
+                "tools_generated": True,
+            },
+        )
+        archive(claude, OUT / "L-Bridge-Claude-Windows.mcpb", stamp)
+        plugin = temp / "plugin"
+        (plugin / "server").mkdir(parents=True)
+        (plugin / "assets").mkdir()
+        shutil.copy2(OUT / "L-Bridge.exe", plugin / "server/L-Bridge.exe")
+        shutil.copy2(ROOT / "web/icon.svg", plugin / "assets/icon.svg")
+        write(
+            plugin / "plugin.json",
+            {
+                "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+                "name": "l-bridge",
+                "version": APP_VERSION,
+                "description": "A local shared goal and messaging workspace for Claude and Codex.",
+                "author": {"name": "L-Bridge contributors"},
+                "extensions": {
+                    "com.openai": {
+                        "requires_local_executor": True,
+                        "interface": {
+                            "displayName": "L-Bridge",
+                            "shortDescription": "Share local tasks with Claude.",
+                        },
+                    }
+                },
+            },
+        )
+        write(
+            plugin / "mcp.json",
+            {
+                "$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
+                "mcpServers": {
+                    "l-bridge": {
+                        "type": "stdio",
+                        "command": "${PLUGIN_ROOT}/server/L-Bridge.exe",
+                        "args": ["--mcp", "--agent", "chatgpt"],
+                        "cwd": "${PLUGIN_ROOT}",
+                    }
+                },
+            },
+        )
         # Compatibility layout for hosts predating portable Agent Plugins.
-        write(plugin/'.codex-plugin/plugin.json',{'name':'l-bridge','version':APP_VERSION,'description':'Local collaboration with Claude.','mcpServers':'./.mcp.json','requires_local_executor':True,'interface':{'displayName':'L-Bridge','shortDescription':'Two minds. One mission.'}})
-        write(plugin/'.mcp.json',{'mcpServers':{'l-bridge':{'command':'${PLUGIN_ROOT}/server/L-Bridge.exe','args':['--mcp','--agent','chatgpt']}}})
-        shutil.copy2(ROOT/'README.md',plugin/'README.md')
-        shutil.copytree(ROOT/'docs',plugin/'docs')
-        for name in ['PRIVACY.md','CHANGELOG.md','TESTING.md']:shutil.copy2(ROOT/name,plugin/name)
-        archive(plugin,OUT/'L-Bridge-OpenAI-Windows.zip')
-        release=temp/'L-Bridge';release.mkdir()
-        for file in ['L-Bridge.exe','L-Bridge-Claude-Windows.mcpb','L-Bridge-OpenAI-Windows.zip']:shutil.copy2(OUT/file,release/file)
-        shutil.copy2(ROOT/'README.md',release/'README.md')
-        shutil.copy2(ROOT/'TESTING.md',release/'TESTING.md')
-        shutil.copy2(ROOT/'PRIVACY.md',release/'PRIVACY.md')
-        shutil.copytree(ROOT/'docs',release/'docs')
+        write(
+            plugin / ".codex-plugin/plugin.json",
+            {
+                "name": "l-bridge",
+                "version": APP_VERSION,
+                "description": "Local collaboration with Claude.",
+                "mcpServers": "./.mcp.json",
+                "requires_local_executor": True,
+                "interface": {
+                    "displayName": "L-Bridge",
+                    "shortDescription": "Share local tasks with Claude.",
+                },
+            },
+        )
+        write(
+            plugin / ".mcp.json",
+            {
+                "mcpServers": {
+                    "l-bridge": {
+                        "command": "${PLUGIN_ROOT}/server/L-Bridge.exe",
+                        "args": ["--mcp", "--agent", "chatgpt"],
+                    }
+                }
+            },
+        )
+        shutil.copy2(ROOT / "README.md", plugin / "README.md")
+        shutil.copytree(ROOT / "docs", plugin / "docs")
+        for name in ["PRIVACY.md", "CHANGELOG.md", "TESTING.md"]:
+            shutil.copy2(ROOT / name, plugin / name)
+        archive(plugin, OUT / "L-Bridge-OpenAI-Windows.zip", stamp)
+        release = temp / "L-Bridge"
+        release.mkdir()
+        for file in ["L-Bridge.exe", "L-Bridge-Claude-Windows.mcpb", "L-Bridge-OpenAI-Windows.zip"]:
+            shutil.copy2(OUT / file, release / file)
+        shutil.copy2(ROOT / "README.md", release / "README.md")
+        shutil.copy2(ROOT / "TESTING.md", release / "TESTING.md")
+        shutil.copy2(ROOT / "PRIVACY.md", release / "PRIVACY.md")
+        shutil.copytree(ROOT / "docs", release / "docs")
         start_text = f"""L-BRIDGE {APP_VERSION} / UNPUBLISHED RELEASE CANDIDATE
 
 Extract the entire ZIP and open L-Bridge.exe. The dashboard opens in your browser.
-If upgrading, back up your data first. Finish running tasks, close connected
+This candidate has its own L-Bridge RC profile. Back up saved work first. Finish running tasks, close connected
 hosts, then run Restart L-Bridge.cmd from the new folder. Replace installed
 desktop plugins separately. Each includes its own copy of the executable.
 
@@ -123,61 +239,101 @@ Closing the browser tab leaves the service running. Use Stop L-Bridge.cmd
 to end the session. Update L-Bridge.cmd checks for a newer stable release.
 For troubleshooting, see README.md and TESTING.md.
 
-This is a portable EXE with a local browser interface; no MSI installation is needed.
+Local review
+Use Ask local model in a live goal for an optional draft from Ollama, LM Studio,
+or llama.cpp. Confirm your local server's privacy settings. No model is included.
+
+The portable EXE opens a local browser interface. No MSI installation is needed.
 
 L-Bridge coordinates locally. Provider models, accounts, usage limits and billing still apply.
 This is an unsigned Windows x64 release candidate. Live Windows/Roblox/two-provider execution has not been verified here. Read TESTING.md.
 """
-        (release/'START-HERE.txt').write_text(start_text,encoding='utf-8')
-        (OUT/'START-HERE.txt').write_text(start_text,encoding='utf-8')
-        for label,flag in [('Restart','--restart'),('Stop','--stop'),('Update','--update')]:
-            filename=label+' L-Bridge.cmd'
-            content=('@echo off\r\nsetlocal DisableDelayedExpansion\r\nstart "" "%~dp0L-Bridge.exe" '+flag+'\r\n').encode('utf-8')
-            (release/filename).write_bytes(content)
-            (OUT/filename).write_bytes(content)
-        shutil.copy2(ROOT/'CHANGELOG.md',release/'CHANGELOG.md')
-        local=release/'OpenAI-local-source';shutil.copytree(plugin,local/'plugins/l-bridge')
-        write(local/'.agents/plugins/marketplace.json',{'name':'l-bridge-local','interface':{'displayName':'L-Bridge Local'},'plugins':[{'name':'l-bridge','source':{'source':'local','path':'./plugins/l-bridge'},'policy':{'installation':'AVAILABLE','authentication':'ON_INSTALL'},'category':'Productivity'}]})
-        archive(release,OUT/'L-Bridge-Windows.zip')
+        (release / "START-HERE.txt").write_text(start_text, encoding="utf-8")
+        (OUT / "START-HERE.txt").write_text(start_text, encoding="utf-8")
+        for label, flag in [("Restart", "--restart"), ("Stop", "--stop"), ("Update", "--update")]:
+            filename = label + " L-Bridge.cmd"
+            content = (
+                '@echo off\r\nsetlocal DisableDelayedExpansion\r\nstart "" "%~dp0L-Bridge.exe" '
+                + flag
+                + "\r\n"
+            ).encode("utf-8")
+            (release / filename).write_bytes(content)
+            (OUT / filename).write_bytes(content)
+        shutil.copy2(ROOT / "CHANGELOG.md", release / "CHANGELOG.md")
+        local = release / "OpenAI-local-source"
+        shutil.copytree(plugin, local / "plugins/l-bridge")
+        write(
+            local / ".agents/plugins/marketplace.json",
+            {
+                "name": "l-bridge-local",
+                "interface": {"displayName": "L-Bridge Local"},
+                "plugins": [
+                    {
+                        "name": "l-bridge",
+                        "source": {"source": "local", "path": "./plugins/l-bridge"},
+                        "policy": {"installation": "AVAILABLE", "authentication": "ON_INSTALL"},
+                        "category": "Productivity",
+                    }
+                ],
+            },
+        )
+        (release / "BUILD.txt").write_text(f"{APP_VERSION} {commit}\n")
+        archive(release, OUT / "L-Bridge-Windows.zip", stamp)
         verify_windows(OUT)
-    shutil.copy2(ROOT/'README.md',OUT/'README.md')
-    shutil.copy2(ROOT/'TESTING.md',OUT/'TESTING.md')
-    shutil.copy2(ROOT/'CHANGELOG.md',OUT/'CHANGELOG.md')
-    archive(ROOT,OUT/'L-Bridge-Source.zip')
-    (OUT/'BUILD.txt').write_text(f'{APP_VERSION} {commit}\n')
-    checksums=[]
+    shutil.copy2(ROOT / "README.md", OUT / "README.md")
+    shutil.copy2(ROOT / "TESTING.md", OUT / "TESTING.md")
+    shutil.copy2(ROOT / "CHANGELOG.md", OUT / "CHANGELOG.md")
+    archive(ROOT, OUT / "L-Bridge-Source.zip", stamp)
+    (OUT / "BUILD.txt").write_text(f"{APP_VERSION} {commit}\n")
+    checksums = []
     for path in sorted(OUT.iterdir()):
-        if path.is_file() and path.suffix in ('.exe','.zip','.mcpb','.cmd'):
-            checksums.append(hashlib.sha256(path.read_bytes()).hexdigest()+'  '+path.name)
-    (OUT/'SHA256SUMS.txt').write_text('\n'.join(checksums)+'\n')
-    bundle=OUT/('L-Bridge-Complete-v'+APP_VERSION+'.tar.xz')
-    prefix='L-Bridge-v'+APP_VERSION
-    files=[p for p in sorted(OUT.iterdir()) if p.is_file() and not p.name.endswith('.tar.xz') and p.name!='DOWNLOAD-SHA256.txt']
+        if path.is_file() and path.suffix in (".exe", ".zip", ".mcpb", ".cmd"):
+            checksums.append(hashlib.sha256(path.read_bytes()).hexdigest() + "  " + path.name)
+    (OUT / "SHA256SUMS.txt").write_text("\n".join(checksums) + "\n")
+    bundle = OUT / ("L-Bridge-Complete-v" + APP_VERSION + ".tar.xz")
+    prefix = "L-Bridge-v" + APP_VERSION
+    files = [
+        p
+        for p in sorted(OUT.iterdir())
+        if p.is_file() and not p.name.endswith(".tar.xz") and p.name != "DOWNLOAD-SHA256.txt"
+    ]
+
     def public_tar_metadata(info):
-        info.uid=0;info.gid=0;info.uname='';info.gname='';info.mtime=0
+        info.uid = 0
+        info.gid = 0
+        info.uname = ""
+        info.gname = ""
+        info.mtime = 0
         return info
-    with tarfile.open(bundle,'w:xz',preset=9) as t:
-        for p in files:t.add(p,arcname=prefix+'/'+p.name,filter=public_tar_metadata)
-    with tarfile.open(bundle,'r:xz') as t:
+
+    with tarfile.open(bundle, "w:xz", preset=9) as t:
         for p in files:
-            if t.extractfile(prefix+'/'+p.name).read()!=p.read_bytes(): raise ValueError('Bundle mismatch: '+p.name)
-    (OUT/'DOWNLOAD-SHA256.txt').write_text(hashlib.sha256(bundle.read_bytes()).hexdigest()+'  '+bundle.name+'\n')
+            t.add(p, arcname=prefix + "/" + p.name, filter=public_tar_metadata)
+    with tarfile.open(bundle, "r:xz") as t:
+        for p in files:
+            if t.extractfile(prefix + "/" + p.name).read() != p.read_bytes():
+                raise ValueError("Bundle mismatch: " + p.name)
+    (OUT / "DOWNLOAD-SHA256.txt").write_text(
+        hashlib.sha256(bundle.read_bytes()).hexdigest() + "  " + bundle.name + "\n"
+    )
+
 
 def package_local(project, output):
     output = pathlib.Path(output)
     if output.is_symlink() or (output.exists() and any(output.iterdir())):
-        raise ValueError('Choose a new or empty release directory')
+        raise ValueError("Choose a new or empty release directory")
     output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=output.parent) as temp:
-        root, out = pathlib.Path(temp)/'source', pathlib.Path(temp)/'artifacts'
+        root, out = pathlib.Path(temp) / "source", pathlib.Path(temp) / "artifacts"
         commit = stage_source(project, root)
         out.mkdir()
-        build(root, out, commit)
+        build(root, out, commit, commit_time(project, commit))
         output.mkdir(exist_ok=True)
         for item in out.iterdir():
-            with (output/item.name).open('xb') as f:
+            with (output / item.name).open("xb") as f:
                 f.write(item.read_bytes())
-    print('Built', output, 'from', commit)
+    print("Built", output, "from", commit)
 
-if __name__ == '__main__':
-    package_local(PROJECT, sys.argv[1] if len(sys.argv)>1 else PROJECT/'release')
+
+if __name__ == "__main__":
+    package_local(PROJECT, sys.argv[1] if len(sys.argv) > 1 else PROJECT / "release")

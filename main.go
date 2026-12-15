@@ -18,6 +18,8 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -40,6 +42,9 @@ func dataDir() string {
 	d, err := os.UserConfigDir()
 	if err != nil {
 		log.Fatal(err)
+	}
+	if strings.Contains(version, "-rc.") {
+		return filepath.Join(d, "L-Bridge RC")
 	}
 	return filepath.Join(d, "L-Bridge")
 }
@@ -101,6 +106,11 @@ func main() {
 		os.Exit(1)
 	}
 	*dir = absolute
+	// Keep private candidate launches separate from a running stable release,
+	// while preserving explicit ports and existing custom profile behavior.
+	if automaticPort && strings.Contains(version, "-rc.") && filepath.Base(absolute) == "L-Bridge RC" {
+		*port = 48472
+	}
 	if *update {
 		if err := launchUpdate(*dir); err != nil {
 			showStartupError(err.Error())
@@ -198,7 +208,7 @@ func runLocalServer(dir string, port int, show, automaticPort bool) error {
 	}
 	listener, err := listenForService(port, automaticPort)
 	if err != nil {
-		return fmt.Errorf("%w: cannot listen on 127.0.0.1:%d.\n\nClosing the browser tab does not stop L-Bridge. Close connected hosts, then use Restart L-Bridge.cmd. You can also reopen the running bridge and choose Settings > Stop local bridge.\n\nIf another application owns this port, leave it running and start L-Bridge with --port followed by an unused port number.\n\nDetails: %v", errPortInUse, port, err)
+		return fmt.Errorf("%w: cannot listen on 127.0.0.1:%d.\n\nClosing the browser tab does not stop L-Bridge. Close connected hosts and restart the bridge. You can also reopen the running bridge and choose Settings > Stop local bridge.\n\nIf another application owns this port, leave it running and start L-Bridge with --port followed by an unused port number.\n\nDetails: %v", errPortInUse, port, err)
 	}
 	defer listener.Close()
 	s, err := newStore(dir)
@@ -211,15 +221,28 @@ func runLocalServer(dir string, port int, show, automaticPort bool) error {
 		return err
 	}
 	app := &App{s: s, endpoint: e}
-	server := http.Server{Handler: app, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 150 * time.Second, IdleTimeout: 60 * time.Second}
+	// Cancel in-flight prompt, picker, sign-in and review subprocesses before
+	// returning from Serve. Shutdown alone closes listeners before handlers exit.
+	serviceCtx, cancelRequests := context.WithCancel(context.Background())
+	defer cancelRequests()
+	finished := make(chan struct{})
+	var shutdownOnce sync.Once
+	server := http.Server{Handler: app, BaseContext: func(net.Listener) context.Context { return serviceCtx }, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 150 * time.Second, IdleTimeout: 60 * time.Second}
 	app.shutdown = func() {
-		s.runtime.close()
-		go func() {
-			time.Sleep(150 * time.Millisecond)
-			ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
-			defer cancel()
-			server.Shutdown(ctx)
-		}()
+		shutdownOnce.Do(func() {
+			app.draining.Store(true)
+			cancelRequests()
+			s.runtime.close()
+			go func() {
+				defer close(finished)
+				ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+				defer cancel()
+				// Let the handler send its response and reap cancelled children.
+				if err := server.Shutdown(ctx); err != nil {
+					server.Close()
+				}
+			}()
+		})
 	}
 	fmt.Fprintln(os.Stderr, "L-Bridge", version, "listening on", e.URL)
 	if show {
@@ -229,6 +252,8 @@ func runLocalServer(dir string, port int, show, automaticPort bool) error {
 	defer stop()
 	go func() { <-ctx.Done(); app.shutdown() }()
 	err = server.Serve(listener)
+	app.shutdown()
+	<-finished
 	jobs.Lock()
 	for _, cancel := range jobs.items {
 		cancel()
@@ -244,6 +269,8 @@ func runLocalServer(dir string, port int, show, automaticPort bool) error {
 }
 
 type App struct {
+	requests sync.RWMutex
+	draining atomic.Bool
 	s        *Store
 	endpoint Endpoint
 	shutdown func()
@@ -279,6 +306,25 @@ func (app *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")
+		// Only an idle, matching service may yield its installation to the updater.
+		// Refuse the handoff if a request is active. Do not queue a shutdown
+		// that could unexpectedly fire after the updater has timed out.
+		if r.Method == "POST" {
+			if r.URL.Path == "/api/update-stop" {
+				if !app.requests.TryLock() {
+					apiError(w, errors.New("bridge still handling work"))
+					return
+				}
+				defer app.requests.Unlock()
+			} else {
+				app.requests.RLock()
+				defer app.requests.RUnlock()
+			}
+			if app.draining.Load() {
+				apiError(w, errors.New("bridge is shutting down for update"))
+				return
+			}
+		}
 		if r.URL.Path == "/api/health" && r.Method == "GET" {
 			json.NewEncoder(w).Encode(M{"version": version, "commit": buildCommit, "ready": true})
 			return
@@ -333,6 +379,9 @@ func apiError(w http.ResponseWriter, err error) {
 }
 func (app *App) ui(r *http.Request, a M) (any, error) {
 	s := app.s
+	if r.URL.Path == "/api/local-model" && r.Method == "POST" {
+		return app.localModel(r, a)
+	}
 	if r.URL.Path == "/api/local-app" && r.Method == "POST" {
 		return app.localApp(r, a)
 	}
@@ -379,20 +428,20 @@ func (app *App) ui(r *http.Request, a M) (any, error) {
 				return M{"id": g.ID}, nil
 			}
 		}
-		g, err := s.create("A tiny studio. A big launch.", "Design a useful launch plan for an independent creative studio. Split the work, challenge assumptions, and deliver a clear plan.", "", "files", 120)
+		g, err := s.create("Keyboard shortcuts for project search", "Make it possible to open search, choose a result and return to the editor without using a mouse.", "", "files", 120)
 		if err != nil {
 			return nil, err
 		}
 		g.Demo = true
 		g.Status = "demo"
-		g.Agents = map[string]Agent{"claude": {"Strategy & research", now()}, "chatgpt": {"Product & delivery", now()}}
-		g.add("claude", "decision", `{"role":"strategy","next":"audience+positioning","ask":"take launch plan?"}`, "I’ll shape the audience and positioning. ChatGPT, take the launch plan?")
-		g.add("chatgpt", "work", `{"accept":"launch","need":"audience","plan":["offer","page","outreach"]}`, "On it. I’ll map a focused launch around one offer, one page, and a short outreach list.")
-		g.add("claude", "review", `{"risk":"too broad","fix":"one audience, one offer"}`, "Let’s narrow the offer before we build. A smaller launch will be easier to measure.")
-		g.Summary = "The team is shaping a focused studio launch. Claude owns positioning; ChatGPT owns delivery. They agreed to start with one audience and one offer. Next: validate the offer, then finish the launch checklist.\n\nThis is a scripted preview. No models are connected and no work has been executed."
+		g.Agents = map[string]Agent{"claude": {"Interaction design", now()}, "chatgpt": {"Implementation", now()}}
+		g.add("claude", "decision", `{"focus":"return to editor","keys":["Escape","Enter"]}`, "Escape should return focus to the exact line the user was editing. I’ll cover that in the keyboard test.")
+		g.add("chatgpt", "work", `{"change":"preserve cursor","test":"arrow keys"}`, "The search panel now remembers the cursor. Arrow keys move through matches without moving focus out of the search field.")
+		g.add("claude", "review", `{"test":"stale results","expected":"selection preserved"}`, "I’ll test what happens if a result disappears just before Enter is pressed.")
+		g.Summary = "Search remembers the cursor and keeps the keyboard in the search field.\n\nCodex is finishing result selection. Claude will check that Escape restores focus and that a stale result cannot open."
 		g.SummaryBy = "demo"
 		g.SummaryVersion = 1
-		g.Tasks = []Task{{ID: "demo1", Title: "Define the studio’s first audience", Owner: "claude", Status: "done", Evidence: "Scripted example"}, {ID: "demo2", Title: "Map the launch checklist", Owner: "chatgpt", Status: "doing"}, {ID: "demo3", Title: "Cross-check the plan", Owner: "", Status: "todo"}}
+		g.Tasks = []Task{{ID: "demo1", Title: "Restore the editor cursor", Owner: "claude", Status: "done", Evidence: "Scripted example"}, {ID: "demo2", Title: "Navigate results with arrow keys", Owner: "chatgpt", Status: "doing"}, {ID: "demo3", Title: "Check stale results and Escape", Owner: "", Status: "todo"}}
 		g.Actions = 7
 		g.BytesSent = 286
 		return M{"id": g.ID}, s.save()
@@ -490,6 +539,24 @@ func (app *App) ui(r *http.Request, a M) (any, error) {
 			return nil, err
 		}
 		return M{"ok": true}, openBrowser(g.Root)
+	case "/api/update-stop":
+		if r.Method != "POST" {
+			break
+		}
+		if app.endpoint.PID <= 0 || a["pid"] != float64(app.endpoint.PID) || str(a, "version") != version {
+			return nil, errors.New("update target changed")
+		}
+		if s.runtime.busy() || s.runtime.hub.busy() || activeCommands() {
+			return nil, errors.New("wait for active work before updating")
+		}
+		for _, g := range s.state.Goals {
+			if g.Team != nil && g.Team.Status == "running" {
+				return nil, errors.New("a team is still running")
+			}
+		}
+		app.draining.Store(true)
+		app.shutdown()
+		return M{"ok": true}, nil
 	case "/api/shutdown":
 		if r.Method != "POST" {
 			break

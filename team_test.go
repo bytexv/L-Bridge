@@ -352,3 +352,29 @@ func TestMCPBlockedWriteHonorsDeadline(t *testing.T) {
 		t.Fatal("blocked transport ignored deadline")
 	}
 }
+
+func TestCodexRecoveryRequiresCompletedTurn(t *testing.T) {
+	retry := `{"type":"error","message":"Reconnecting... 2/5 (retrying transport)"}`
+	complete := `{"type":"turn.completed","usage":{"input_tokens":2,"output_tokens":1}}`
+	for _, tc := range []struct {
+		name    string
+		events  []string
+		success bool
+	}{
+		{"recovered", []string{retry, retry, complete}, true},
+		{"interrupted", []string{retry}, false},
+		{"failed", []string{retry, `{"type":"turn.failed","error":{"message":"terminal error"}}`, complete}, false},
+		{"ordinary error", []string{`{"type":"error","message":"no credentials"}`, complete}, false},
+		{"protected", []string{`{"type":"error","message":"Reconnecting... fixture-secret"}`, complete}, false},
+		{"lost next turn", []string{complete, retry}, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			stream := &runnerStream{agent: "chatgpt", key: "fixture-secret"}
+			stream.Write([]byte(strings.Join(tc.events, "\n")))
+			stream.flush()
+			if (stream.completed && stream.failure == "") != tc.success || strings.Contains(stream.failure, "fixture-secret") {
+				t.Fatal("incorrect completion state")
+			}
+		})
+	}
+}

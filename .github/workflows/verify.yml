@@ -9,7 +9,7 @@ jobs:
   test:
     strategy:
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        os: [ubuntu-latest, windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -20,6 +20,13 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Go static checks
+        run: go vet ./...
+      - name: Packaging safety checks
+        run: python scripts/build_test.py
       - name: Go tests
         run: go test -race ./...
       - name: Build test executable
@@ -45,3 +52,7 @@ jobs:
           node --check web/app.js
           node --check web/team.js
           node --check web/help.js
+          node --check web/connections.js
+          node --check web/inputs.js
+          node --check web/localmodel.js
+          node --test scripts/input_test.js

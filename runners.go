@@ -436,7 +436,9 @@ func runnerArgs(agent string, cfg Settings, work, home, exe, token string) ([]st
 		webMode = "live"
 	}
 	args := []string{"exec", "--json", "--ephemeral", "--ignore-user-config", "--skip-git-repo-check", "--sandbox", "read-only",
-		"-c", "approval_policy=\"never\"", "-c", "features.shell_tool=false", "-c", "web_search=" + quote(webMode), "-c", server}
+		"-c", "approval_policy=\"never\"", "-c", "features.shell_tool=false", "-c", "features.view_image=false", "-c", "features.goals=false",
+		"-c", "features.image_generation=false", "-c", "features.multi_agent=false",
+		"-c", "web_search=" + quote(webMode), "-c", server}
 	if cfg.CodexModel != "" {
 		args = append(args, "--model", cfg.CodexModel)
 	}
@@ -453,6 +455,7 @@ type runnerStream struct {
 	overflow              bool
 	discard               bool
 	final, failure        string
+	retryDiagnostic       string
 	completed, hasUsage   bool
 	input, output, cached int
 	onEvent               func(string)
@@ -495,6 +498,9 @@ func (s *runnerStream) flush() {
 		s.line(s.buf)
 	}
 	s.buf = nil
+	if s.failure == "" && s.retryDiagnostic != "" {
+		s.failure = s.retryDiagnostic
+	}
 }
 func (s *runnerStream) line(b []byte) {
 	var event M
@@ -525,6 +531,9 @@ func (s *runnerStream) line(b []byte) {
 				emit("Tool finished: " + str(item, "tool"))
 			}
 		case "turn.completed":
+			// Codex emits informational error events when it switches transports.
+			// A completed turn supersedes those notices, never a terminal failure.
+			s.retryDiagnostic = ""
 			s.completed = true
 			if u, ok := event["usage"].(map[string]any); ok {
 				s.hasUsage = true
@@ -532,7 +541,14 @@ func (s *runnerStream) line(b []byte) {
 				s.output = num(u, "output_tokens", 0)
 				s.cached = num(u, "cached_input_tokens", 0)
 			}
-		case "turn.failed", "error":
+		case "error":
+			diagnostic := str(event, "message")
+			if strings.HasPrefix(diagnostic, "Reconnecting...") || strings.HasPrefix(diagnostic, "Reconnecting…") {
+				s.retryDiagnostic = diagnostic
+				return
+			}
+			fallthrough
+		case "turn.failed":
 			e, _ := event["error"].(map[string]any)
 			s.failure = str(e, "message")
 			if s.failure == "" {

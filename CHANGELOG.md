@@ -1,3 +1,14 @@
+# L-Bridge 0.5.0-rc.1 — unpublished preview
+
+- Start directly in a goal editor. Review text files from Open text or drag and drop. Select an existing workspace through Browse or an absolute path.
+- Use keyboard-accessible views, task evidence and summaries without losing a draft or cursor when new messages arrive.
+- Open Claude and Codex desktop apps independently or together and send a manual MCP starter. Managed runs still use the official CLI programs.
+- Request a private local review from Ollama, LM Studio or llama.cpp and decide what to add to a draft.
+- Authorize optional provider keys through a masked system dialog. Use Keychain on Mac, Credential Manager on Windows or session memory. Keys require fresh authorization after restart.
+- Preserve a recovered Codex turn after a transport retry. Keep stop controls and task ownership checks. Start new goals with file access and require an explicit choice for commands.
+- Package an Apple silicon app and a Windows x64 EXE from reviewed Git blobs. Verify the published checksum manifest, asset digests, owned service and rollback before accepting a Windows update.
+
+
 # L-Bridge 0.4.2 — Desktop connection recovery
 
 - Keep the desktop plugin running after an oversized request. Split the content and continue in the same chat.

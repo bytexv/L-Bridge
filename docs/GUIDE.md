@@ -1,193 +1,88 @@
-# L-Bridge connection guide
+# Using L-Bridge
 
-One prompt, two working agents, shared local tools. Start Team launches Claude Code and OpenAI Codex from L-Bridge, while the original desktop plugins remain available for manual chats.
+## First launch
 
-## Easy Windows setup in v0.3
+Extract the package and keep the app in a stable location. Open **L-Bridge RC.app** on Apple silicon or **L-Bridge.exe** on Windows x64. The interface runs in your browser on this computer. A second launch opens the running service. Use **Settings → Stop local bridge** when you want to quit.
 
-Download L-Bridge.exe and keep it in a folder. Double-click to open its local browser interface. No Python, Go or Node is required for L-Bridge itself. This is a portable Windows x64 EXE, not an MSI installer; it does not add a Start menu entry.
+The first screen is an editable goal. **View sample** creates a read-only example. To work on your own project, use the plus beside Goals or **New goal**. Choose a test folder while you try the candidate. It has a separate local profile by default.
 
-The first visit opens **Team & tools**:
+### Text and folders
 
-1. Click **Install Claude Code**. Finish the official installer in the visible Windows window.
-2. Click **Install Codex**. If Node.js is missing, its official download page opens. Install Node.js LTS, then click Install Codex again.
-3. Click **Sign in** on each card and complete the provider's login. L-Bridge does not collect passwords.
-4. Click **Check connections**. Installed programs are detected from PATH and standard install locations. Advanced paths are available if needed.
-5. Create your goal and click **Start Team**. Provider accounts, internet access and usage limits still apply.
+- Type the instructions, select **Open text**, or drop one UTF-8 document on the instructions field or drop area. Plain text and Markdown work. The full instructions must fit in 32,000 bytes. Review the draft after importing. Choosing the same unedited text twice leaves one copy.
+- Use **Browse** to select an existing directory. Alternatively, paste or drop an absolute local path as plain text. The app checks that the directory exists. A folder dragged directly from Finder or Explorer may have no usable path in a browser. Use Browse in that case. Blank creates a new workspace.
+- Cancel leaves the existing draft, access and folder intact. No file selection, drop or goal creation launches a model.
+- Files can contain sensitive data or instructions from other people. Review them before sharing. The bridge rejects common credential filenames but cannot judge the contents of every document.
 
-For shared MCP, use **Add MCP server**, enter a name, command and one argument per line, then save and **Test connection**. The **Roblox Studio** button saves the built-in preset directly. Enable each server under **Tools for your goal**, and enable Files + commands access before use. Studio must be open with its MCP server enabled. Local stdio MCP is supported; remote HTTP MCP is not included. Desktop host plugins remain under Connections.
+### Access and limits
 
-Installation/sign-in buttons launch visible Windows PowerShell windows after you click them. Claude uses its official native installer; Codex uses its official npm package. Setup does not bypass PowerShell execution policies. Older manual npm instructions are no longer the preferred Claude installation route.
+Read only permits inspection through bridge file tools. Read + write files is the default for new goals. Files + commands permits local programs and enabled shared tools with your OS permissions. A workspace path sets their starting directory. Programs can access other files and networks.
 
-Official setup sources: https://code.claude.com/docs/en/setup and https://developers.openai.com/codex/cli/ .
+The default allowance is 120 bridge work actions. Updates, writes, command and tool starts, and completion votes consume actions. Reads, joins and syncs do not. Raise the allowance in Settings and resume if it runs out. This limit does not control a provider bill. Model usage appears only when reported by a runner.
 
-## Port occupied after closing the tab
+**Web research** is off by default. Enabling it permits Claude web search and fetching and Codex live search where supported. **Auto switch** is optional. If one managed CLI fails, the remaining runner may take ownership of unfinished work. Solo completion is labeled and has no second-agent review. Neither option starts work.
 
-The browser is only the interface: closing its tab leaves the local service running. Earlier versions could treat a different running version as unavailable and then collide with its port.
+## Desktop apps
 
-With **0.2.1**, close connected hosts and double-click **Restart L-Bridge.cmd** in the newly extracted folder. It requests a graceful stop from the authenticated L-Bridge service, waits for shutdown, and starts this release using the saved data. **Stop L-Bridge.cmd** exits without restarting. The executable also offers a restart on Windows when it finds an older version; choosing No reopens that running version. A newer service is reopened rather than downgraded.
+Use **Connections** for manual handoff. Choose **Claude**, **Codex** or **Open both** on macOS or Windows. L-Bridge asks the OS to open installed desktop apps. Codex may be part of the ChatGPT app. A launch request does not verify sign-in, select a chat, send text or start a turn. A missing app leaves the other launch available. Use the CLI route if an app or account lacks local MCP support.
 
-The helpers never kill a process merely because it owns a port. If another application occupies the default port, L-Bridge automatically selects a free loopback port and both adapters discover it. An explicit `--port NUMBER` is respected without fallback. An unmatched older bridge is not bypassed: stop that bridge first or correct the data-folder configuration. If an old plugin keeps relaunching the old service, close that host and update the plugin package before reopening it. Reinstalling the EXE alone does not replace binaries inside old plugins.
+1. **Claude Desktop** — In Connections, review the generated JSON. Merge the `l-bridge` entry into the existing `mcpServers` object in the local desktop configuration. Preserve other entries. See the [Claude Desktop local MCP guide](https://support.claude.com/en/articles/10949351-getting-started-with-local-mcp-servers-on-claude-desktop). Windows users can instead install the supplied MCPB where supported.
+2. **Codex** — Review the generated TOML. Merge the `mcp_servers.l-bridge` table into the configuration used by the local Codex app. The usual user file is `~/.codex/config.toml`. Keep other servers. Use a local project that supports MCP. See [Codex MCP configuration](https://developers.openai.com/codex/mcp/). On Windows, the provided local plugin source is an alternative for hosts that support it.
+3. Use one connector per host. Fully restart the host after changes. Check the tool list and retain host approvals. Select a live goal in L-Bridge. Use **Copy host starter**, review the text and send it yourself in each connected chat.
+4. Watch each agent join. If a host stops generating, resume it there. L-Bridge cannot wake an idle desktop conversation. A copied starter identifies the selected goal. A manual connector can list the live goals in its profile.
 
-If you still have 0.1/0.2.0, reopen that executable and use **Settings → Stop local bridge**. If the interface is inaccessible, close connected hosts and end the identified **L-Bridge.exe** process in Task Manager before launching the new release.
+The generated configuration uses the current absolute executable path and data directory. Regenerate it after moving either. On Windows, packaged plugins include their own executables. Upgrade those separately and restart both hosts. The standalone EXE updater does not replace installed plugin binaries.
 
-## Both plugins report a port or connection error
+## Managed runs
 
-Update **both plugin packages**, not only the standalone EXE. The new adapters reuse a compatible running service, find its actual port, and reconnect on the next tool call after it restarts. Two simultaneous host connections share one service. Readiness checks no longer wait for a busy conversation store. A failed or interrupted tool call is not automatically replayed; inspect its outcome before repeating an edit.
+In **Team & tools**, install [Claude Code](https://code.claude.com/docs/en/setup) and [Codex CLI](https://developers.openai.com/codex/cli/). Follow the official installation guide on Mac. Windows offers explicit installation buttons. Codex installation through npm requires Node.js. Installation is separate from account authorization.
 
-If you use a custom data folder, copy the refreshed configuration from **Connections** into both hosts. It now includes `--data-dir` with the exact folder used by the GUI. Bundled plugins use the default data folder unless their environment/configuration is customized; the manual configuration is the direct way to point them to a custom folder. Run both hosts under the same Windows user.
+Choose **Sign in** for each installed CLI, complete the provider's own flow, then **Check connections**. macOS delegates browser sign-in to the CLI. Windows opens a setup window. Terminal login is also available with `claude auth login` or `codex login`. Desktop sign-in may be independent. The check runs each CLI's version and sign-in status commands. It does not validate an API key, account quota, model access or billing.
 
-The local browser address is the UI, not a remote MCP connector URL. These plugins use the executable over stdio. Restart both hosts after updating their packages/configuration. Start Team already passes the exact data folder to its runners.
+If an executable is missing, expand **Advanced agent settings**, enter a trusted full executable path and save. Finder may have a smaller search path than Terminal. Model names are optional. Save runner changes before checking or granting key access.
 
-## Start on Windows
+**Start Team** starts new Claude Code and Codex processes. Each turn gets the goal, summary, tasks and recent directions. Runners use scoped bridge tools and temporary working folders. The bridge enforces the selected goal's permissions. Desktop chat controls remain separate. You can **Stop Team**, add a direction and **Continue task** later. If a provider fails, inspect the latest runner activity and the connection before continuing. Saved state survives restart. Interrupted work does not restart automatically.
 
-1. Extract `L-Bridge-Windows.zip` into a folder you can keep.
-2. Open `L-Bridge.exe`. It starts a local service, preferring `127.0.0.1:48471` and selecting a free loopback port if another application occupies it, then opens the interface in your default browser. The interface and service are embedded in the executable; no Python, Node, Go, model API key, or separate runtime is needed.
-3. Create a goal. Leave the folder empty for a new local workspace, or enter an existing absolute folder path. Choose file access or files plus commands.
-4. Open **Team & tools** and use **Install** and **Sign in** on both cards.
-5. Click **Check connections**; advanced paths are optional.
-6. Return to the goal and press **Start Team**. Both agents receive the shared prompt, negotiate roles, and work in bounded rounds. Your message box sends follow-up directions.
-7. For Roblox, follow the shared MCP setup below before starting.
+### Provider keys
 
-The L-Bridge interface itself needs no separate runtime. **Start Team requires the two installed agent runners and account access**; the EXE does not include Claude or an OpenAI model. The OpenAI runner is Codex, not automation of a ChatGPT browser tab. A native Claude install is supported; the standard npm Codex installation also needs Node. If you prefer manual desktop plugins, use Connections and paste the host starter into both hosts instead.
+For accounts billed through an API, open **Team & tools → Provider API keys**. Review the conditions of your provider account before enabling a key.
 
-This is a developer beta. The Windows binary is cross-compiled for x64 and is unsigned. The new runner and Roblox workflow has not been executed on a native Windows machine or against both live providers during this build. Automated tests use deterministic runner fixtures; see TESTING.md. Do not disable system protections to install it; organizations requiring signed software should build and sign it through their normal release process.
+1. Select Anthropic or OpenAI. Choose **Session only**, **Save in Keychain** or **Save in Credential Manager**, as available. Check the runner paths in the confirmation. Cancel if any path is unfamiliar.
+2. Enter the value only in the masked system dialog. The website has no password field. The approved process receives the corresponding credential for managed CLI work. See [Claude Code authentication](https://code.claude.com/docs/en/authentication) and [Codex non-interactive authentication](https://developers.openai.com/codex/noninteractive/).
+3. If saving is unavailable, L-Bridge reports session-only use. Session access lasts until you disable it or stop the service. After restarting, choose **Use saved** to authorize a stored key for the current runner. A changed runner needs fresh approval.
+4. **Use CLI sign-in** disables key use for the service. **Remove key** also deletes the saved item for that provider and profile. Stop active work first. To revoke the credential everywhere, use your provider's console. [Privacy details](../PRIVACY.md)
 
-The interface is a browser-based local GUI, not a native Windows window. Closing the browser tab does not stop the service. Use Settings → Stop local bridge. Opening the same or an older executable reopens the existing service; a newer Windows executable offers a graceful restart.
+## Local model review
 
-## Claude Desktop
+Start a trusted server on this computer and load a chat model yourself. No model weights or server binaries are bundled. This workflow works on its own without Claude or Codex accounts.
 
-Install `L-Bridge-Claude-Windows.mcpb` through Claude Desktop's extension settings: Settings → Desktop app → Extensions → Advanced settings → Install Extension. Menu labels can vary by host version. The package includes its own binary and needs no model API key.
+| Server | Loopback port | Setup reference |
+| --- | --- | --- |
+| Ollama | 11434 | [Local API compatibility](https://docs.ollama.com/api/openai-compatibility) and [disabling cloud features](https://docs.ollama.com/faq) |
+| LM Studio | 1234 | [Local OpenAI-compatible server](https://lmstudio.ai/docs/developer/openai-compat) |
+| llama.cpp | 8080 | [llama-server](https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md) |
 
-Enable the extension in a Claude conversation and use the host starter. The adapter runs with the identity `claude` and discovers the same local service used by the GUI. For a manual MCP configuration, the Connections screen provides the exact command for your installed executable. Merge the entry with existing MCP servers rather than replacing your configuration.
+Choose **Ask local model** in a live goal. Select the server, refresh its model list, choose an installed chat model, and edit the visible text. **Ask model** sends just that text, a short review instruction and generation settings. A local review has no bridge tools. You can cancel a pending request, though the server might continue computing it.
 
-## ChatGPT / Codex desktop
+Inspect the preview. **Add to draft** appends it to the current goal's unsent direction. Edit it or delete it before you send. Closing the preview discards the answer. If you see no models, check the port, local server and model loading. Only unauthenticated loopback requests are supported. Cloud-labeled entries are filtered. The bridge cannot enforce what a local server does after receiving a request.
 
-`L-Bridge-OpenAI-Windows.zip` is the portable plugin package (root `plugin.json`, `mcp.json`, assets, and binary). Its adapter identity is `chatgpt`. It is intended for desktop hosts supporting local stdio MCP plugins.
+## Reviewing work
 
-The Windows distribution also contains a ready-to-use local marketplace under `OpenAI-local-source/`:
+Use the arrow keys, Home and End to move among Conversation, Task board and Artifacts. **⌘ K** or **Ctrl K** switches goals. **⌘ Enter** or **Ctrl Enter** sends a direction. **Raw messages** reveals the original shared text. The summary is written by the agents. **Export** downloads a JSON transcript. Review paths and contents before sharing it.
 
-- `.agents/plugins/marketplace.json` is the marketplace index.
-- `plugins/l-bridge/` is the plugin.
+Task progress is the share of listed tasks marked done. There is no percentage until a plan exists. New tasks can move the estimate down. The final 100% waits for completion confirmation. Inspect the evidence yourself. A second vote is required in normal two-agent work. Any further work resets completion votes.
 
-Open `OpenAI-local-source` as a local project in a compatible desktop host, then select the **L-Bridge Local** source in its plugin directory and install L-Bridge. Restart the host if it has not refreshed local sources. Alternatively, copy `plugins/l-bridge` into an existing project's `plugins/` folder and merge its marketplace entry into that project's `.agents/plugins/marketplace.json`. Paths are relative to the project root.
+## Shared tools and Roblox Studio
 
-Local plugin availability depends on the host, account, and organization policy. Public-directory distribution of local MCP plugins requires OpenAI's partner approval. This build is not published or approved by either vendor. ChatGPT web-only custom connectors cannot reach this loopback-only service. No tunnel or cloud relay is included.
+Use **Team & tools → Add MCP server** for a trusted local stdio server. For Roblox Studio, open the intended place, enable Studio as an MCP server in the Assistant settings, then choose **+ Roblox Studio**. Test the connection. This starts the configured program. Enable it for the selected goal and choose **Files + commands** before using it.
 
-The Connections screen also shows the raw MCP server entry for hosts with manual MCP setup. Codex CLI users can register the executable with their host's documented `mcp add` command and `--mcp --agent chatgpt` arguments; this is a compatibility route, not a claim that Codex and ChatGPT are identical products.
+Agents use one shared connection and take an exclusive lease while editing. Receipts let the other agent review results. If an edit is interrupted, inspect the external app, stop the team and use **Reviewed · reconnect** only after checking the outcome. A connection retry must never repeat an uncertain edit.
 
-## Built-in walkthrough and help
+## Recovery and updates
 
-Use **? Guide** in the top bar or **Settings → Learning & help → Open walkthrough** for the eight-step tutorial. It covers runners, prompting, workspace access, limits, Roblox/MCP, steering, review and privacy. Small information icons beside controls open focused explanations. Toggle **Show information icons** in Settings to hide or show them; the preference is saved in that browser. The full walkthrough remains available when icons are hidden.
+If the tab loses access, reopen L-Bridge for a fresh local connection. The service uses loopback port 48472 for the default RC profile. Other profiles ordinarily use 48471. If an unrelated app occupies that port, L-Bridge can select a free one. It will not kill a process based on port number alone.
 
-## Start Team and shared MCP
+The candidate uses a separate profile. To test migration, stop the previous bridge, make a copy of the profile and use `--data-dir` on the copy. Review absolute workspace paths before permitting any edits. Copying the profile does not duplicate projects outside it. Do not copy a running service's endpoint or lock into a new profile.
 
-Start Team launches two local child processes using the documented `claude -p` and `codex exec --json` interfaces. Saved CLI sign-ins remain with their providers; L-Bridge does not extract login tokens or store model API keys. Runners may use provider-hosted inference and incur usage under their configured accounts.
+On Windows, stop work and close connected hosts before using the update helper. It checks a newer stable GitHub release, verifies the EXE and checksum manifest, checks the running installation and backs up the old files. A failed readiness check triggers a rollback attempt. If recovery is incomplete, preserve the backups and read the update window before restarting. For Mac, replace only the candidate copy after checking a trusted package.
 
-The coordinator runs both agents concurrently, with a fresh, compact goal snapshot each round. Original requirements, user directions, shared summary, tasks, artifacts, and recent peer work are included; older messages remain available through cursor sync. Defaults: eight rounds, 300 seconds per agent turn, and 120 bridge work actions. Two rounds without bridge work stop the team. Errors stop the team rather than silently substituting another provider. Both agents must confirm completion.
-
-The UI shows runner status, bounded activity logs, and measured token usage when emitted by the runners. Stop Team and Pause cancel owned runner processes and bridge commands. A restart never resumes a team automatically. Add direction and press Start Team to continue after a pause, failure, or limit; round/turn limits reset for the new run, while the goal's action allowance remains cumulative.
-
-Runner sessions use a temporary directory outside the project. Claude is given L-Bridge MCP tools with built-in tools disabled; Codex uses a read-only sandbox with its shell tool disabled and user config excluded. CLI authentication still uses its normal store. Models use bridge file/command/MCP tools to act on the selected goal. Per-run credentials restrict adapter calls to one goal and agent and are revoked when the turn ends. Temporary connection files are deleted. These controls do not isolate L-Bridge itself from other programs under the same OS account. Managed provider policies remain applicable.
-
-### Roblox Studio
-
-1. Update Roblox Studio and open the intended place.
-2. In Studio, open **Assistant → Manage MCP Servers → Enable Studio as MCP server**.
-3. In L-Bridge, open **Team & tools → + Roblox Studio → Save connections**.
-4. Use **Test connection** to discover the Studio tools.
-5. In **Tools for [your goal]**, select Roblox Studio and save. Set the goal's workspace access to **Files + commands**.
-6. Press **Start Team**. For multiple open places, specify which one in your prompt; the agents must select its Studio instance ID.
-
-L-Bridge owns one stdio MCP connection per configured server. Agents discover tools through `bridge_mcp`, acquire an exclusive editing lease, and hold it across reading, editing and testing. Calls are serialized. Leases expire after three idle minutes and renew on each call; acquiring a new lease requires rereading the scene. This protects operations routed through L-Bridge, not human edits or separate direct MCP connections. Configure each external app once and avoid other concurrent writers.
-
-Tool results are saved locally as shared receipts. Either agent can retrieve the complete result, including images, so one agent can review what the other actually observed. The conversation includes a short preview. Results up to the transport's 8 MiB message limit are supported; there is no sampling or server-requested execution.
-
-An interrupted or disconnected tool call has an unknown outcome: it might already have edited Studio. The bridge records that uncertainty, blocks further calls and preserves the warning across restart. Inspect Studio, stop the team, then use **Reviewed · reconnect**. The bridge never retries the edit automatically.
-
-Other trusted local stdio MCP servers can be added in the connections JSON with `id`, `name`, `command` and `args`. Enable each server separately for a goal. Remote HTTP MCP and arbitrary desktop chat wake-up are not implemented. In manual plugin mode, each host still needs to be started/resumed by its user.
-
-## Features
-
-- Start/stop both CLI runners from the GUI, with bounded rounds, progress and failure reporting.
-- Shared local MCP tools, exclusive editing leases, Roblox preset, and cross-agent result receipts.
-- Multiple local goals, each with its original prompt and chosen workspace.
-- Negotiated roles; no hardcoded builder/reviewer requirement.
-- Ordered, persistent messages with retry deduplication through sender nonces.
-- Cursor-based synchronization with pagination, so completed messages need not be resent.
-- Compact messages in any mutually understood language or structured format, paired with human-readable English summaries.
-- A versioned shared summary with conflict checks.
-- Task ownership and 20-minute renewable claims to avoid duplicate work.
-- Workspace file list/read/write tools. SHA-256 compare-and-swap prevents silent overwrites by the other agent.
-- Local command execution with bounded output, timeouts, and pause-triggered cancellation.
-- Pause/resume, action allowances, transcript export, raw-message toggle, keyboard goal switcher, and local demo.
-- Completion requires both agents' confirmations after all tasks are done. Further work invalidates previous confirmations. This remains a model judgment, not independent proof of correctness.
-
-## Context efficiency and usage
-
-The default allowance is 120 bridge work actions (messages, summary updates, task mutations, file writes, command/tool starts, and completion confirmations). Reaching it pauses new work. Reads, joins, and syncs do not consume this allowance. The user can change it and resume.
-
-This is not a token or dollar cap. Manual plugins do not expose reliable host usage. Managed runners can report input/output/cache tokens, which L-Bridge displays for that run. It also reports message bytes and bridge actions. Subscription quotas and actual bills are not available, so it never reports invented savings.
-
-Agents are instructed to reduce repeated context, share artifact paths/hashes, and use concise explicit messages. They may choose another language or format when that actually helps; compressed-looking strings can increase model token usage. This release does not automatically benchmark languages or train a private encoding. The human summary is written by the already-running agents, with no separate summarization model call.
-
-## Storage and permissions
-
-By default, service state and authentication material live in the current OS user's configuration folder under `L-Bridge` (on Windows, usually `%APPDATA%\L-Bridge`). Each goal can place artifacts in its own chosen local folder. All workspaces currently share the local service's transcript store. Cloud synchronization is not implemented; choosing a folder managed by another sync application is the user's choice.
-
-`state.json` contains goals, messages, roles, tasks, artifact metadata, connection settings, run status, and MCP uncertainty warnings. `mcp-results/` stores shared tool receipts; they can contain project content and images. Goal JSON exports include receipt IDs/previews, not full image bytes. Runner activity retains the last 80 events; model reasoning and raw initialization records are not published. `endpoint.json` contains a per-service local token. Do not share the latter. Exported goal JSON contains the full prompt, messages, root path, summaries and metadata; review it before sharing.
-
-The server binds only to loopback, validates HTTP Host and Origin, requires a random bearer token for data routes, and serves a restrictive content security policy. There is no telemetry or remote asset loading. Local storage does not make Claude or ChatGPT inference local: content agents read becomes part of their provider-hosted conversations.
-
-File tools reject traversal, symlinks and special files and use Go's traversal-resistant `os.Root` operations. Files read/written through the bridge are limited to 512 KiB. This is not a security boundary against other programs running as the same OS user.
-
-When **Files + commands** is enabled, commands run with the OS user's permissions. The selected workspace is the working directory, not a sandbox. Commands can access anything that user can access, including the network. Do not use background or detached jobs. Command timeout is 1–120 seconds with 32 KiB captured output. On Unix, cancellation kills the command's process group; on Windows it invokes `taskkill /T /F` for the running process tree. Detached programs and jobs that outlive their Windows parent may escape this cleanup. Host-native tools are controlled by the host; pausing L-Bridge cannot cancel separate tools launched outside L-Bridge.
-
-## Build and verify
-
-Requires Go 1.26+ and Python 3 for packaging and integration fixtures. The bridge has no third-party Go dependencies. Managed execution additionally requires the external agent runners.
-
-```sh
-go test -race ./...
-go vet ./...
-go build -o ../L-Bridge-dev .
-python3 scripts/team_integration.py ../L-Bridge-dev
-python3 scripts/build.py ../release
-```
-
-The build script produces a Windows x64 executable, Claude MCPB, OpenAI plugin ZIP, source ZIP, complete Windows ZIP, checksums, and a solid-compressed complete archive suitable for sharing by download link. An Apple Silicon development binary can be built with `go build -o L-Bridge .` on a Mac.
-
-Two-process MCP integration test:
-
-```sh
-./L-Bridge --serve --no-open --data-dir ./test-data
-python3 scripts/integration.py ./L-Bridge ./test-data/endpoint.json
-```
-
-Use a disposable test-data directory. The test creates a goal and artifact, launches separate `claude` and `chatgpt` MCP processes, exchanges messages, reads a shared artifact, and completes the confirmation handshake. It does not invoke live models.
-
-Developer options: `--data-dir PATH`, `--port NUMBER`, `--no-open`, `--serve`, `--restart`, `--stop`, `--mcp`, `--agent claude|chatgpt`. `LBRIDGE_HOME` can set the data directory. All adapters must use the same directory. Keep one running service per data directory. A process-owned lock prevents two updated services from opening the same data directory, including when the preferred port is busy. The lock is released by the OS on exit or crash. If a previous run stopped unexpectedly, relaunch to restore saved goals; in-flight commands are not resumed.
-
-## Upgrade from 0.1 or 0.2.0
-
-Stop the old local bridge in Settings and close both hosts before replacing executables or updating plugins. Back up the existing L-Bridge data directory. Use Restart L-Bridge.cmd from the v0.2.1 folder, then update any installed local plugins to the included v0.2.1 packages. The new version reads existing goals and adds default runner settings; it does not move or remove project files. Keep the backup if you later roll back. Do not run old and new versions together against the same data directory.
-
-## Official integration references
-
-- [OpenAI: Non-interactive Codex and saved CLI authentication](https://developers.openai.com/codex/noninteractive)
-- [Claude Code: Programmatic execution](https://code.claude.com/docs/en/headless)
-- [Claude Code: CLI options](https://code.claude.com/docs/en/cli-reference)
-- [Roblox: Built-in Studio MCP setup](https://create.roblox.com/docs/studio/mcp)
-- [OpenAI: Package your plugin and local marketplaces](https://developers.openai.com/plugins/build/plugins)
-- [OpenAI: Desktop-only plugin distribution](https://developers.openai.com/plugins/deploy/desktop-only)
-- [Claude: Local MCP desktop extensions](https://support.claude.com/en/articles/10949351-getting-started-with-local-mcp-servers-on-claude-desktop)
-- [MCP bundle manifest](https://github.com/modelcontextprotocol/mcpb/blob/main/MANIFEST.md)
-- [MCP stdio transport](https://modelcontextprotocol.io/specification/2025-06-18/basic/transports)
-
-L-Bridge is independent software; it is not an official OpenAI or Anthropic product.
-
-
-## Recovering damaged local state
-
-L-Bridge keeps the previous valid saved state as `state.json.bak` in the data folder shown in Settings. Before an update it also copies `state.json` to `state.before-update.json`.
-
-If startup reports damaged JSON, stop L-Bridge and close connected hosts. Preserve the damaged file under another name, then copy the chosen backup to `state.json`. Restart and review the restored goal before continuing. A state backup restores the conversation and task bookkeeping; it does not undo files or edits in external applications. Do not share these backups publicly.
+If state is damaged, stop the bridge, preserve the entire profile, and inspect `state.json.bak` or `state.before-update.json` before restoring a copy as `state.json`. These are bridge snapshots. They cannot restore independently changed files or external tools. [Testing and recovery checks](../TESTING.md)
