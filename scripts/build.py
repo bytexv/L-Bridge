@@ -10,7 +10,7 @@ ALLOWED = set(
 adapter_test.go autoswitch_test.go inputs.go inputs_test.go localapp.go localapp_test.go localmodel.go localmodel_test.go main.go mcp.go mcp_client.go mcp_hub.go process_unix.go process_windows.go runners.go runtime.go service.go service_test.go setup.go setup_test.go store.go store_test.go team_test.go tools.go update.go update_version_test.go vault_darwin.go vault_other.go vault_windows.go
 offline.go offline_test.go scripts/offline.json docs/GUIDE.md docs/banner.svg docs/preview.png docs/preview-dark.png docs/connect.png docs/spc.png go.mod go.sum update.ps1
 scripts/build.py scripts/build_mac.py scripts/resources.go scripts/verify_release.py scripts/connection_integration.py scripts/input_test.js
-scripts/integration.py scripts/restart_integration.py scripts/team_integration.py
+scripts/integration.py scripts/restart_integration.py scripts/profile_integration.py scripts/team_integration.py
 scripts/update_test.ps1 scripts/gui_smoke.py scripts/entry_smoke.py scripts/picker_smoke.py scripts/cli_smoke.py scripts/build_test.py
 web/app.js web/appearance.js web/connections.js web/fonts.css web/help.js web/icon.svg
 web/index.html web/inputs.js web/localmodel.js web/style.css web/team.js
@@ -264,7 +264,8 @@ Use Connections to check responses, remove an entry or see manual instructions.
 This app uses the {profile} profile. Before upgrading, finish work and quit
 connected apps. Stop the old bridge and back up the profile and your projects.
 See docs/GUIDE.md for recovery. Update installed plugins separately. Each
-includes its own copy of the executable.
+includes its own copy of the executable. If Codex still uses L-Bridge RC,
+open the stable app with the same --data-dir and reconnect from that window.
 
 Choose System, Light or Dark in the sidebar or Settings. Models & usage
 lets you select each managed model and check reported limits and tokens.

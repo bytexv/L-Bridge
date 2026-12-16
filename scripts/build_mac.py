@@ -213,6 +213,7 @@ def package_mac(project, output, assets=None, *, universal=False):
             "Choose Settings → Stop local bridge to stop it.\n\n"
             f"This app uses the {app_name} profile. Back up existing data before upgrading.\n"
             "Stop an older bridge before opening this copy. See docs/GUIDE.md for recovery.\n"
+            "For an existing preview profile, see Keep a preview workspace in that guide.\n"
             "Review the folder and access before creating a goal. Desktop handoff is\n"
             "in Connections. For managed runs, use Team & tools. Keys are optional.\n\n"
             "Ad-hoc signed for local testing only. No Developer ID or notarization.\n"

@@ -165,7 +165,32 @@ A matching checksum verifies the bytes against the selected manifest. It does no
 4. Check a saved goal, its project path and access choices before continuing. If you moved the program, check **Connections** and update any old host registrations. Replace any separately installed plugin copies as well. Each plugin has its own executable.
 5. Keep the backup until you have verified your projects. Interrupted teams require review before you choose **Continue task**.
 
-**Coming from a preview?** The `L-Bridge RC` profile stays separate. There is no automatic merge. Disconnect preview registrations from the preview app first, stop that bridge, then reconnect from the stable app. Do not overwrite a stable profile with preview files. To inspect a copy, use `--data-dir` on a stopped backup without `endpoint.json`, `startup.lock` or `service.lock`. Keep the original workspace paths in mind.
+### Keep a preview workspace
+
+The dashboard and the Codex MCP adapter must open the **same data folder**. An older registration can still point to `L-Bridge RC` while a normal 0.5.0 launch opens `L-Bridge`. An empty dashboard in this situation does not mean your goals disappeared. Changing a registration does not change which profile a normal launch opens.
+
+1. Note **Settings → Local data** in the preview app and the folder after `--data-dir` in the host’s L-Bridge entry. Finish active work. From **Connections**, remove the preview connection if you used the guided setup. Quit the host and stop the preview bridge. Back up the entire stopped profile and the project folders.
+2. **Reuse** the original preview directory or **copy** it to an empty, private directory. For a copy, omit `endpoint.json`, `startup.lock` and `service.lock`. Do not merge profiles or replace a populated `L-Bridge` folder. A copy preserves saved workspace paths. They can still point to files in the original location. Keep that location and review the paths before editing.
+3. Launch the stable program with the chosen folder. The examples use the usual preview path. Substitute the actual executable and absolute data directory. Make sure you selected the folder containing your saved `state.json`. A new directory opens an empty workspace.
+
+**Windows PowerShell**
+
+```powershell
+$profileDir = Join-Path $env:APPDATA 'L-Bridge RC'
+if (Test-Path -LiteralPath (Join-Path $profileDir 'state.json')) {
+    & 'C:\Apps\L-Bridge\L-Bridge.exe' --data-dir $profileDir
+}
+```
+
+**Mac Terminal**
+
+```sh
+profile_dir="$HOME/Library/Application Support/L-Bridge RC"
+test -f "$profile_dir/state.json" && "/Applications/L-Bridge.app/Contents/MacOS/L-Bridge" --data-dir "$profile_dir"
+```
+
+4. Check a familiar goal. From **that window**, open **Connections** and connect Codex again. The command must point to the stable executable. The arguments include `--mcp --agent chatgpt --data-dir` followed by the same absolute folder as a single argument. Keep approval prompts enabled. If a different registration remains, review it in the host. Back up the host settings and change only its L-Bridge entry using the generated configuration. [Manual setup](#desktop-apps)
+5. Restart Codex, enable L-Bridge if asked and compare the saved goal in both places. Use this same launch command each time, or save a shortcut with the same quoted folder argument. An ordinary launch without a profile override still uses `L-Bridge`. If you chose a new copy, review provider access again. Do not move credentials between folders.
 
 ### Windows update helper
 

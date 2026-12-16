@@ -227,3 +227,40 @@ func TestWatchWindowOwnership(t *testing.T) {
 		t.Fatal("window altered new service")
 	}
 }
+
+func TestWindowsCodexPinnedPreviewProfile(t *testing.T) {
+	const preview = `C:\Users\Fixture Ω\AppData\Roaming\L-Bridge RC`
+	const stable = `C:\Users\Fixture Ω\AppData\Roaming\L-Bridge`
+	const app = `C:\Program Files\L-Bridge\L-Bridge.exe`
+	entry := func(profile string) desktopEntry {
+		return desktopEntry{app, []string{"--mcp", "--agent", "chatgpt", "--data-dir", profile}}
+	}
+	original := []byte("# keep this setting\r\n[features]\r\n")
+	status, configured, err := editCodex(original, entry(preview))
+	if err != nil || status != "available" {
+		t.Fatal("cannot set up preview directory", status, err)
+	}
+	var doc struct {
+		Servers map[string]struct {
+			Command  string   `toml:"command"`
+			Args     []string `toml:"args"`
+			Approval string   `toml:"default_tools_approval_mode"`
+		} `toml:"mcp_servers"`
+	}
+	if err := toml.Unmarshal(configured, &doc); err != nil {
+		t.Fatal(err)
+	}
+	host := doc.Servers["l-bridge"]
+	if host.Command != app || host.Approval != "prompt" || len(host.Args) != 5 ||
+		host.Args[3] != "--data-dir" || host.Args[4] != preview {
+		t.Fatal("lost explicit profile or approval mode")
+	}
+	status, next, err := editCodex(configured, entry(stable))
+	if err != nil || status != "conflict" || next != nil {
+		t.Fatal("default launch must not change a pinned RC profile", status, err)
+	}
+	status, next, err = editCodex(configured, entry(preview))
+	if err != nil || status != "configured" || !bytes.Equal(next, original) {
+		t.Fatal("could not remove this exact registration", status, err)
+	}
+}

@@ -6,7 +6,7 @@ Give Claude and Codex one brief, a project folder and a task board. Keep working
 
 This guide covers v0.5.0. Check the version on the release page before downloading. If that version is absent, the public downloads are for earlier builds. L-Bridge is independent of Anthropic and OpenAI.
 
-> **Already using L-Bridge?** This version reuses your v0.4.2 profile. Finish active work, quit connected apps and stop the old bridge. Back up your profile and project files before opening the new app. Preview profiles stay separate.
+> **Already using L-Bridge?** This version reuses your v0.4.2 profile. Finish active work, quit connected apps and stop the old bridge. Back up your profile and project files before opening the new app. Preview profiles stay separate. If Codex still uses `L-Bridge RC`, [open that same profile and reconnect](docs/GUIDE.md#keep-a-preview-workspace).
 
 ## New in 0.5.0
 
