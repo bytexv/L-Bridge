@@ -29,6 +29,14 @@ Each approved runner receives only its matching API key through its process envi
 
 L-Bridge does not put configured keys into goal data, command arguments, URLs, dashboard JSON, exports, or release files. It rejects direct echoes of active keys in runner events and tool inputs. Never paste secrets into goals, tool arguments, logs or model prompts. No filter can detect every transformation or unrelated secret in project text. Remove a key before deleting or moving the profile. To revoke a key at its source, use the issuing provider's account controls.
 
+## Model usage, voice and previews
+
+The profile stores managed model choices and reported run counts. Each provider's plan windows, Codex model catalog and account lifetime total are temporary. Refreshing Codex can contact its provider using the CLI's own sign-in. Managed Claude Code runs can report limits. An optional status line reads only the five-hour and seven-day percentages and reset times from one Claude Code session. It uses a temporary settings file in the profile. Disconnect removes that unchanged file and ends the link. No account check sends a prompt. Dashboard links open the provider website.
+
+Microphone capture is opt-in for each recording. L-Bridge processes audio in memory with the bundled English recognizer. Finishing adds words to an editable draft, subject to the same draft and message handling as typed text. L-Bridge does not upload or save the audio. Normal operating system permission decisions may persist. Cancel or Escape discards a recording.
+
+SPC previews are local. The single-window picker is optional. L-Bridge does not send a full preview or record screen audio. On Send, a selected text excerpt, location or image reference becomes part of the saved conversation, including applicable exports. If you confirm a crop, the bridge holds a re-encoded JPEG in memory for up to 15 minutes, accessible to joined agents on that active goal. It is excluded from the saved profile, backups and exports. Revoke access in the sending window or stop the service to prevent future retrieval. Agents and their providers may keep a copy or repeat content after retrieval. Review selections for confidential material.
+
 ## What can leave the computer
 
 - Connected desktop chats and managed CLI runs may send prompts, relevant files, history and tool results to their providers. Opening a desktop app only requests launch. You select the chat, send each starter and manage the host's tool approvals. A manual host connector can discover live goals in its profile. Use a separate profile for unrelated projects.

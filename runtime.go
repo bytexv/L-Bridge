@@ -51,6 +51,9 @@ func (c *Settings) defaults() {
 	}
 }
 func (c Settings) validate() error {
+	if !validModel(c.ClaudeModel) || !validModel(c.CodexModel) {
+		return errors.New("use a model ID without spaces, flags or credentials")
+	}
 	if c.Rounds < 1 || c.Rounds > 40 || c.TurnSeconds < 30 || c.TurnSeconds > 900 {
 		return errors.New("use 1–40 team rounds and 30–900 seconds per agent turn")
 	}
@@ -89,13 +92,15 @@ func validID(s string) bool {
 }
 
 type Runtime struct {
-	providers *providerSessions
-	local     *modelClient
-	s         *Store
-	mu        sync.Mutex
-	runs      map[string]context.CancelFunc
-	tokens    map[string]RunnerScope
-	hub       *MCPHub
+	claudeLink meterLink
+	meters     map[string]meterSnapshot // protected by the store lock, never persisted
+	providers  *providerSessions
+	local      *modelClient
+	s          *Store
+	mu         sync.Mutex
+	runs       map[string]context.CancelFunc
+	tokens     map[string]RunnerScope
+	hub        *MCPHub
 }
 type RunnerScope struct{ Goal, Agent string }
 
@@ -169,6 +174,12 @@ func (app *App) runtimeUI(r *http.Request, a M) (any, error) {
 		}
 		rt.stop(str(a, "goal_id"))
 		return M{"ok": true}, nil
+	case "/api/runner/models":
+		return rt.changeModels(a)
+	case "/api/runner/claude-meter":
+		return rt.claudeMeter(a)
+	case "/api/runner/usage":
+		return rt.readCodex(r.Context(), a)
 	case "/api/runner/settings":
 		if !rt.providers.gate.TryLock() {
 			return nil, errors.New("finish credential setup first")
@@ -191,9 +202,27 @@ func (app *App) runtimeUI(r *http.Request, a M) (any, error) {
 		if rt.hub.busy() {
 			return nil, errors.New("an MCP operation is active; wait or pause its goal")
 		}
+		// Editing tool connections must never reset another window's choices.
+		old := s.state.Settings
+		if _, ok := a["claude_model"]; !ok {
+			cfg.ClaudeModel = old.ClaudeModel
+		}
+		if _, ok := a["codex_model"]; !ok {
+			cfg.CodexModel = old.CodexModel
+		}
 		rt.hub.close()
 		s.state.Settings = cfg
-		return M{"ok": true}, s.save()
+		if err := s.save(); err != nil {
+			s.state.Settings = old
+			return nil, err
+		}
+		if old.Codex != cfg.Codex {
+			delete(rt.meters, "chatgpt")
+		}
+		if old.Claude != cfg.Claude {
+			rt.forgetMeter("claude")
+		}
+		return M{"ok": true}, nil
 	case "/api/runner/update":
 		if rt.busy() || rt.hub.busy() || activeCommands() {
 			return nil, errors.New("stop the team and wait for tools to finish before updating")

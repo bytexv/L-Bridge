@@ -3,14 +3,27 @@
 #import <Cocoa/Cocoa.h>
 #import <WebKit/WebKit.h>
 
-// No native bridge is exposed to content. Only the exact local document
-// may navigate in this window. Only known user-clicked links open externally.
+// Only SPC gets a dedicated start/stop message handler for the system's
+// single-window picker. No arbitrary native commands or file paths.
+id LBInstallPreview(WKWebView *view, NSString *root, NSInteger windowNumber);
+void LBReleasePreview(id preview);
+void LBStopPreview(id preview);
 @interface LBController : NSObject <NSApplicationDelegate, NSWindowDelegate, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate>
 @property(retain) NSWindow *window;
 @property(copy) NSString *root;
+@property(assign) id preview;
 @end
 
 @implementation LBController
+
+- (void)webView:(WKWebView *)view requestMediaCapturePermissionForOrigin:(WKSecurityOrigin *)origin
+    initiatedByFrame:(WKFrameInfo *)frame type:(WKMediaCaptureType)type
+    decisionHandler:(void (^)(WKPermissionDecision))reply API_AVAILABLE(macos(12.0)) {
+    NSURL *root = [NSURL URLWithString:self.root];
+    BOOL local = frame.isMainFrame && [origin.protocol isEqualToString:root.scheme] &&
+        [origin.host isEqualToString:root.host] && origin.port == root.port.integerValue;
+    reply(local && type == WKMediaCaptureTypeMicrophone ? WKPermissionDecisionPrompt : WKPermissionDecisionDeny);
+}
 
 - (void)windowWillClose:(NSNotification *)note {
     [NSApp stop:nil];
@@ -36,7 +49,9 @@
         }
     }
     if (action.navigationType == WKNavigationTypeLinkActivated &&
-        ([target isEqualToString:@"https://github.com/bytexv/L-Bridge/releases"] ||
+        ([target isEqualToString:@"https://claude.ai/settings/usage"] ||
+         [target isEqualToString:@"https://chatgpt.com/codex/settings/usage"] ||
+         [target isEqualToString:@"https://github.com/bytexv/L-Bridge/releases"] ||
          [target isEqualToString:@"https://code.claude.com/docs/en/setup"] ||
          [target isEqualToString:@"https://developers.openai.com/codex/cli"] ||
          [target isEqualToString:@"https://developers.openai.com/codex/mcp/"] ||
@@ -96,12 +111,13 @@
     panel.canChooseDirectories = NO;
     panel.canChooseFiles = YES;
     panel.allowsMultipleSelection = NO;
-    panel.message = @"Choose a UTF-8 document to review in your draft.";
+    panel.message = [self.window.title hasPrefix:@"SPC"] ? @"Choose a screenshot to review and crop." : @"Choose a UTF-8 document to review in your draft.";
     [panel beginSheetModalForWindow:self.window completionHandler:^(NSModalResponse result){
         reply(result == NSModalResponseOK ? panel.URLs : nil);
     }];
 }
 - (void)webViewWebContentProcessDidTerminate:(WKWebView *)view {
+    LBStopPreview(self.preview);
     [view reload];
 }
 - (void)webView:(WKWebView *)view didFailProvisionalNavigation:(WKNavigation *)nav withError:(NSError *)error {
@@ -148,7 +164,7 @@ static void LBMakeMenus(void) {
     NSApp.mainMenu = bar;
 }
 
-void LBOpen(const char *url, const char *script) {
+void LBOpen(const char *url, const char *script, int floating) {
     @autoreleasepool {
         [NSApplication sharedApplication];
         [NSApp setActivationPolicy:NSApplicationActivationPolicyRegular];
@@ -158,6 +174,7 @@ void LBOpen(const char *url, const char *script) {
         LBMakeMenus();
         NSRect area = [NSScreen mainScreen].visibleFrame;
         NSRect initial = NSMakeRect(0,0,MIN(1240,area.size.width*0.92),MIN(824,area.size.height*0.91));
+        if (floating) initial = NSMakeRect(0,0,MIN(468,area.size.width*0.90),MIN(728,area.size.height*0.91));
         NSWindow *window = [[[NSWindow alloc] initWithContentRect:initial
             styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable
             backing:NSBackingStoreBuffered defer:NO] autorelease];
@@ -166,8 +183,17 @@ void LBOpen(const char *url, const char *script) {
         window.title = @"L-Bridge";
         window.contentMinSize = NSMakeSize(580,420);
         host.window = window;
-        [window center];
-        [window setFrameAutosaveName:@"L-Bridge Workspace"];
+        if (floating) {
+            window.title = @"SPC · Speak to Change";
+            window.contentMinSize = NSMakeSize(340,400);
+            window.level = NSFloatingWindowLevel;
+            window.collectionBehavior = NSWindowCollectionBehaviorMoveToActiveSpace | NSWindowCollectionBehaviorFullScreenAuxiliary;
+            [window setFrameTopLeftPoint:NSMakePoint(NSMaxX(area)-initial.size.width-20,NSMaxY(area)-18)];
+            [window setFrameAutosaveName:@"L-Bridge SPC"];
+        } else {
+            [window center];
+            [window setFrameAutosaveName:@"L-Bridge Workspace"];
+        }
 
         WKWebViewConfiguration *config = [[[WKWebViewConfiguration alloc] init] autorelease];
         config.websiteDataStore = [WKWebsiteDataStore nonPersistentDataStore];
@@ -180,11 +206,14 @@ void LBOpen(const char *url, const char *script) {
         view.UIDelegate = host;
         view.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
         window.contentView = view;
+        if (floating) host.preview = LBInstallPreview(view, host.root, window.windowNumber);
         [view loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:host.root]]];
         [window makeKeyAndOrderFront:nil];
         [window makeFirstResponder:view];
         [NSApp activateIgnoringOtherApps:YES];
         [NSApp run];
+        LBReleasePreview(host.preview);
+        host.preview = nil;
         view.navigationDelegate = nil;
         view.UIDelegate = nil;
         NSApp.delegate = nil;

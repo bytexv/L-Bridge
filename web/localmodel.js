@@ -28,7 +28,7 @@ function localReview(goal) {
     </div>
     <button type="button" class="btn small" id="list-models">Refresh models</button>
     <div class="field"><label for="local-question">Text to send</label>
-      <textarea id="local-question" maxlength="32000" required rows="5">${esc('Review this goal and suggest one improvement or missing test.\n\n' + goal.prompt.slice(0, 30000))}</textarea>
+      <textarea id="local-question" maxlength="32000" required rows="5">${esc('Review this goal and suggest one improvement or missing test.\n\n' + goal.prompt.slice(0, 30000))}</textarea>${dictation.controls("local-question")}
       <small>The model receives this text and a short review instruction. No files, tools or conversation history.</small></div>
     <p role="status" id="local-status"></p>
     <div id="local-answer" hidden><h3>Private preview</h3><p class="model-reply" tabindex="0"></p>

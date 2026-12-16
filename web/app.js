@@ -6,6 +6,14 @@ const esc = (s) =>
     (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
   );
 const icons = {
+  mic: 'M9 5a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0z M5 10v1a7 7 0 0 0 14 0v-1 M12 18v4 M8 22h8',
+  scope: 'M8 3H3v5 M16 3h5v5 M3 16v5h5 M21 16v5h-5 M7 12h2 M12 8v8 M15 10v4 M18 12h0',
+  close: 'M6 6l12 12 M18 6 6 18',
+  image: 'M3 4h18v16H3z M3 16l5-5 4 4 3-3 6 5 M16 8h.1',
+  model: 'M3 17a9 9 0 1 1 18 0 M12 15l5-6 M11 17a1 1 0 1 0 2 0a1 1 0 1 0-2 0 M4 20h16',
+  dark: 'M20 15a9 9 0 0 1-11-11A9 9 0 1 0 20 15Z',
+  light: 'M12 7a5 5 0 1 1 0 10a5 5 0 0 1 0-10 M12 2v2 M12 20v2 M2 12h2 M20 12h2 M5 5l1 1 M18 18l1 1 M5 19l1-1 M18 6l1-1',
+  system: 'M3 4h18v13H3z M12 17v3 M8 20h8',
   bridge: 'M4 5v14h7 M13 7l6 5-6 5 M9 12h10',
   grid: 'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',
   plug: 'M8 3v5 M16 3v5 M6 8h12v4a6 6 0 0 1-12 0z M12 18v4',
@@ -39,6 +47,10 @@ const avatar = (a, cls = '') =>
   `<div class="avatar ${esc(a)} ${cls}" aria-hidden="true">${a === 'claude' ? '✳' : a === 'chatgpt' ? '✺' : a === 'you' ? 'YOU' : '↗'}</div>`;
 const name = (a) => ({ claude: 'Claude', chatgpt: 'Codex', you: 'You', system: 'L-Bridge' })[a] || a;
 const isDesktopWindow = typeof window.__lbridgeBootstrap === 'string';
+const floatingGoal=window.__lbridgeSPC || new URLSearchParams(location.hash.slice(1)).get('spc') || history.state?.spc || '';
+let spcGoal=/^[0-9a-f]{12}$/.test(floatingGoal)?floatingGoal:'';
+delete window.__lbridgeSPC;
+if(spcGoal && window.opener)window.opener=null;
 let token = window.__lbridgeBootstrap ||
   new URLSearchParams(location.hash.slice(1)).get('token') ||
   sessionStorage.getItem('lbridge-token') ||
@@ -46,13 +58,13 @@ let token = window.__lbridgeBootstrap ||
 delete window.__lbridgeBootstrap;
 if (token && !isDesktopWindow) {
   sessionStorage.setItem('lbridge-token', token);
-  history.replaceState(null, '', location.pathname);
+  history.replaceState(spcGoal?{spc:spcGoal}:null, '', location.pathname);
 }
 let lastRequestError = '';
 let desktopReady = false;
 let sending = false;
 let state = { goals: [] },
-  selected = localStorage.getItem('lbridge-selected') || '',
+  selected = spcGoal || localStorage.getItem('lbridge-selected') || '',
   page = 'bridge',
   tab = 'conversation',
   raw = false,
@@ -108,11 +120,11 @@ async function api(path, data, cancel) {
     return await r.json();
   } catch (e) {
     const msg = cancel?.aborted
-      ? 'Sign-in cancelled. Check connections before trying again.'
+      ? (path==='runner/usage'?'Usage check cancelled':'Sign-in cancelled. Check connections before trying again.')
       : e.name === 'AbortError'
         ? 'Connection timed out. Saved progress is retained. Check the result before repeating an edit.'
         : e.message;
-    if (data !== undefined && !['workspace-input', 'local-app', 'runner/setup', 'appearance', 'desktop-setup', 'desktop-window'].includes(path))
+    if (data !== undefined && !path.startsWith('spc/') && !['runner/models', 'runner/usage', 'runner/claude-meter', 'workspace-input', 'local-app', 'runner/setup', 'appearance', 'desktop-setup', 'desktop-window'].includes(path))
       lastRequestError = msg;
     throw Object.assign(Error(msg), { status: e.status });
   } finally {
@@ -158,6 +170,7 @@ async function refreshState(force) {
     appearance.sync(savedAppearance, appearanceRevision);
     const sig =
       JSON.stringify(data) +
+      Object.values(data.account_usage || {}).flatMap(m=>m.windows || []).map(activeWindow).join() +
       data.goals
         .map((g) =>
           Object.values(g.agents || {})
@@ -171,7 +184,7 @@ async function refreshState(force) {
     const service = $('#service-status');
     if (service) service.textContent = 'Local service running';
     if (
-      !current() &&
+      !spcGoal && !current() &&
       state.goals.length &&
       !$('.first-run #new-form')?.matches(':focus-within') &&
       !$('.first-run #title')?.value &&
@@ -179,7 +192,7 @@ async function refreshState(force) {
     )
       selected = state.goals.at(-1).id;
     const editing = modal.open && !force;
-    if ((force || sig !== signature) && !editing) {
+    if ((force || sig !== signature || spcGoal) && !editing) {
       render(!force);
       signature = sig;
     }
@@ -237,7 +250,7 @@ function bridge(g) {
       <div class="bridge-metrics">
         <span>${icon('lock')} ${g.mode === 'commands' ? 'Files + commands' : g.mode === 'read' ? 'Read only' : 'Read + write files'}</span>
         <span>${icon('leaf')} Web research ${g.web_access ? 'on' : 'off'}</span>
-        <span>${icon('chat')} ${g.messages.filter((m) => ['claude', 'chatgpt'].includes(m.agent)).length} agent updates</span>
+
         <span>${icon('signal')} ${formatBytes(g.bytes_sent)} shared</span>
         ${g.demo ? '' : quickButton() + '<button class="text-link" data-page="settings">Edit access</button>'}
       </div>
@@ -247,9 +260,10 @@ function agentCard(g, a) {
   const status = agentState(g, a);
   const runner = g.team?.agents[a];
   return `<div class="agent">${avatar(a)}<div class="agent-info">
-    <h3>${name(a)}</h3>
+    <h3>${a==='chatgpt'?'ChatGPT · Codex':name(a)}</h3>
     <p>${esc(g.agents[a]?.role || 'No role assigned')}</p>
     <div class="agent-status"><span class="dot ${['Recently active', 'Running from L-Bridge'].includes(status) ? 'active' : ''}"></span>${esc(status)}</div>
+    ${modelSummary(g,a)}
     ${runner?.message && g.team?.status === 'running' ? `<p class="turn-summary">${esc(runner.message)}</p>` : ''}
     </div></div>`;
 }
@@ -322,6 +336,7 @@ document.addEventListener('keydown', (event) => {
 });
 
 function render(poll = false) {
+  if(spcGoal){steering.render(current());return;}
   if (!poll) rememberEditor();
   const oldCompose = $('#compose');
   const detailOpen = $('.run-details')?.open;
@@ -329,7 +344,7 @@ function render(poll = false) {
     scroll = feed?.scrollTop || 0,
     atBottom = feed ? feed.scrollHeight - feed.scrollTop - feed.clientHeight < 35 : true;
   const g = current();
-  const layout = `<div class="shell"><aside class="sidebar"><div class="brand"><img src="/icon.svg" alt="" width="26" height="26">L-Bridge<small>RC</small></div><nav class="nav" aria-label="Main navigation"><button data-page="bridge" class="${page === 'bridge' ? 'active' : ''}">${icon('grid')}Workspace</button><button data-page="connections" class="${page === 'connections' ? 'active' : ''}">${icon('plug')}Connections</button><button data-page="runners" class="${page === 'runners' ? 'active' : ''}">${icon('bolt')}Team & tools</button><button data-page="settings" class="${page === 'settings' ? 'active' : ''}">${icon('settings')}Settings</button></nav><div class="side-label">Goals<button data-action="new" aria-label="New goal">+</button></div><div class="goal-links">${
+  const layout = `<div class="shell"><aside class="sidebar"><div class="brand"><img src="/icon.svg" alt="" width="26" height="26">L-Bridge<small>RC</small></div>${appearance.shortcuts()}<nav class="nav" aria-label="Main navigation"><button data-page="bridge" class="${page === 'bridge' ? 'active' : ''}">${icon('grid')}Workspace</button><button data-page="connections" class="${page === 'connections' ? 'active' : ''}">${icon('plug')}Connections</button><button data-page="runners" class="${page === 'runners' ? 'active' : ''}">${icon('bolt')}Team & tools</button><button data-page="models" class="${page === 'models' ? 'active' : ''}">${icon('model')}Models &amp; usage</button><button data-page="settings" class="${page === 'settings' ? 'active' : ''}">${icon('settings')}Settings</button></nav><div class="side-label">Goals<button data-action="new" aria-label="New goal">+</button></div><div class="goal-links">${
     [...state.goals]
       .reverse()
       .map(
@@ -337,7 +352,7 @@ function render(poll = false) {
           `<button class="goal-link ${selected === x.id ? 'active' : ''}" data-goal="${esc(x.id)}"><span class="dot ${esc(x.status)}"></span><span class="title">${esc(x.title)}</span></button>`,
       )
       .join('') || '<p class="empty-goals">No goals yet.</p>'
-  }</div><div class="side-bottom"><span class="dot active"></span> <span id="service-status">${state.version ? 'Local service running' : 'Connecting…'}</span><small>L-Bridge ${esc(state.version || '')}</small></div></aside><main class="main"><header class="topbar"><div class="breadcrumbs"><b>${page === 'connections' ? 'Connections' : page === 'runners' ? 'Team & tools' : page === 'settings' ? 'Settings' : 'Workspace'}</b></div><div class="top-right"><button class="search" data-action="jump">${icon('search', 13)}Jump to a goal <span class="key">${navigator.platform.includes('Mac') ? '⌘' : 'Ctrl'} K</span></button>${helpEnabled ? '<button class="quick-guide" data-action="guide"><span aria-hidden="true">?</span> Guide</button>' : ''}${page === 'bridge' && !g ? '' : `<button class="btn" data-action="new">${icon('plus')} New goal</button>`}</div></header><div class="content" id="content" tabindex="-1">${lastRequestError ? `<div class="error-banner" role="alert">${esc(lastRequestError)}</div>` : ''}${page === 'bridge' ? (g ? goalPage(g) : welcome()) : page === 'connections' ? connections() : page === 'runners' ? runners() : settings(g)}</div></main></div>`;
+  }</div><div class="side-bottom"><span class="dot active"></span> <span id="service-status">${state.version ? 'Local service running' : 'Connecting…'}</span><small>L-Bridge ${esc(state.version || '')}</small></div></aside><main class="main"><header class="topbar"><div class="breadcrumbs"><b>${page === 'connections' ? 'Connections' : page === 'runners' ? 'Team & tools' : page === 'settings' ? 'Settings' : page === 'models' ? 'Models & usage' : 'Workspace'}</b></div><div class="top-right"><button class="search" data-action="jump">${icon('search', 13)}Jump to a goal <span class="key">${navigator.platform.includes('Mac') ? '⌘' : 'Ctrl'} K</span></button>${helpEnabled ? '<button class="quick-guide" data-action="guide"><span aria-hidden="true">?</span> Guide</button>' : ''}${page === 'bridge' && !g ? '' : `<button class="btn" data-action="new">${icon('plus')} New goal</button>`}</div></header><div class="content" id="content" tabindex="-1">${lastRequestError ? `<div class="error-banner" role="alert">${esc(lastRequestError)}</div>` : ''}${page === 'bridge' ? (g ? goalPage(g) : welcome()) : page === 'connections' ? connections() : page === 'runners' ? runners() : page === 'models' ? modelsPage() : settings(g)}</div></main></div>`;
   const app = $('#app');
   const template = document.createElement('template');
   template.innerHTML = layout;
@@ -352,6 +367,7 @@ function render(poll = false) {
     if (candidate && JSON.stringify(candidate.dataset) === JSON.stringify(focused.dataset))
       candidate.focus({ preventScroll: true });
   }
+  syncModelControls();
   wireEditor($('.first-run #new-form'));
   mountDesktopSetup($('#desktop-setup'));
   if (detailOpen && $('.run-details')) $('.run-details').open = true;
@@ -401,7 +417,7 @@ function welcome() {
 }
 
 function goalPage(g) {
-  return `${g.demo ? '<div class="demo-banner"><span>Sample goal · No models are connected.</span><button data-action="new">New goal</button></div>' : ''}<div class="page-heading"><div>${g.demo ? '' : `<div class="status-line"><span class="dot ${esc(g.status)}"></span> ${esc(status(g))}</div>`}<h1>${esc(g.title)}</h1><p class="subtext">${esc(g.prompt.length > 145 ? g.prompt.slice(0, 145) + '…' : g.prompt)}</p>${g.prompt.length > 145 ? `<details class="full-goal"><summary>Read full instructions</summary><p>${esc(g.prompt)}</p></details>` : ''}</div><div class="actions">${g.demo ? '' : '<button type="button" class="btn" data-action="local-model">Ask local model</button>'}<button class="btn" data-action="export">${icon('export')}Export</button>${g.status === 'completed' ? '<span class="note">Add a direction to reopen this goal.</span>' : !g.demo ? `<button class="btn team-start" data-action="${g.team?.status === 'running' ? 'team-stop' : g.team ? 'team-continue' : 'team-start'}">${icon(g.team?.status === 'running' ? 'pause' : 'play')}${g.team?.status === 'running' ? 'Stop Team' : g.team ? 'Continue task' : 'Start Team'}</button>${helpIcon('start')}${g.team?.status === 'running' ? '' : `<button class="btn" data-action="${g.status === 'active' ? 'pause' : 'resume'}">${icon(g.status === 'active' ? 'pause' : 'play')}${g.status === 'active' ? 'Pause' : 'Resume'}</button>`}` : ''}</div></div>${bridge(g)}${teamPanel(g)}<div class="body-grid"><section class="panel"><div class="panel-top"><div class="tabs" role="tablist" aria-label="Goal views">${[
+  return `${g.demo ? '<div class="demo-banner"><span>Sample goal · No models are connected.</span><button data-action="new">New goal</button></div>' : ''}<div class="page-heading"><div>${g.demo ? '' : `<div class="status-line"><span class="dot ${esc(g.status)}"></span> ${esc(status(g))}</div>`}<h1>${esc(g.title)}</h1><p class="subtext">${esc(g.prompt.length > 145 ? g.prompt.slice(0, 145) + '…' : g.prompt)}</p>${g.prompt.length > 145 ? `<details class="full-goal"><summary>Read full instructions</summary><p>${esc(g.prompt)}</p></details>` : ''}</div><div class="actions">${g.demo ? '' : `<button type="button" class="btn spc-open" data-open-spc>${icon('scope',17)}SPC · Speak to Change</button><button type="button" class="btn" data-action="local-model">Ask local model</button>`}<button class="btn" data-action="export">${icon('export')}Export</button>${g.status === 'completed' ? '<span class="note">Add a direction to reopen this goal.</span>' : !g.demo ? `<button class="btn team-start" data-action="${g.team?.status === 'running' ? 'team-stop' : g.team ? 'team-continue' : 'team-start'}">${icon(g.team?.status === 'running' ? 'pause' : 'play')}${g.team?.status === 'running' ? 'Stop Team' : g.team ? 'Continue task' : 'Start Team'}</button>${helpIcon('start')}${g.team?.status === 'running' ? '' : `<button class="btn" data-action="${g.status === 'active' ? 'pause' : 'resume'}">${icon(g.status === 'active' ? 'pause' : 'play')}${g.status === 'active' ? 'Pause' : 'Resume'}</button>`}` : ''}</div></div>${bridge(g)}${teamPanel(g)}<div class="body-grid"><section class="panel"><div class="panel-top"><div class="tabs" role="tablist" aria-label="Goal views">${[
     ['conversation', 'Conversation'],
     ['tasks', 'Task board'],
     ['artifacts', 'Artifacts'],
@@ -416,7 +432,7 @@ function goalPage(g) {
 }
 function conversation(g) {
   const msgs = g.messages;
-  return `<div class="feed" tabindex="0" role="log" aria-label="Shared conversation">${msgs.map((m) => `<article class="message">${avatar(m.agent)}<div class="msg-content"><div class="msg-head"><b>${esc(name(m.agent))}</b><span class="msg-type">${esc(m.kind)}</span><time>${new Date(m.time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</time></div><div class="msg-body ${raw ? 'raw' : ''}">${esc(raw || (m.agent === 'you' && m.kind === 'goal') ? m.body : m.summary || m.body)}</div></div></article>`).join('')}${!g.demo && !g.team && Object.keys(g.agents).length < 2 ? `<div class="empty start-options"><h3>${Object.keys(g.agents).length ? 'Waiting for the second agent' : 'Ready for a handoff'}</h3><p>Use Start Team for a managed run, send a starter in each desktop chat, or ask a local model for feedback.</p><div class="actions"><button class="btn small" data-page="connections">Desktop handoff ${icon('arrow', 12)}</button><button class="btn small" data-page="runners">CLI setup</button></div></div>` : ''}</div><form class="composer" id="message-form"><div class="compose-box"><textarea id="compose" aria-label="Direction to both agents" placeholder="Add a thought, steer the work, or ask a question…" ${g.demo ? 'disabled' : ''} rows="1" maxlength="8000"></textarea><button class="send" aria-label="Send to both agents" ${g.demo ? 'disabled' : ''}>${icon('arrow', 17)}</button></div><div class="compose-note"><span>Shared on the next sync or team round. ${helpIcon('messages')}</span><span>${navigator.platform.includes('Mac') ? '⌘' : 'Ctrl'} + Enter to send</span></div></form>`;
+  return `<div class="feed" tabindex="0" role="log" aria-label="Shared conversation">${msgs.map((m) => `<article class="message">${avatar(m.agent)}<div class="msg-content"><div class="msg-head"><b>${esc(name(m.agent))}</b><span class="msg-type">${esc(m.kind)}</span><time>${new Date(m.time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</time></div><div class="msg-body ${raw ? 'raw' : ''}">${esc(raw || (m.agent === 'you' && m.kind === 'goal') ? m.body : m.summary || m.body)}</div></div></article>`).join('')}${!g.demo && !g.team && Object.keys(g.agents).length < 2 ? `<div class="empty start-options"><h3>${Object.keys(g.agents).length ? 'Waiting for the second agent' : 'Ready for a handoff'}</h3><p>Use Start Team for a managed run, send a starter in each desktop chat, or ask a local model for feedback.</p><div class="actions"><button class="btn small" data-page="connections">Desktop handoff ${icon('arrow', 12)}</button><button class="btn small" data-page="runners">CLI setup</button></div></div>` : ''}</div><form class="composer" id="message-form"><div class="compose-box"><textarea id="compose" aria-label="Direction to both agents" placeholder="Add a thought, steer the work, or ask a question…" ${g.demo ? 'disabled' : ''} rows="1" maxlength="8000"></textarea><button class="send" aria-label="Send to both agents" ${g.demo ? 'disabled' : ''}>${icon('arrow', 17)}</button></div>${g.demo?"":dictation.controls("compose")}<div class="compose-note"><span>Shared on the next sync or team round. ${helpIcon('messages')}</span><span>${navigator.platform.includes('Mac') ? '⌘' : 'Ctrl'} + Enter to send</span></div></form>`;
 }
 function taskBoard(g) {
   if (!g.tasks.length)
@@ -442,9 +458,10 @@ function artifacts(g) {
   return `<div class="artifact-list">${g.artifacts.length ? g.artifacts.map((a) => `<article class="artifact">${icon('file', 24)}<div><b>${esc(a.path)}</b><small>${formatBytes(a.bytes)} · ${esc(name(a.agent))} · ${esc(a.hash.slice(0, 12))}</small></div></article>`).join('') : `<div class="empty">${icon('folder', 35)}<h3>No artifacts yet</h3><p>Files saved with L-Bridge appear here with their author and version hash. Files made through host tools stay in the workspace.</p><button class="btn small" data-action="folder">Open workspace ${icon('arrow', 12)}</button></div>`}</div>`;
 }
 function settings(g) {
-  return `<div class="page-heading"><div><h1>Settings</h1><p class="subtext">Appearance, workspace access and local service preferences.</p></div></div>${appearance.panel()}${learningSettings()}${g && !g.demo ? `<form class="settings-block" id="settings-form"><h3>${esc(g.title)}</h3><div class="settings-row"><span>Workspace access ${helpIcon('access')}</span><select name="mode" aria-label="Workspace access"><option value="read" ${g.mode === 'read' ? 'selected' : ''}>Read only</option><option value="files" ${g.mode === 'files' ? 'selected' : ''}>Read + write files</option><option value="commands" ${g.mode === 'commands' ? 'selected' : ''}>Files + commands</option></select></div><div class="settings-row"><span>Action allowance ${helpIcon('allowance')}</span><input type="number" name="limit" min="10" max="10000" value="${g.limit}" aria-label="Action allowance"></div><label class="help-setting"><span><b>Web research ${helpIcon('web')}</b><small>Enable live search and page fetching for this goal. Queries go to providers and websites. Changing this stops the current team; press Continue task.</small></span><input type="checkbox" name="web_access" ${g.web_access ? 'checked' : ''} aria-label="Web research"></label><label class="help-setting"><span><b>Auto switch ${helpIcon('auto-switch')}</b><small>In Start Team, if one runner fails, let the other take over this goal and unfinished tasks. Completion may have no second-agent review. Changing this stops the current team.</small></span><input type="checkbox" name="auto_switch" ${g.auto_switch ? 'checked' : ''} aria-label="Auto switch"></label><p>File tools stay within the selected workspace. Commands run with your operating-system user’s permissions; the workspace is their starting directory, not a sandbox.</p><button class="btn dark">Save workspace settings</button></form>` : '<div class="hint">Create or select a live goal to adjust its workspace access and allowance.</div>'}<section class="settings-block"><h3>Usage and limits</h3><p>Agents sync new messages using a cursor, exchange compact work in any language, and refer to files by path and hash. Readable summaries keep you in the loop. There’s no automatic model call to summarize the chat.</p><p>L-Bridge measures bytes and actions, plus token usage reported by its runners. It does not know your subscription quota or bill, and never invents a savings percentage. The default allowance is 120 bridge work actions per goal.</p></section><section class="settings-block"><h3>Updates</h3><p>${state.platform === 'windows' ? 'Install a newer stable Windows release. Stop active work first. Your goals stay in the local data folder.</p><button class="btn" data-action="update-app">Check &amp; install update</button>' : 'Automatic updates are available for Windows. Keep this candidate separate from your regular installation.</p>'}<p><a href="https://github.com/bytexv/L-Bridge/releases" target="_blank" rel="noopener">Downloads and release notes ↗</a></p></section><section class="settings-block"><h3>Local data</h3><div class="folder">${esc(state.data_dir || 'Local application data')}</div><p>Goals and transcripts are stored here. Each goal may use its own folder for files. Model credentials are kept separate from goal data.</p><button class="btn" data-action="shutdown">Stop local bridge</button><p class="note"><b>Closing this window leaves L-Bridge running.</b> Use Stop local bridge to exit. ${state.platform === 'windows' ? 'If upgrading, use Restart L-Bridge.cmd from the new release folder.' : 'Reopen the application to restart it.'}</p></section>`;
+  return `<div class="page-heading"><div><h1>Settings</h1><p class="subtext">Pick System, Light or Dark. Appearance changes save immediately.</p></div></div>${appearance.panel()}${learningSettings()}${g && !g.demo ? `<form class="settings-block" id="settings-form"><h3>${esc(g.title)}</h3><div class="settings-row"><span>Workspace access ${helpIcon('access')}</span><select name="mode" aria-label="Workspace access"><option value="read" ${g.mode === 'read' ? 'selected' : ''}>Read only</option><option value="files" ${g.mode === 'files' ? 'selected' : ''}>Read + write files</option><option value="commands" ${g.mode === 'commands' ? 'selected' : ''}>Files + commands</option></select></div><div class="settings-row"><span>Action allowance ${helpIcon('allowance')}</span><input type="number" name="limit" min="10" max="10000" value="${g.limit}" aria-label="Action allowance"></div><label class="help-setting"><span><b>Web research ${helpIcon('web')}</b><small>Enable live search and page fetching for this goal. Queries go to providers and websites. Changing this stops the current team; press Continue task.</small></span><input type="checkbox" name="web_access" ${g.web_access ? 'checked' : ''} aria-label="Web research"></label><label class="help-setting"><span><b>Auto switch ${helpIcon('auto-switch')}</b><small>In Start Team, if one runner fails, let the other take over this goal and unfinished tasks. Completion may have no second-agent review. Changing this stops the current team.</small></span><input type="checkbox" name="auto_switch" ${g.auto_switch ? 'checked' : ''} aria-label="Auto switch"></label><p>File tools stay within the selected workspace. Commands run with your operating-system user’s permissions; the workspace is their starting directory, not a sandbox.</p><button class="btn dark">Save workspace settings</button></form>` : '<div class="hint">Create or select a live goal to adjust its workspace access and allowance.</div>'}<section class="settings-block"><h3>Usage and limits</h3><button class="text-link" data-page="models">Choose models and view provider usage ${icon('arrow',13)}</button><p>Agents sync new messages using a cursor, exchange compact work in any language, and refer to files by path and hash. Readable summaries keep you in the loop. There’s no automatic model call to summarize the chat.</p><p>Provider limits and token counts are shown separately from the workspace action allowance. The default allowance is 120 bridge work actions per goal.</p></section><section class="settings-block"><h3>Updates</h3><p>${state.platform === 'windows' ? 'Install a newer stable Windows release. Stop active work first. Your goals stay in the local data folder.</p><button class="btn" data-action="update-app">Check &amp; install update</button>' : 'Automatic updates are available for Windows. Keep this candidate separate from your regular installation.</p>'}<p><a href="https://github.com/bytexv/L-Bridge/releases" target="_blank" rel="noopener">Downloads and release notes ↗</a></p></section><section class="settings-block"><h3>Local data</h3><div class="folder">${esc(state.data_dir || 'Local application data')}</div><p>Goals and transcripts are stored here. Each goal may use its own folder for files. Model credentials are kept separate from goal data.</p><button class="btn" data-action="shutdown">Stop local bridge</button><p class="note"><b>Closing this window leaves L-Bridge running.</b> Use Stop local bridge to exit. ${state.platform === 'windows' ? 'If upgrading, use Restart L-Bridge.cmd from the new release folder.' : 'Reopen the application to restart it.'}</p></section>`;
 }
 function showModal(html) {
+  dictation.cancel();
   $('#toast').classList.remove('show');
   modal.innerHTML = html;
   modal.setAttribute('aria-label', modal.querySelector('h2')?.textContent || 'L-Bridge');
@@ -464,7 +481,7 @@ function editor(inline) {
   ${inline ? '' : '<div class="modal-head"><h2>New goal</h2><button type="button" class="modal-close" data-action="close" aria-label="Close">×</button></div>'}
   <div class="field"><label for="title">Goal name</label><input id="title" name="title" placeholder="e.g. Improve search" required maxlength="120"></div>
   <div class="field"><label for="prompt">Instructions ${helpIcon('prompt')}</label>
-   <textarea id="prompt" name="prompt" placeholder="Describe the work and how the team should check it." required maxlength="32000"></textarea></div>
+   <textarea id="prompt" name="prompt" placeholder="Describe the work and how the team should check it." required maxlength="32000"></textarea>${dictation.controls("prompt")}</div>
   <div class="field folder-field"><label for="root">Workspace folder <span class="note">optional</span> ${helpIcon('workspace')}</label>
     <input id="root" name="root" placeholder="Leave blank for a new local folder"><small>Paste or drop a full folder path. Use Browse for a folder on disk.</small></div>
   <div class="field-row">
@@ -505,6 +522,7 @@ document.addEventListener('click', async (e) => {
       render();
       $('#content').focus();
       window.scrollTo(0, 0);
+      if (b.dataset.modelFocus) document.querySelector('[data-model-select="' + b.dataset.modelFocus + '"]')?.focus();
       if (b.dataset.localSetup) $('#local-setup')?.focus();
       return;
     }
@@ -525,6 +543,8 @@ document.addEventListener('click', async (e) => {
     }
     const a = b.dataset.action,
       g = current();
+    if (['team-start','team-continue'].includes(a) && modelEdits)
+      throw Error('Save or reload your choices under Models & usage before starting.');
     switch (a) {
       case 'team-continue':
         await api('team/continue', { goal_id: g.id });
@@ -668,7 +688,7 @@ document.addEventListener('submit', async (e) => {
 document.addEventListener('keydown', (e) => {
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
     e.preventDefault();
-    if (!modal.open) jump();
+    if (!modal.open && !spcGoal) jump();
   }
   if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && e.target.id === 'compose') {
     e.preventDefault();
@@ -693,7 +713,7 @@ window.addEventListener('hashchange', () => {
   if (next) {
     token = next;
     sessionStorage.setItem('lbridge-token', token);
-    history.replaceState(null, '', location.pathname);
+    history.replaceState(spcGoal?{spc:spcGoal}:null, '', location.pathname);
     refresh(true);
   }
 });
@@ -701,4 +721,4 @@ render();
 refresh();
 setInterval(() => {
   if (!document.hidden) refresh();
-}, 2500);
+}, spcGoal?1250:2500);

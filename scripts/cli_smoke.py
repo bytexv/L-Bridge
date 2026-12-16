@@ -90,7 +90,7 @@ def main(entry, claude, codex):
                 flush=True,
             )
             if b"Run the offline fixture" in data:
-                received[a] = {"bridge": b"bridge_join" in data, "advertised": tools}
+                received[a] = {"bridge": b"bridge_join" in data, "advertised": tools, "model": req["model"]}
             reply = "Offline fixture for " + a + " completed."
             if a == "Claude":
                 msg = {
@@ -274,7 +274,7 @@ def main(entry, claude, codex):
                         "Content-Type": "application/json",
                     },
                 )
-                with urllib.request.urlopen(req, timeout=8) as r:
+                with urllib.request.urlopen(req, timeout=25) as r:
                     return json.load(r)
 
             api(
@@ -284,10 +284,24 @@ def main(entry, claude, codex):
                     "rounds": 1,
                     "turn_seconds": 45,
                     "servers": [],
+                },
+            )
+            api("runner/models",{
+                    "previous_claude": "", "previous_codex": "",
                     "claude_model": "claude-sonnet-4-5",
                     "codex_model": "gpt-5.4",
                 },
             )
+            # Query the genuine app-server transport with a disposable CLI home.
+            # The fixture does not grant a subscription, so account limits stay absent.
+            try:
+                snap=api("runner/usage",{"confirm":True})
+                assert not snap.get("windows") and snap.get("lifetime_tokens") is None
+                assert snap.get("models")
+                print("PASS real app-server model catalog with no fabricated plan usage",len(snap["models"]),flush=True)
+            except urllib.error.HTTPError as exc:
+                assert exc.code==400 and "did not report" in str(exc.read())
+                print("No catalog returned by this offline CLI. No account data was fabricated.",flush=True)
             gid = api(
                 "create",
                 {
@@ -334,6 +348,12 @@ def main(entry, claude, codex):
                 "claude": "Reviewer",
             }
             assert all(entry["bridge"] for entry in received.values())
+            for label, agent, model in (("Claude","claude","claude-sonnet-4-5"), ("Codex","chatgpt","gpt-5.4")):
+                assert received[label]["model"].startswith(model), (label,received[label]["model"])
+                usage=team["agents"][agent]
+                assert usage["requested_model"]==model and usage["usage_reported"]
+                assert usage["input_tokens"]>0 and usage["output_tokens"]>0
+            print("PASS independent model flags reached both providers and both reported run usage")
             print(
                 "PASS real CLI flags, scoped MCP calls, local responses, event parsing and redaction. No live model.",
                 flush=True,

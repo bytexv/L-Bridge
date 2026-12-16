@@ -35,6 +35,8 @@ const appearance = (() => {
     root.dataset.textSize = prefs.text_size;
     root.dataset.reduceMotion = String(prefs.reduce_motion || motion.matches);
     document.querySelector('meta[name="color-scheme"]').content = theme;
+    for (const button of document.querySelectorAll('[data-theme-shortcut]'))
+      button.setAttribute('aria-pressed', String(button.dataset.themeShortcut === prefs.theme));
     const panel = document.querySelector('#appearance');
     if (!panel) return;
     for (const item of panel.querySelectorAll('[name="theme"]'))
@@ -52,6 +54,16 @@ const appearance = (() => {
         : 'Saved in this profile';
   }
 
+  function shortcuts() {
+    return `<div class="theme-quick" role="group" aria-label="Quick appearance">
+      ${Object.entries(choices)
+        .map(
+          ([id, label]) =>
+            `<button type="button" data-theme-shortcut="${id}" aria-label="${label} mode" aria-pressed="${current().theme === id}" title="${label} mode">${icon(id, 15)}<span>${label}</span></button>`,
+        )
+        .join('')}
+    </div>`;
+  }
   function panel() {
     const prefs = current();
     return `<section class="settings-block" id="appearance" aria-labelledby="appearance-title" data-preserve>
@@ -128,6 +140,11 @@ const appearance = (() => {
     if (target.name === 'reduce_motion') update({ reduce_motion: target.checked });
   });
   document.addEventListener('click', ({ target }) => {
+    const button = target.closest('[data-theme-shortcut]');
+    if (button)
+      update({ theme: button.dataset.themeShortcut }).then(() => {
+        if (failed) toast('Theme could not be saved. Previous setting restored.');
+      });
     if (target.closest('#reset-appearance')) update(defaults);
   });
   return {
@@ -142,6 +159,7 @@ const appearance = (() => {
         apply();
       }
     },
+    shortcuts,
     panel,
   };
 })();

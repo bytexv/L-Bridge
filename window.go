@@ -6,6 +6,8 @@ import (
 	"time"
 )
 
+var spcGoal string // set once from the --spc flag of a dedicated window process
+
 // The token stays inside the view. Never put it in window titles, navigation
 // URLs, command lines or persistent browser storage.
 func windowScript(e Endpoint) string {
@@ -15,6 +17,10 @@ func windowScript(e Endpoint) string {
 	// An explicitly retained older service only understands sessionStorage.
 	if v, err := probeService(context.Background(), e); err == nil && compareVersions(v, "0.5.0-rc.2") < 0 {
 		set = "sessionStorage.setItem('lbridge-token', " + string(token) + ");"
+	}
+	if spcGoal != "" {
+		goal, _ := json.Marshal(spcGoal)
+		set += "window.__lbridgeSPC = " + string(goal) + ";"
 	}
 	return `if (window.top === window && location.origin === ` + string(origin) + ` && location.pathname === "/") {
    ` + set + `

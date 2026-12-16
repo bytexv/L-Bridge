@@ -81,6 +81,8 @@ func openBrowser(url string) error {
 	return nil
 }
 func main() {
+	flag.StringVar(&spcGoal, "spc", "", "Open Speak to Change for an existing local goal")
+	meterSession := flag.String("claude-meter", "", "Read Claude Code status-line limits from stdin")
 	showVersion := flag.Bool("version", false, "Print version and build commit")
 	licenses := flag.Bool("licenses", false, "Print desktop component license notices")
 	mcp := flag.Bool("mcp", false, "Run the MCP stdio adapter")
@@ -124,6 +126,17 @@ func main() {
 		os.Exit(1)
 	}
 	*dir = absolute
+	if *meterSession != "" {
+		fmt.Println(meterStatus(absolute, *meterSession, os.Stdin))
+		return
+	}
+	if spcGoal != "" {
+		if err := openSteeringWindow(absolute); err != nil {
+			fmt.Fprintln(os.Stderr, "L-Bridge:", err)
+			os.Exit(1)
+		}
+		return
+	}
 	// Keep private candidate launches separate from a running stable release,
 	// while preserving explicit ports and existing custom profile behavior.
 	if automaticPort && strings.Contains(version, "-rc.") && filepath.Base(absolute) == "L-Bridge RC" {
@@ -242,6 +255,7 @@ func runLocalServer(dir string, port int, show, automaticPort bool) error {
 		return err
 	}
 	defer s.runtime.close()
+	defer func() { s.mu.Lock(); defer s.mu.Unlock(); s.runtime.forgetMeter("claude") }()
 	e := Endpoint{"http://" + listener.Addr().String(), id() + id(), os.Getpid()}
 	if err = writeEndpoint(dir, e); err != nil {
 		return err
@@ -297,6 +311,7 @@ type App struct {
 	codexSeen   atomic.Int64
 	setupMu     sync.Mutex
 	windowLoads atomic.Uint64
+	spcWindows  sync.Map
 	requests    sync.RWMutex
 	draining    atomic.Bool
 	s           *Store
@@ -309,6 +324,7 @@ func (app *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("X-LBridge-Profile-Lock", "1")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("Referrer-Policy", "no-referrer")
+	w.Header().Set("Permissions-Policy", "camera=(), geolocation=(), microphone=(self)")
 	w.Header().Set("Cache-Control", "no-store")
 	if r.Host != strings.TrimPrefix(app.endpoint.URL, "http://") {
 		http.Error(w, "Invalid host", 403)
@@ -425,6 +441,17 @@ func (app *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.ServeContent(w, r, "index.html", time.Time{}, strings.NewReader(page))
 		return
 	}
+	// Permit WASM compilation only in the dedicated local speech worker.
+	if r.URL.Path == "/voice/recognizer.js" {
+		w.Header().Set("Content-Security-Policy", "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; frame-ancestors 'none'")
+	}
+	if strings.HasPrefix(r.URL.Path, "/voice/") && strings.HasSuffix(r.URL.Path, ".gz") {
+		w.Header().Set("Content-Type", "application/octet-stream")
+		w.Header().Set("Content-Encoding", "gzip")
+	}
+	if r.URL.Path == "/voice/engine.wasm" {
+		w.Header().Set("Content-Type", "application/wasm")
+	}
 	files, _ := fs.Sub(web, "web")
 	http.FileServer(http.FS(files)).ServeHTTP(w, r)
 }
@@ -458,6 +485,12 @@ func (app *App) ui(r *http.Request, a M) (any, error) {
 			app.windowLoads.Add(1)
 		}
 		return M{"loads": app.windowLoads.Load()}, nil
+	}
+	if strings.HasPrefix(r.URL.Path, "/api/spc/") {
+		if r.Method != "POST" {
+			return nil, errors.New("POST required")
+		}
+		return app.steer(strings.TrimPrefix(r.URL.Path, "/api/spc/"), a)
 	}
 	if r.URL.Path == "/api/local-model" && r.Method == "POST" {
 		return app.localModel(r, a)
@@ -493,6 +526,8 @@ func (app *App) ui(r *http.Request, a M) (any, error) {
 		}
 		cutoff := time.Now().Unix() - 25
 		b, _ := json.Marshal(M{
+			"account_usage":  s.runtime.meters,
+			"claude_meter":   s.runtime.claudeLink.session != "",
 			"desktop_recent": M{"claude": app.claudeSeen.Load() > cutoff, "chatgpt": app.codexSeen.Load() > cutoff},
 			"commit":         buildCommit, "appearance": s.appearance, "offline_review": s.runtime.local.offline != "",
 			"provider_modes": M{"claude": s.runtime.providers.status("claude"), "chatgpt": s.runtime.providers.status("chatgpt")},
@@ -599,19 +634,7 @@ func (app *App) ui(r *http.Request, a M) (any, error) {
 		if err != nil {
 			return nil, err
 		}
-		if g.Demo {
-			return nil, errors.New("create a live goal to send a message")
-		}
-		text := strings.TrimSpace(str(a, "body"))
-		if text == "" || len(text) > 8000 {
-			return nil, errors.New("message must be 1–8000 bytes")
-		}
-		g.add("you", "direction", text, text)
-		g.Votes = map[string]string{}
-		if g.Status == "completed" {
-			g.Status = "paused"
-		}
-		return M{"ok": true}, s.save()
+		return s.direction(g, str(a, "body"))
 	case "/api/export":
 		if r.Method != "GET" {
 			break

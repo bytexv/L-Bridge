@@ -7,6 +7,9 @@ from zipfile import ZipFile
 import unittest
 import build
 import build_mac
+import speech
+from unittest.mock import patch
+import hashlib
 import shutil
 import json
 import re
@@ -93,6 +96,33 @@ class Packaging(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Apple silicon"):
             build_mac.package_mac(self.project, self.dest, self.root / "models", universal=True)
         self.assertFalse(self.dest.exists())
+
+    def test_speech_inputs_and_stage(self):
+        cache = self.root / "voice inputs"
+        cache.mkdir()
+        clip = cache / "fixture.zip"
+        sample = b"offline-test"
+        clip.write_bytes(sample)
+        expected = ("https://example.invalid/fixture.zip", hashlib.sha256(sample).hexdigest())
+        with patch.dict(speech.os.environ, {"LBRIDGE_SPEECH_ASSETS": str(cache)}):
+            self.assertEqual(sample, speech.get_input(expected))
+            clip.write_bytes(b"changed")
+            with self.assertRaisesRegex(ValueError, "checksum"):
+                speech.get_input(expected)
+            voice = self.project / "web" / "voice"
+            voice.mkdir(parents=True)
+            with self.assertRaisesRegex(ValueError, "empty"):
+                speech.prepare_voice(self.project)
+            if speech.os.name != "nt":
+                clip.unlink()
+                clip.symlink_to(self.project/"main.go")
+                with self.assertRaisesRegex(ValueError, "regular"):
+                    speech.get_input(expected)
+                voice.rmdir()
+                voice.parent.rmdir()
+                voice.parent.symlink_to(cache,target_is_directory=True)
+                with self.assertRaisesRegex(ValueError, "symlink"):
+                    speech.prepare_voice(self.project)
 
     def test_desktop_help_links(self):
         # The native views only pass known, user-clicked links to the system.

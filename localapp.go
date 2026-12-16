@@ -277,6 +277,9 @@ func (app *App) localApp(r *http.Request, a M) (any, error) {
 	id := fmt.Sprintf("L-Bridge/%x/%s", sha256.Sum256([]byte(app.s.dir)), name)
 	switch op {
 	case "disable", "remove":
+		rt.s.mu.Lock()
+		rt.forgetMeter(agent)
+		rt.s.mu.Unlock()
 		ps.set(agent, authorization{})
 		if op == "remove" {
 			if _, err := ps.vault("remove", id, ""); err != nil {
@@ -319,6 +322,9 @@ func (app *App) localApp(r *http.Request, a M) (any, error) {
 		if ctx.Err() != nil {
 			return nil, errors.New("key not activated. Check vault access and try again.")
 		}
+		rt.s.mu.Lock()
+		rt.forgetMeter(agent)
+		rt.s.mu.Unlock()
 		ps.set(agent, authorization{key, runner, mode})
 	default:
 		return nil, errors.New("unknown action")

@@ -8,7 +8,7 @@ The first screen is an editable goal. **View sample** creates a read-only exampl
 
 ### Appearance
 
-Open **Settings → Appearance** at any time, even before creating a goal.
+Choose **System**, **Light** or **Dark** just below the L-Bridge logo. The same choices appear first in **Settings → Appearance**, even before creating a goal.
 
 - **System** follows the light or dark preference reported by your device. A change takes effect while the app is open. Choose **Light** or **Dark** to override it.
 - **Text size** offers Standard, Large and Extra large. Adjust this independently from the window size.
@@ -63,9 +63,20 @@ In **Team & tools**, install [Claude Code](https://code.claude.com/docs/en/setup
 
 Choose **Sign in** for each installed CLI, complete the provider's own flow, then **Check connections**. macOS delegates browser sign-in to the CLI. Windows opens a setup window. Terminal login is also available with `claude auth login` or `codex login`. Desktop sign-in may be independent. The check runs each CLI's version and sign-in status commands. It does not validate an API key, account quota, model access or billing.
 
-If an executable is missing, expand **Advanced agent settings**, enter a trusted full executable path and save. Finder may have a smaller search path than Terminal. Model names are optional. Save runner changes before checking or granting key access.
+If an executable is missing, expand **Advanced agent settings**, enter a trusted full executable path and save. Finder may have a smaller search path than Terminal. Choose optional models separately in **Models & usage**. Save runner changes before checking or granting key access.
 
 **Start Team** starts new Claude Code and Codex processes. Each turn gets the goal, summary, tasks and recent directions. Runners use scoped bridge tools and temporary working folders. The bridge enforces the selected goal's permissions. Desktop chat controls remain separate. You can **Stop Team**, add a direction and **Continue task** later. If a provider fails, inspect the latest runner activity and the connection before continuing. Saved state survives restart. Interrupted work does not restart automatically.
+
+### Models and usage
+
+Open **Models & usage**. Pick **Claude** and **ChatGPT** separately, then **Save models**. The next managed run uses those choices with Claude Code and Codex. **Runner default** removes that override. Choose **Custom model ID** for a model your provider supports, including dated versions. Available models depend on the CLI, account and plan. Stop a managed team before changing choices. If another window saved first, **Reload saved** and review both selections.
+
+Open a provider's model control on the goal to jump to its settings. The models in the official desktop apps are selected in those apps. A desktop starter cannot change them. Local review has its own picker.
+
+- **ChatGPT**. Choose **Refresh from Codex**. The signed-in Codex CLI reads its available model list, reported plan windows and lifetime tokens when available. This makes a read-only account check without sending a prompt. Cancel a slow check or open [ChatGPT usage](https://chatgpt.com/codex/settings/usage). Supported calls are documented in the [Codex app server guide](https://learn.chatgpt.com/docs/app-server).
+- **Claude**. A managed turn can report a limit, warning or percentage. For more detail choose **Connect Claude meter → Prepare command**. Review the command, copy it and run it in Terminal or PowerShell from a folder you trust. This opens an interactive Claude Code session with a temporary status line. Use that session normally. When the subscription supplies limits after a response, the meter reads the five-hour and seven-day windows. **Manage Claude meter → Disconnect** removes the temporary settings and stops these readings. Closing that Claude session also stops its updates. The link expires when the bridge service stops. Your usual Claude settings stay intact. See [Claude Code status lines](https://code.claude.com/docs/en/statusline), [model configuration](https://code.claude.com/docs/en/model-config) and [Claude usage](https://claude.ai/settings/usage).
+- **Plan usage** shows the percentage consumed, reset time and last check when supplied. These are snapshots. API-key billing is separate. Compare the stamped readings with the provider dashboard if you switch accounts outside L-Bridge.
+- **Run tokens** are the input and output totals the managed client reported for this goal. Cache reads and Claude cache writes are included in input once. A missing reading is shown as a dash. Partial totals omit turns that did not report. Saved runs cover the current attempt and up to ten retained attempts per goal. Private desktop chat tokens and conversation message counts do not enter these totals.
 
 ### Provider keys
 
@@ -103,6 +114,22 @@ Use an Ollama version that reports text generation in the [model details](https:
 Select the server, refresh its model list, choose an installed chat model, and edit the visible text. **Ask model** sends just that text, a short review instruction and generation settings. A local review has no bridge tools. You can cancel a pending request, though the server might continue computing it.
 
 Inspect the preview. **Add to draft** appends it to the current goal's unsent direction. Edit it or delete it before you send. Closing the preview discards the answer. If you see no models, check the port, local server and model loading. Only unauthenticated loopback requests are supported. Cloud-labeled entries are filtered. The bridge cannot enforce what a local server does after receiving a request.
+
+## Dictation
+
+Choose **Dictate** under the instructions, conversation, local review or SPC prompt. Allow microphone access when asked. Speak in English while **Listening** is shown. Choose **Finish** to insert the transcript at the cursor or replace selected text. If you typed during capture, it appends to your new draft. Check names, code and punctuation before sending. Capture stops at 90 seconds.
+
+**Cancel** or Escape discards the recording. On a denied request, check microphone privacy settings or type. Moving to another app page, hiding the document or closing the window stops capture. Audio is processed locally using bundled Vosk speech recognition. No speech account is needed.
+
+## Speak to Change
+
+1. Open a live goal. Click **SPC · Speak to Change**. The compact desktop window stays in front while you work. In browser mode a popup or an in-window view appears. Use the close control to return. Closing SPC leaves your existing goal and team running.
+2. **Work** follows recent agent messages and artifacts. The activity line continues updating as you read. Pick a message, task, summary or goal from the list, or choose **Files** to open UTF-8 text inside the goal folder. File previews are limited to 512 KiB. Hidden paths and symbolic links are excluded. Select a passage with the mouse or Shift and the arrow keys. The label shows the source and line. Attaching a selection pauses automatic following. Choose **Follow latest** to return.
+3. For a visual change, open **Screen**. Open or paste a PNG, JPEG or WebP screenshot up to 16 MB. Where available, **Share a window** uses the system picker. The native Mac picker requires macOS 14 or later. Windows support depends on WebView2. Only the local preview updates. No screen audio is requested. Click or drag to freeze and mark a detail. With keyboard focus on the image, use arrows to move the box, Shift with arrows to resize it and Enter to attach it. Escape stops a live preview. Close the preview to discard it.
+4. Check any attached text and crop. Use the adjacent remove buttons to clear them. Type or dictate a direction. To include an image, confirm the exact crop displayed. Select **Send** or press ⌘ Enter or Ctrl Enter. If a file changed, **Refresh** and reselect the passage. Your draft remains available.
+5. A direction is an ordinary shared message. It does not start a team, run commands, change permissions or click an external app. Agents read it at the next bridge sync or managed round. Resume idle hosts yourself. Use **Stop Team** for a managed run or **Pause** to stop new bridge actions. A pause cannot undo an external edit.
+
+A selected passage up to 2,048 bytes becomes part of the message. The full message, including references, is limited to 8,000 bytes. The local service makes an approved crop available to joined agents on this active goal for up to 15 minutes through `bridge_files` with `op=selection`. At most eight live crops can be held. Access ends on expiry, service shutdown or **Revoke access** in the sending window. Copies already obtained by providers may remain. Some clients cannot display image tool results. Include enough text to identify the change.
 
 ## Reviewing work
 

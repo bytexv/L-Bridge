@@ -80,6 +80,8 @@ def open_service(binary, profile, root, browser, commit, reopen):
             expect(page.locator("#compose")).to_be_visible()
             expect(html).to_have_attribute("data-theme", "dark")
             expect(html).to_have_attribute("data-text-size", "large")
+            assert info["settings"]["claude_model"]=="sonnet"
+            assert info["settings"]["codex_model"]=="gpt-6.3-astra"
             (goal,) = info["goals"]
             assert goal["mode"] == "read" and Path(goal["root"]).samefile(workspace)
             assert goal["prompt"] == "Check keyboard input.\nResume at 資料."
@@ -96,6 +98,29 @@ def open_service(binary, profile, root, browser, commit, reopen):
             assert not info["goals"]
             expect(page.locator("#title")).to_be_visible()
             expect(html).to_have_attribute("data-theme", "light")
+            # Check the embedded worker, model and WASM under the app's CSP.
+            # A synthetic silent buffer uses no microphone or external API.
+            result=page.evaluate("""()=>new Promise(resolve=>{
+                  const worker=new Worker('/voice/recognizer.js');
+                  const done=value=>{worker.terminate();resolve(value)};
+                  worker.onerror=()=>done('worker-error');
+                  setTimeout(()=>done('timeout'),45000);
+                  worker.onmessage=({data})=>{
+                    if(data.type==='ready')worker.postMessage({type:'start',rate:16000});
+                    if(data.type==='listening'){
+                      worker.postMessage({type:'audio',audio:new Float32Array(16000)});
+                      worker.postMessage({type:'finish'});
+                    }
+                    if(['error','done'].includes(data.type))done(data.type);
+                  }
+            })""")
+            assert result=="done",result
+            page.locator(".nav [data-page=models]").click()
+            page.locator("#claude-model").select_option("sonnet")
+            page.locator("#codex-model").select_option("gpt-6.3-astra")
+            page.locator("#save-models").click()
+            expect(page.locator("#models-feedback")).to_contain_text("Models saved")
+            print("PASS built-in English speech resources and separate model choices")
             settings.click()
             page.locator("[name=theme][value=dark]").check()
             expect(html).to_have_attribute("data-theme", "dark")

@@ -14,7 +14,7 @@ import (
 	"time"
 )
 
-const version = "0.5.0-rc.2"
+const version = "0.5.0-rc.3"
 
 type Message struct {
 	Seq     int    `json:"seq"`
@@ -83,6 +83,7 @@ type Store struct {
 	state      State
 	changed    chan struct{}
 	runtime    *Runtime
+	crops      map[string]steeringCrop // memory only, never serialized
 }
 
 func now() string { return time.Now().UTC().Format(time.RFC3339Nano) }

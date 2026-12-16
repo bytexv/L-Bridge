@@ -24,6 +24,21 @@ Use `python3 scripts/restart_integration.py OLD NEW` with an actual 0.4.2 binary
 
 The verification workflow pins the Go patch version to keep native and cross-built Windows binaries comparable. For a matching local rebuild, run `go version` first. If needed, set `GOTOOLCHAIN=go1.26.12` for the build process only. The hosted Intel Mac builds the Universal archive on release branch pushes, checks both architectures, the minimum OS versions and the ad-hoc signature, then opens the packaged app twice through LaunchServices. Download the same archive on an Apple silicon Mac and repeat the window test there. Run model tests with the separate Apple silicon offline edition.
 
+## Model, usage and selection checks
+
+A plain source checkout can run Go tests without a speech download. For a development app with dictation run `python3 scripts/speech.py` once before `go build`. It requires an empty `web/voice` path. Packaged builds always recreate the assets from pinned sources in their own clean stage. An unsigned local rebuild is separate from the published package.
+
+With the packaged executable, Playwright, Chrome and its WebKit browser installed, exercise both views on macOS.
+
+```sh
+python3 scripts/studio_smoke.py "$binary" --browser chrome --screenshots /tmp/bridge-studio
+python3 scripts/studio_smoke.py "$binary" --browser webkit
+```
+
+Use `--axe /path/to/axe.min.js` for accessibility checks. Add `--audio clip.f32` for a synthetic 16 kHz mono little-endian float32 recording containing the English words “button” and “page”. The harness replaces the audio device with an in-memory stream. No hardware capture is required. It exercises the two model controls, distinct provider readings, cancellation, temporary Claude meter, text scopes, stale files, image review, revocation and narrow layouts. Use the official CLI smoke separately to check actual argument handling with synthetic loopback responses.
+
+For manual acceptance, use a test microphone and a non-sensitive sample window. Deny, cancel and retry both permission prompts. Check that closing a preview stops capture, the microphone ends after Finish, no transcript is sent automatically and only the selected crop is offered to the team. Compare account windows after a refresh with the provider's signed-in dashboard. Run the previous and new builds through `scripts/restart_integration.py` on disposable profiles only.
+
 ## Packaged desktop entry and host registration
 
 Run `python3 scripts/window_smoke.py "/path/to/L-Bridge RC.app"` on Mac or `python scripts/window_smoke.py release/L-Bridge.exe` on Windows x64. This launches the normal app twice with a disposable profile, checks both authenticated embedded renders, verifies one service owner, then stops the service. The Windows test also finds and resizes the EXE’s own top-level window, closes it and reopens it against the running service. No external browser is used by this test.
@@ -61,6 +76,8 @@ The source ZIP is an allowlisted snapshot without Git metadata. To run the relea
 python3 scripts/build.py /path/to/new-windows-output
 python3 scripts/build_mac.py /path/to/new-mac-output --universal
 ```
+
+Both package builders verify the exact Vosk Browser and English model SHA-256 values in `scripts/speech.py`. For offline packaging set `LBRIDGE_SPEECH_ASSETS` to a directory with the two original archives named `vosk-browser-0.0.8.tgz` and `vosk-model-small-en-us-0.15.zip`. Release apps contain the generated resources. The source ZIP contains the reproducible recipe.
 
 The Windows builder targets amd64 v1 with cgo disabled. The Windows build embeds a multi-size Explorer icon using the version of rsrc pinned in go.mod. Use the same Go patch version on each host when comparing builds. `go tool buildid release/L-Bridge.exe` should show the exact commit. The ID is a source reference. Compare SHA-256 separately to verify the actual file. The Mac builder requires macOS, Apple command line tools and cgo for the Keychain implementation. The Universal app contains native arm64 and x86_64 executables. Omit `--universal` on Apple silicon for a smaller arm64-only build. Both variants have ad-hoc signatures. Use a new, empty directory for each output. The staging step reads the committed Git blobs, ignores untracked files and refuses unexpected tracked paths, links, submodules and dirty tracked files. Each package carries the source commit. The Windows build compares executable contents across plugin and bundle locations.
 

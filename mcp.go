@@ -159,7 +159,9 @@ func stdio(dir, agent string) {
 					json.Unmarshal(data, &envelope)
 					if native, ok := envelope["mcp_result"].(map[string]any); ok {
 						parts, _ := native["content"].([]any)
-						native["content"] = append(parts, M{"type": "text", "text": "Shared L-Bridge receipt: " + str(envelope, "receipt_id") + ". Your peer can retrieve this result with bridge_mcp op=result."})
+						if str(envelope, "selection_id") == "" {
+							native["content"] = append(parts, M{"type": "text", "text": "Shared L-Bridge receipt: " + str(envelope, "receipt_id") + ". Your peer can retrieve this result with bridge_mcp op=result."})
+						}
 						reply(req.ID, native, 0, "")
 					} else {
 						reply(req.ID, M{"content": []M{{"type": "text", "text": string(data)}}}, 0, "")

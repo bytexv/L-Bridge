@@ -1,6 +1,7 @@
 """Build Windows bundles from a clean Git commit in an isolated directory."""
 
 import hashlib, json, os, pathlib, shutil, subprocess, sys, tempfile, zipfile, tarfile, re, time
+from speech import prepare_voice
 
 PROJECT = pathlib.Path(__file__).resolve().parents[1]
 ALLOWED = set(
@@ -16,6 +17,8 @@ web/index.html web/inputs.js web/localmodel.js web/style.css web/team.js
 window.go window_darwin.go window_darwin.m window_other.go window_windows.go
 registration.go registration_test.go web/desktop.js web/notices.txt
 scripts/desktop_integration.py scripts/window_smoke.py scripts/L-Bridge.ico
+scripts/speech.py scripts/voice-worker.js scripts/studio_smoke.py
+models.go models_test.go meter.go web/models.js web/studio.css spc.go spc_test.go spc_darwin.m web/spc.js web/spc.css web/voice.js web/dictation-worklet.js
 """.split()
 )
 
@@ -105,6 +108,7 @@ def archive(root, path, stamp=(1980, 1, 1, 0, 0, 0)):
 
 
 def build(ROOT, OUT, commit, stamp):
+    voice = prepare_voice(ROOT)
     APP_VERSION = re.search(r'const version = "([^"]+)"', (ROOT / "store.go").read_text()).group(1)
 
     # The compiler's default build ID may depend on its host. Keep a source
@@ -260,6 +264,12 @@ This candidate has its own L-Bridge RC profile. Back up saved work first. Finish
 hosts, then run Restart L-Bridge.cmd from the new folder. Replace installed
 desktop plugins separately. Each includes its own copy of the executable.
 
+Choose System, Light or Dark in the sidebar or Settings. Models & usage
+lets you select each managed model and check reported limits and tokens.
+Dictate works offline in English. Review the draft before sending.
+Open SPC - Speak to Change on a goal to watch work, select text or mark
+a screenshot. Sharing a crop requires confirmation. See docs/GUIDE.md.
+
 Create a goal
 1. Choose New goal. Type your instructions, choose Open text or drop one UTF-8
    file up to 32,000 bytes. Review the draft for private information.
@@ -283,7 +293,7 @@ For troubleshooting, see README.md and TESTING.md.
 
 Local review
 Use Ask local model in a live goal for an optional draft from Ollama, LM Studio,
-or llama.cpp. Confirm your local server's privacy settings. No model is included.
+or llama.cpp. Confirm your local server's privacy settings. Only the offline English dictation model is included in this bundle.
 
 The portable EXE uses the Microsoft WebView2 Runtime. No Chrome or MSI required.
 The optional --browser flag opens the old browser view explicitly.
@@ -326,6 +336,7 @@ This is an unsigned Windows x64 release candidate. Check the signature status an
     shutil.copy2(ROOT / "README.md", OUT / "README.md")
     shutil.copy2(ROOT / "TESTING.md", OUT / "TESTING.md")
     shutil.copy2(ROOT / "CHANGELOG.md", OUT / "CHANGELOG.md")
+    shutil.rmtree(voice)
     archive(ROOT, OUT / "L-Bridge-Source.zip", stamp)
     (OUT / "BUILD.txt").write_text(f"{APP_VERSION} {commit}\n")
     checksums = []
@@ -349,7 +360,7 @@ This is an unsigned Windows x64 release candidate. Check the signature status an
         info.mtime = 0
         return info
 
-    with tarfile.open(bundle, "w:xz", preset=9) as t:
+    with tarfile.open(bundle, "w:xz", preset=2) as t:
         for p in files:
             t.add(p, arcname=prefix + "/" + p.name, filter=public_tar_metadata)
     with tarfile.open(bundle, "r:xz") as t:

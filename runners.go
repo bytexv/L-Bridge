@@ -29,12 +29,16 @@ type TeamRun struct {
 	Events      []RunnerEvent           `json:"events"`
 }
 type RunnerState struct {
-	Status        string `json:"status"`
-	Message       string `json:"message"`
-	InputTokens   int    `json:"input_tokens"`
-	OutputTokens  int    `json:"output_tokens"`
-	CachedTokens  int    `json:"cached_tokens"`
-	UsageReported bool   `json:"usage_reported"`
+	RequestedModel string `json:"requested_model,omitempty"`
+	ReportedModel  string `json:"reported_model,omitempty"`
+	CacheWrites    int    `json:"cache_write_tokens,omitempty"`
+	PartialUsage   bool   `json:"partial_usage,omitempty"`
+	Status         string `json:"status"`
+	Message        string `json:"message"`
+	InputTokens    int    `json:"input_tokens"`
+	OutputTokens   int    `json:"output_tokens"`
+	CachedTokens   int    `json:"cached_tokens"`
+	UsageReported  bool   `json:"usage_reported"`
 }
 type RunnerEvent struct {
 	Time  string `json:"time"`
@@ -95,6 +99,8 @@ func (rt *Runtime) start(gid string) (any, error) {
 	rt.runs[gid] = cancel
 	rt.mu.Unlock()
 	run := &TeamRun{AutoSwitch: cfg.AutoSwitch, ID: id(), Status: "running", MaxRounds: cfg.Rounds, Started: now(), Agents: map[string]*RunnerState{"claude": {Status: "starting"}, "chatgpt": {Status: "starting"}}, Events: []RunnerEvent{}}
+	run.Agents["claude"].RequestedModel = cfg.ClaudeModel
+	run.Agents["chatgpt"].RequestedModel = cfg.CodexModel
 	previousTeam, previousStatus, previousMessages := g.Team, g.Status, len(g.Messages)
 	previousHistory := append([]*TeamRun{}, g.RunHistory...)
 	previousTasks, previousVotes := append([]Task{}, g.Tasks...), g.Votes
@@ -359,6 +365,9 @@ func (rt *Runtime) runAgent(parent context.Context, gid, runID, agent string, ro
 	cmd.WaitDelay = 2 * time.Second
 	prepareProcess(cmd)
 	stream := &runnerStream{agent: agent, key: key, token: token, onEvent: func(text string) { rt.event(gid, runID, agent, text) }}
+	if key == "" && agent == "claude" {
+		stream.onRate = rt.recordClaude
+	}
 	stderr := &cappedBuffer{tail: true}
 	cmd.Stdout = stream
 	cmd.Stderr = stderr
@@ -385,6 +394,11 @@ func (rt *Runtime) runAgent(parent context.Context, gid, runID, agent string, ro
 		a.InputTokens += stream.input
 		a.OutputTokens += stream.output
 		a.CachedTokens += stream.cached
+		a.CacheWrites += stream.written
+		if stream.model != "" {
+			a.ReportedModel = stream.model
+		}
+		a.PartialUsage = a.PartialUsage || !stream.hasUsage
 		a.UsageReported = a.UsageReported || stream.hasUsage
 		if err != nil {
 			a.Status = "error"
@@ -410,6 +424,9 @@ func (rt *Runtime) runAgent(parent context.Context, gid, runID, agent string, ro
 }
 
 func runnerArgs(agent string, cfg Settings, work, home, exe, token string) ([]string, error) {
+	if !validModel(cfg.ClaudeModel) || !validModel(cfg.CodexModel) {
+		return nil, errors.New("invalid model ID")
+	}
 	adapterArgs := []string{"--mcp", "--agent", agent, "--data-dir", home}
 	if agent == "claude" {
 		path := filepath.Join(work, "mcp.json")
@@ -458,6 +475,9 @@ type runnerStream struct {
 	retryDiagnostic       string
 	completed, hasUsage   bool
 	input, output, cached int
+	written               int
+	model                 string
+	onRate                func(usageWindow)
 	onEvent               func(string)
 }
 
@@ -521,6 +541,10 @@ func (s *runnerStream) line(b []byte) {
 	}
 	if s.agent == "chatgpt" {
 		switch typ {
+		case "thread.started", "turn.started":
+			if model := str(event, "model"); model != "" && validModel(model) {
+				s.model = model
+			}
 		case "item.completed":
 			item, _ := event["item"].(map[string]any)
 			if str(item, "type") == "agent_message" {
@@ -536,10 +560,7 @@ func (s *runnerStream) line(b []byte) {
 			s.retryDiagnostic = ""
 			s.completed = true
 			if u, ok := event["usage"].(map[string]any); ok {
-				s.hasUsage = true
-				s.input = num(u, "input_tokens", 0)
-				s.output = num(u, "output_tokens", 0)
-				s.cached = num(u, "cached_input_tokens", 0)
+				s.readTokens(u)
 			}
 		case "error":
 			diagnostic := str(event, "message")
@@ -560,6 +581,14 @@ func (s *runnerStream) line(b []byte) {
 		}
 	} else {
 		switch typ {
+		case "system":
+			if model := str(event, "model"); str(event, "subtype") == "init" && model != "" && validModel(model) {
+				s.model = model
+			}
+		case "rate_limit_event":
+			if win, ok := claudeRate(b); ok && s.onRate != nil {
+				s.onRate(win)
+			}
 		case "assistant":
 			message, _ := event["message"].(map[string]any)
 			content, _ := message["content"].([]any)
@@ -580,10 +609,7 @@ func (s *runnerStream) line(b []byte) {
 				s.completed = true
 			}
 			if u, ok := event["usage"].(map[string]any); ok {
-				s.hasUsage = true
-				s.input = num(u, "input_tokens", 0) + num(u, "cache_creation_input_tokens", 0) + num(u, "cache_read_input_tokens", 0)
-				s.output = num(u, "output_tokens", 0)
-				s.cached = num(u, "cache_read_input_tokens", 0)
+				s.readTokens(u)
 			}
 		}
 	}

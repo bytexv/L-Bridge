@@ -90,6 +90,11 @@ jobs:
           node --check web/desktop.js
           node --check web/inputs.js
           node --check web/localmodel.js
+          node --check web/voice.js
+          node --check web/dictation-worklet.js
+          node --check web/models.js
+          node --check web/spc.js
+          node --check scripts/voice-worker.js
           node --test scripts/input_test.js
       - name: Share the tested Windows executable
         if: runner.os == 'Windows' && github.event_name == 'push' && startsWith(github.ref, 'refs/heads/release/')

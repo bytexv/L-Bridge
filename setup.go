@@ -68,6 +68,7 @@ func (app *App) setupAgent(ctx context.Context, a M) (any, error) {
 	var prefix []string
 	if action == "login" {
 		app.s.mu.Lock()
+		rt.forgetMeter(agent)
 		path := app.s.state.Settings.Claude
 		if agent == "chatgpt" {
 			path = app.s.state.Settings.Codex

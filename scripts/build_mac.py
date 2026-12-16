@@ -15,6 +15,7 @@ import tempfile
 import zipfile
 
 from build import PROJECT, archive, stage_source, commit_time
+from speech import prepare_voice
 
 
 def run(*args, **kwargs):
@@ -144,6 +145,7 @@ def package_mac(project, output, assets=None, *, universal=False):
             stage_offline(source, assets, runtime)
             for executable in [runtime / "llama-server", *runtime.glob("*.dylib")]:
                 verify_binary(executable, minimum)
+        prepare_voice(source)
         targets = build_executable(source, binary, commit, minimum, universal)
         icons = base / "L-Bridge.iconset"
         icons.mkdir()
@@ -177,6 +179,7 @@ def package_mac(project, output, assets=None, *, universal=False):
                     "CFBundleVersion": version.split("-")[0],
                     "LBridgeBuild": {"version": version, "commit": commit},
                     "LSMinimumSystemVersion": minimum,
+                    "NSMicrophoneUsageDescription": "Dictate a prompt or a change. Audio is transcribed on this Mac and discarded.",
                     "NSHighResolutionCapable": True,
                 }
             )
@@ -201,6 +204,9 @@ def package_mac(project, output, assets=None, *, universal=False):
             "If an app was already running, save your work, quit it fully and reopen it.\n"
             "Enable L-Bridge if asked, then start a local chat. No API key needed.\n"
             "Use Connections to check responses or remove a connection.\n\n"
+            "Choose System, Light or Dark in the sidebar. Use Models & usage for managed runs.\n"
+            "Dictate in English on this Mac. Review your draft before sending.\n"
+            "Use SPC with project text, screenshots or a chosen window (macOS 14+).\n\n"
             "Closing the window leaves the service available for desktop apps.\n"
             "Choose Settings → Stop local bridge to stop it.\n\n"
             "This candidate uses its own L-Bridge RC profile. Start with a test folder.\n"

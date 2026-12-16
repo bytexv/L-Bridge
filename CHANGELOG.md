@@ -1,3 +1,12 @@
+# L-Bridge 0.5.0-rc.3 — Speak to Change
+
+- Keep a live goal in a floating SPC window. Follow activity, browse project text, mark an exact passage or select a region of a screenshot or supported window. Refresh a stale passage before sending.
+- Dictate English prompts locally in new goals, shared directions, local review and SPC. Review or cancel before sending.
+- Select Claude Code and Codex models independently for managed teams. See plan readings when available, reported models, cache usage and separate run token totals.
+- Read Codex account limits and model availability on request. Connect one optional Claude Code status line without editing its default configuration.
+- Reach System, Light or Dark directly from the sidebar or the first panel in Settings.
+- Preserve the previous candidate profile, approval controls and stable update channel. Bundle checksum-pinned speech resources with the app.
+
 # L-Bridge 0.5.0-rc.2 — Desktop connection setup
 
 - Double-click the Windows EXE or Mac app for a dedicated desktop window. Closing it keeps the local bridge available to connected apps. Choose Settings → Stop local bridge to end the session.

@@ -48,6 +48,8 @@ const (
 	navCancel              = 8
 	newWindowHandled       = 6
 	newWindowUserInitiated = 8
+	permissionKind         = 4
+	permissionGesture      = 5
 	permissionState        = 7
 )
 
@@ -71,7 +73,7 @@ type controllerReady interface{ controllerReady(uint32, *winCOM) }
 type scriptReady interface{ scriptReady(uint32) }
 type beforeNavigation interface{ beforeNavigation(*winCOM) }
 type newWindow interface{ newWindow(*winCOM) }
-type permissionRequest interface{ denyPermission(*winCOM) }
+type permissionRequest interface{ permissionRequested(*winCOM) }
 
 func registerViewHandlers() {
 	combridge.RegisterVTable[combridge.IUnknown, controllerReady]("{6c4819f3-c9b7-4260-8127-c9f5bde7f68c}",
@@ -93,7 +95,7 @@ func registerViewHandlers() {
 		func(this, _ uintptr, a *winCOM) uintptr { combridge.Resolve[newWindow](this).newWindow(a); return 0 })
 	combridge.RegisterVTable[combridge.IUnknown, permissionRequest]("{15e1c6a3-c72a-4df3-91d7-d097fbec6bfd}",
 		func(this, _ uintptr, a *winCOM) uintptr {
-			combridge.Resolve[permissionRequest](this).denyPermission(a)
+			combridge.Resolve[permissionRequest](this).permissionRequested(a)
 			return 0
 		})
 }
@@ -229,13 +231,24 @@ func (h *nativeWin) newWindow(a *winCOM) {
 		return
 	}
 	switch target := a.uri(); target {
-	case "https://developers.openai.com/codex/mcp/", "https://developers.openai.com/codex/app/", "https://claude.com/download",
+	case "https://claude.ai/settings/usage", "https://chatgpt.com/codex/settings/usage",
+		"https://developers.openai.com/codex/mcp/", "https://developers.openai.com/codex/app/", "https://claude.com/download",
 		"https://github.com/bytexv/L-Bridge/releases", "https://code.claude.com/docs/en/setup", "https://developers.openai.com/codex/cli",
 		"https://support.claude.com/en/articles/10949351-getting-started-with-local-mcp-servers-on-claude-desktop":
 		_ = openBrowser(target)
 	}
 }
-func (h *nativeWin) denyPermission(a *winCOM) { a.invoke(permissionState, 2) }
+func (h *nativeWin) permissionRequested(a *winCOM) {
+	// Only a click in our own document may reach WebView2's microphone
+	// permission prompt. The app never grants permission on the user's behalf.
+	var kind, clicked int32
+	if a.invoke(permissionKind, uintptr(unsafe.Pointer(&kind))) == 0 && kind == 1 &&
+		a.invoke(permissionGesture, uintptr(unsafe.Pointer(&clicked))) == 0 && clicked != 0 &&
+		strings.TrimSuffix(a.uri(), "/") == h.e.URL {
+		return
+	}
+	a.invoke(permissionState, 2)
+}
 func (h *nativeWin) resize() {
 	var rc winRect
 	if ok, _, _ := winClient.Call(h.hwnd, uintptr(unsafe.Pointer(&rc))); ok != 0 && h.controller != nil {
@@ -331,8 +344,16 @@ func openDesktop(e Endpoint, dir string) error {
 	}
 	width := min(int32(1240*dpi/96), (area.right-area.left)*93/100)
 	height := min(int32(860*dpi/96), (area.bottom-area.top)*94/100)
-	h.hwnd, _, err = winUser.NewProc("CreateWindowExW").Call(0, uintptr(unsafe.Pointer(class.name)), uintptr(unsafe.Pointer(winText("L-Bridge"))), 0x00cf0000|0x02000000,
-		uintptr(area.left+(area.right-area.left-width)/2), uintptr(area.top+(area.bottom-area.top-height)/2), uintptr(width), uintptr(height), 0, 0, instance, 0)
+	title, extra := "L-Bridge", uintptr(0)
+	x, y := area.left+(area.right-area.left-width)/2, area.top+(area.bottom-area.top-height)/2
+	if spcGoal != "" {
+		title, extra = "SPC · Speak to Change", 8 // WS_EX_TOPMOST
+		width = min(width, int32(480*dpi/96))
+		height = min(height, int32(780*dpi/96))
+		x, y = area.right-width-max(1, (area.right-area.left-width)/30), area.top+(area.bottom-area.top-height)/3
+	}
+	h.hwnd, _, err = winUser.NewProc("CreateWindowExW").Call(extra, uintptr(unsafe.Pointer(class.name)), uintptr(unsafe.Pointer(winText(title))), 0x00cf0000|0x02000000,
+		uintptr(x), uintptr(y), uintptr(width), uintptr(height), 0, 0, instance, 0)
 	if h.hwnd == 0 {
 		return fmt.Errorf("create L-Bridge window: %w", err)
 	}

@@ -112,6 +112,18 @@ const guideSteps = [
       'A failure or uncertain MCP edit is shown explicitly. Review it before continuing; edits are not retried blindly.',
   },
   {
+    tag: 'MODELS · USAGE',
+    title: 'Choose each managed model',
+    text: 'Open Models & usage to choose Claude and ChatGPT separately. Check plan windows and reported tokens for each agent. Desktop chats use their own model pickers.',
+    action: 'Refresh from Codex or connect an optional Claude Code meter. Blank readings mean the provider has not reported them.',
+  },
+  {
+    tag: 'SPC · SPEAK TO CHANGE',
+    title: 'Point to a change',
+    text: 'Open SPC on a live goal. Highlight a passage in Work or mark an area in Screen. Choose Dictate, speak in English, then Finish. Escape discards the recording.',
+    action: 'Review the draft and confirm any crop. Send adds a direction for the next sync.',
+  },
+  {
     tag: 'WEB · CURRENT SOURCES',
     title: 'Give the team web access.',
     text: 'Enable Web research in the goal form or Settings. Both runners can search live sources; Claude can also fetch pages directly. They share links and readable findings through the bridge. Existing goals keep web research off until you enable it.',

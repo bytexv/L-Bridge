@@ -7,15 +7,14 @@ function teamPanel(g) {
   if (g.demo) return '';
   const t = g.team;
   if (!t) return '';
-  const total = Object.values(t.agents).reduce((n, a) => n + a.input_tokens + a.output_tokens, 0),
-    usage = Object.values(t.agents).some((a) => a.usage_reported);
-  return `<section class="team-panel"><div class="team-top"><div class="team-title"><span class="dot ${t.status === 'running' ? 'active' : ''}"></span><b>${t.status === 'running' ? 'Managed run' : esc({ completed: 'Complete', stopped: 'Stopped', error: 'Needs attention', limited: 'Round limit reached', waiting: 'Waiting for direction', paused: 'Paused' }[t.status] || t.status)}</b><span>Round ${t.round} / ${t.max_rounds}</span></div><span class="note">${usage ? total.toLocaleString() + ' tokens reported · this run' : 'Usage appears when runners report it'}</span></div>${t.solo_agent ? `<p class="hint"><b>Auto switch → ${esc(name(t.solo_agent))}</b> · ${esc(name(t.failed_agent))} is unavailable for this attempt. The remaining agent has the shared goal and unfinished tasks. Completion has no second-agent review.</p>` : ''}${t.error ? `<p class="${t.status === 'error' ? 'team-error' : 'run-result'}">${esc(t.error)}</p>` : ''}${t.status === 'error' ? '<p>Check the runner activity below and review any uncertain edits in Team &amp; tools before choosing Continue task.</p>' : ''}${(g.run_history || []).length ? `<details><summary>Previous attempts (${g.run_history.length})</summary>${g.run_history.map((r) => `<p><b>${esc(r.status)}</b> · ${esc(r.started)}<br>${esc(r.error || 'Finished')}</p>`).join('')}</details>` : ''}<details class="run-details"><summary>Runner activity <span>${t.events.length} ${t.events.length === 1 ? 'event' : 'events'}</span></summary><div class="runner-log" tabindex="0" role="region" aria-label="Run events">${t.events.map((e) => `<div><time>${new Date(e.time).toLocaleTimeString()}</time><b>${esc(name(e.agent))}</b><span>${esc(e.text)}</span></div>`).join('')}</div></details></section>`;
+  return `<section class="team-panel"><div class="team-top"><div class="team-title"><span class="dot ${t.status === 'running' ? 'active' : ''}"></span><b>${t.status === 'running' ? 'Managed run' : esc({ completed: 'Complete', stopped: 'Stopped', error: 'Needs attention', limited: 'Round limit reached', waiting: 'Waiting for direction', paused: 'Paused' }[t.status] || t.status)}</b><span>Round ${t.round} / ${t.max_rounds}</span></div><span class="note">${['claude','chatgpt'].map(a=>{const u=tokenRows(a,[t]);return providerTitle[a]+' '+(u?u.total.toLocaleString():'—')}).join(' · ')} tokens</span></div>${t.solo_agent ? `<p class="hint"><b>Auto switch → ${esc(name(t.solo_agent))}</b> · ${esc(name(t.failed_agent))} is unavailable for this attempt. The remaining agent has the shared goal and unfinished tasks. Completion has no second-agent review.</p>` : ''}${t.error ? `<p class="${t.status === 'error' ? 'team-error' : 'run-result'}">${esc(t.error)}</p>` : ''}${t.status === 'error' ? '<p>Check the runner activity below and review any uncertain edits in Team &amp; tools before choosing Continue task.</p>' : ''}${(g.run_history || []).length ? `<details><summary>Previous attempts (${g.run_history.length})</summary>${g.run_history.map((r) => `<p><b>${esc(r.status)}</b> · ${esc(r.started)}<br>${['claude','chatgpt'].map(a=>{const u=tokenRows(a,[r]);return esc(providerTitle[a]+' · '+modelLabel(a,r.agents?.[a]?.requested_model)+' · '+(u?u.total.toLocaleString()+' tokens':'Unreported'))}).join('<br>')}<br>${esc(r.error || 'Finished')}</p>`).join('')}</details>` : ''}<details class="run-details"><summary>Runner activity <span>${t.events.length} ${t.events.length === 1 ? 'event' : 'events'}</span></summary><div class="runner-log" tabindex="0" role="region" aria-label="Run events">${t.events.map((e) => `<div><time>${new Date(e.time).toLocaleTimeString()}</time><b>${esc(name(e.agent))}</b><span>${esc(e.text)}</span></div>`).join('')}</div></details></section>`;
 }
 function runners() {
   const cfg = connectionDraft ||
       state.settings || { claude: 'claude', codex: 'codex', rounds: 8, turn_seconds: 300, servers: [] },
     g = current();
   return `<div class="page-heading"><div><h1>Team &amp; tools</h1><p class="subtext">Start Team runs Claude Code and Codex as local command-line processes.</p></div><button class="btn dark" data-action="runner-check">${icon('signal')}Check connections</button></div>
+  <button class="runner-models" data-page="models">${icon('model',20)}<span><b>Models &amp; usage</b><small>Claude · ${esc(modelLabel('claude',state.settings?.claude_model))} &nbsp; / &nbsp; ChatGPT · ${esc(modelLabel('chatgpt',state.settings?.codex_model))}</small></span>${icon('arrow')}</button>
   <section class="settings-block"><h2>Command-line agents</h2><p>These local programs let L-Bridge start both agents for you. Install both tools, then sign in and check connections. Provider accounts and usage limits apply.</p>
   <div class="connect-grid">${providers
     .map(({ agent: a, cli: label }) => {
@@ -32,7 +31,7 @@ function runners() {
    <p>Ollama uses port 11434, LM Studio uses 1234 and llama.cpp uses 8080. Use locally loaded models and check that cloud features are off. No CLI account is required.</p>
    ${g && !g.demo ? '<button type="button" class="btn" data-action="local-model">Ask local model</button>' : '<button type="button" class="btn" data-action="new">Create a goal</button>'}</section>
   ${window.credentialsPanel?.() || ''}
-  <form id="runner-settings"  class="settings-block"><details><summary>Advanced agent settings</summary><div class="field-row"><div class="field"><label for="claude-path">Claude executable ${helpIcon('runners')}</label><input id="claude-path" name="claude" value="${esc(cfg.claude)}" required><small>Use claude, or its full native executable path.</small></div><div class="field"><label for="codex-path">Codex executable</label><input id="codex-path" name="codex" value="${esc(cfg.codex)}" required><small>Use codex, a native executable, or its standard npm shim.</small></div></div><div class="field-row"><div class="field"><label for="claude-model">Claude model <span class="note">optional</span></label><input id="claude-model" name="claude_model" value="${esc(cfg.claude_model || '')}" placeholder="Runner default"></div><div class="field"><label for="codex-model">OpenAI model <span class="note">optional</span></label><input id="codex-model" name="codex_model" value="${esc(cfg.codex_model || '')}" placeholder="Runner default"></div></div><div class="field-row"><div class="field"><label for="rounds">Maximum team rounds ${helpIcon('rounds')}</label><input id="rounds" name="rounds" type="number" min="1" max="40" value="${cfg.rounds}" required><small>Each round runs both agents. Stops on completion or lack of progress.</small></div><div class="field"><label for="turn-seconds">Seconds per agent turn ${helpIcon('timeout')}</label><input id="turn-seconds" name="turn_seconds" type="number" min="30" max="900" value="${cfg.turn_seconds}" required><small>Time and round limits are not dollar caps.</small></div></div>
+  <form id="runner-settings"  class="settings-block"><details><summary>Advanced agent settings</summary><div class="field-row"><div class="field"><label for="claude-path">Claude executable ${helpIcon('runners')}</label><input id="claude-path" name="claude" value="${esc(cfg.claude)}" required><small>Use claude, or its full native executable path.</small></div><div class="field"><label for="codex-path">Codex executable</label><input id="codex-path" name="codex" value="${esc(cfg.codex)}" required><small>Use codex, a native executable, or its standard npm shim.</small></div></div><div class="field-row"><div class="field"><label for="rounds">Maximum team rounds ${helpIcon('rounds')}</label><input id="rounds" name="rounds" type="number" min="1" max="40" value="${cfg.rounds}" required><small>Each round runs both agents. Stops on completion or lack of progress.</small></div><div class="field"><label for="turn-seconds">Seconds per agent turn ${helpIcon('timeout')}</label><input id="turn-seconds" name="turn_seconds" type="number" min="30" max="900" value="${cfg.turn_seconds}" required><small>Time and round limits are not dollar caps.</small></div></div>
   </details><div class="eyebrow">External tools</div><div class="mcp-heading"><div><h3>Shared MCP tools ${helpIcon('mcp')}</h3><p>One connection per app. A lease protects each read, edit, and test sequence.</p></div><button type="button" class="btn small" data-action="mcp-preset">+ Roblox Studio</button></div>
   <div class="actions"><button class="btn" type="button" data-action="mcp-add">+ Add MCP server</button></div><details><summary>Advanced MCP JSON</summary><div class="field"><label for="mcp-config">Local MCP connections</label><textarea id="mcp-config" name="servers" class="code mcp-config" spellcheck="false">${esc(JSON.stringify(cfg.servers || [], null, 2))}</textarea><small>Advanced: a JSON array of {id, name, command, args}. Trusted local stdio servers only. Commands run under your OS user; do not put passwords or keys here.</small></div></details>
   <button class="btn dark">Save connections ${icon('check')}</button><p class="note">Managed runs use your provider accounts. L-Bridge keeps its copy of your project data on this computer.</p></form>
@@ -88,7 +87,7 @@ document.addEventListener('click', async (e) => {
         return;
       }
       connectionDraft.servers.push(preset);
-      await api('runner/settings', connectionDraft);
+      await saveConnections(connectionDraft);
       connectionDraft = null;
       connectionDirty = false;
       await refresh(true);
@@ -150,7 +149,7 @@ document.addEventListener('submit', async (e) => {
   if (b) b.disabled = true;
   try {
     if (f.id === 'runner-settings') {
-      await api('runner/settings', captureConnections());
+      await saveConnections(captureConnections());
       connectionDraft = null;
       connectionDirty = false;
       checks = [];
@@ -172,6 +171,11 @@ document.addEventListener('submit', async (e) => {
 document.addEventListener('input', (e) => {
   if (e.target.closest('#runner-settings')) connectionDirty = true;
 });
+
+function saveConnections(settings){
+  const {claude_model,codex_model,...tools}=settings;
+  return api('runner/settings',tools);
+}
 
 function requireSavedConnections() {
   if (connectionDirty) throw Error('Save your changes in Advanced agent settings before connecting.');
@@ -201,7 +205,7 @@ document.addEventListener('submit', async (e) => {
         .split(/\r?\n/)
         .filter((x) => x.length),
     });
-    await api('runner/settings', cfg);
+    await saveConnections(cfg);
     connectionDraft = null;
     connectionDirty = false;
     modal.close();

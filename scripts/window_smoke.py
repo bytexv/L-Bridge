@@ -79,9 +79,10 @@ def run(entry, root):
         env.pop(key, None)
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
-    def api(route):
+    def api(route, body=None):
         request = urllib.request.Request(
-            ep["url"] + "/api/" + route, headers={"Authorization": "Bearer " + ep["token"]}
+            ep["url"] + "/api/" + route, data=json.dumps(body).encode() if body is not None else None,
+            headers={"Authorization": "Bearer " + ep["token"], "Content-Type": "application/json"}
         )
         with opener.open(request, timeout=4) as response:
             return json.load(response)
@@ -141,6 +142,14 @@ def run(entry, root):
         assert not (root / "AppData/Claude/claude_desktop_config.json").exists()
         assert not (root / "Library/Application Support/Claude/claude_desktop_config.json").exists()
         assert not api("state")["goals"]
+        goal = api("create",dict(title="Preview the header",prompt="Choose one heading.",mode="read"))["id"]
+        assert api("spc/open",dict(goal_id=goal))["opened"]
+        wait_for(lambda: api("desktop-window")["loads"] == 3, "Speak to Change did not render")
+        assert not api("state")["busy"]
+        saved=api("state")["goals"][0]
+        assert saved["actions"]==0 and len(saved["messages"])==1 and not saved["agents"]
+        assert not (profile/"external-browser").exists()
+        print("PASS Speak to Change opened from this app, no team or microphone started by test",flush=True)
         stop()
         for ui in clients:
             assert ui.wait(timeout=20) == 0

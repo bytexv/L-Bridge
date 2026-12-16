@@ -1,5 +1,6 @@
 /release/
 /dist/
+/web/voice/
 *.exe
 *.zip
 *.mcpb

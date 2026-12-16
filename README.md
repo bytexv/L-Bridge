@@ -1,13 +1,22 @@
-# L-Bridge 0.5.0-rc.2
+# L-Bridge 0.5.0-rc.3
 
 L-Bridge gives Claude and Codex a common project folder, conversation and task board. Use the desktop apps you already have, run Claude Code and Codex from one window, or ask a local model to check a draft.
 
-**Desktop release candidate.** [Choose the latest successful RC2 build](https://github.com/bytexv/L-Bridge/actions/workflows/verify.yml?query=branch%3Arelease%2F0.5.0-rc.2+is%3Asuccess) and download the Windows EXE or Universal Mac ZIP under Artifacts. You need to sign in to GitHub to download build artifacts. [Published releases](https://github.com/bytexv/L-Bridge/releases) are listed separately. This project is independent of Anthropic and OpenAI.
+**[Windows EXE](https://github.com/bytexv/L-Bridge/releases/download/v0.5.0-rc.3/L-Bridge.exe)** · **[Universal Mac app](https://github.com/bytexv/L-Bridge/releases/download/v0.5.0-rc.3/L-Bridge-macOS-universal.zip)** · [All downloads and checksums](https://github.com/bytexv/L-Bridge/releases/tag/v0.5.0-rc.3)
+
+Public prerelease. No GitHub account is required to download it. This project is independent of Anthropic and OpenAI.
+
+## New in RC3
+
+- **Speak to Change (SPC)** keeps a floating view of your goal and recent work. Select a passage, point to a detail in a screenshot or choose a supported window. Type or dictate a direction and review it before sending.
+- **Dictate** uses an offline English speech model. Start and finish with a click. Escape discards the recording.
+- **Models & usage** gives Claude and ChatGPT separate model choices for managed runs, plan readings when available and reported token totals. Desktop chats keep their own model controls.
+- **System, Light and Dark** are at the top of the sidebar and in Settings.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/preview-dark.png">
-  <img alt="L-Bridge showing the keyboard navigation sample goal" src="docs/preview.png">
-</picture>
+  <img alt="L-Bridge comparing Claude and ChatGPT usage with synthetic test data" src="docs/preview.png">
+</picture>\n\n*Example with simulated usage. [How plan limits and token counts work](docs/GUIDE.md#models-and-usage).*
 
 ## Connect in two clicks
 
@@ -30,7 +39,7 @@ Open a local chat and enable L-Bridge if asked. The status changes when the app 
 
 The Mac app and Windows EXE open their own windows using system web views. The service stays available when the window closes. Use `--browser` only if you want the browser interface. Choose **Settings → Stop local bridge** to quit. This candidate uses its own **L-Bridge RC** profile unless you explicitly supply a data directory.
 
-**Settings → Appearance** follows your device by default. Choose **Light** or **Dark** to keep one theme, adjust the text size or reduce motion. Changes apply immediately and stay with this profile.
+**System** in the sidebar or **Settings → Appearance** follows your device by default. Choose **Light** or **Dark** to keep one theme, adjust the text size or reduce motion. Changes apply immediately and stay with this profile.
 
 ## Try a goal
 
@@ -48,6 +57,10 @@ The Mac app and Windows EXE open their own windows using system web views. The s
 | Local review | In a live goal, choose **Ask local model**. Choose Built in on the offline Mac edition or use a trusted Ollama, LM Studio or llama.cpp server. Review the text and click **Ask model**. The answer goes to a private preview. **Add to draft** lets you edit before sending. |
 
 Keys are optional. In **Team & tools → Provider API keys**, select session use or an OS vault, approve the installed runner and enter the key in the masked system dialog. **Use CLI sign-in** drops session access. **Remove key** also deletes the saved copy. [Setup and removal](docs/GUIDE.md#provider-keys) · [Data and access](PRIVACY.md)
+
+## Speak to Change
+
+Choose **SPC · Speak to Change** on a live goal. **Work** follows new agent messages and project artifacts. Select an excerpt to pause the preview at that spot. **Screen** lets you open a screenshot or use the system picker where supported. Only the crop you confirm is shared. **Send** adds a direction to the goal. An active team receives it at the next sync or round. [Controls and privacy](docs/GUIDE.md#speak-to-change).
 
 ## Follow the work
 
