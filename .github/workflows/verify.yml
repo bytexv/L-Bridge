@@ -54,6 +54,11 @@ jobs:
         run: |
           python -m pip install --disable-pip-version-check --only-binary=:all: playwright==1.65.2
           python scripts/build.py release
+          $version = ((Get-Content release/BUILD.txt -Raw).Trim() -split ' ')[0]
+          $details = (Get-Item release/L-Bridge.exe).VersionInfo
+          if ($details.FileVersion -cne $version -or $details.ProductVersion -cne $version -or $details.OriginalFilename -cne 'L-Bridge.exe') {
+            throw 'Windows version resources do not match the release'
+          }
           python scripts/window_smoke.py release/L-Bridge.exe
           python scripts/desktop_integration.py release/L-Bridge.exe
           python scripts/entry_smoke.py release/L-Bridge.exe
@@ -110,7 +115,7 @@ jobs:
         run: |
           python3 scripts/build_mac.py release --universal
           ditto -x -k release/L-Bridge-macOS-universal.zip "$RUNNER_TEMP/desktop-test"
-          app="$RUNNER_TEMP/desktop-test/L-Bridge RC.app"
+          app="$RUNNER_TEMP/desktop-test/L-Bridge.app"
           codesign --verify --deep --strict --all-architectures "$app"
           xcrun lipo "$app/Contents/MacOS/L-Bridge" -verify_arch arm64 x86_64
           "$app/Contents/MacOS/L-Bridge" --version

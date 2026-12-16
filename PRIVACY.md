@@ -2,7 +2,7 @@
 
 ## What stays on this computer
 
-The candidate stores its own data in the operating system's user configuration directory under `L-Bridge RC`. Settings shows the exact path. `LBRIDGE_HOME` or `--data-dir` overrides it. Keep the profile outside shared folders and source control.
+L-Bridge uses the `L-Bridge` folder in your operating system’s user configuration directory. This is the same profile as v0.4.2. Prerelease profiles under `L-Bridge RC` stay separate. Settings shows the exact path. `LBRIDGE_HOME` or `--data-dir` overrides it. Keep the profile outside shared folders and source control.
 
 - `appearance.json` holds the profile’s theme, text size and motion choice. The window gets these display preferences with the initial local page. They stay separate from project snapshots and exports.
 - `state.json` contains goals, settings, workspace paths, runner history, messages, summaries and task evidence. `state.json.bak` holds the previous valid snapshot. An update can create additional local backups.

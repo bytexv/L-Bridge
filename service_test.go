@@ -88,7 +88,7 @@ func TestRestartCurrentServiceAndNeverDowngradeNewer(t *testing.T) {
 	if err != nil || found || stops.Load() != 1 {
 		t.Fatal("restart failed", err)
 	}
-	dir, _, stops = runningService(t, "0.5.0")
+	dir, _, stops = runningService(t, "0.5.1")
 	_, found, err = existingService(dir, true, func(string) bool { t.Fatal("newer version requested downgrade"); return false })
 	if err != nil || !found || stops.Load() != 0 {
 		t.Fatal("newer service was stopped", err)
@@ -389,5 +389,29 @@ func TestShutdownRetriesBlockedEndpoint(t *testing.T) {
 	}
 	if err := removeOwnedEndpoint(dir, owner, func(string) error { t.Fatal("tried to remove a missing endpoint"); return nil }); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestDefaultProfileUsesReleaseChannel(t *testing.T) {
+	base := t.TempDir()
+	t.Setenv("HOME", base)
+	t.Setenv("APPDATA", filepath.Join(base, "AppData"))
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(base, ".config"))
+	t.Setenv("LBRIDGE_HOME", "")
+	config, err := os.UserConfigDir()
+	if err != nil {
+		t.Fatal(err)
+	}
+	name := "L-Bridge"
+	if strings.Contains(version, "-rc.") {
+		name += " RC"
+	}
+	if dataDir() != filepath.Join(config, name) {
+		t.Fatalf("unexpected profile for %s: %q", version, dataDir())
+	}
+	custom := filepath.Join(base, "Custom profile 資料")
+	t.Setenv("LBRIDGE_HOME", custom)
+	if dataDir() != custom {
+		t.Fatal("explicit profile was overridden")
 	}
 }

@@ -133,7 +133,9 @@ def package_mac(project, output, assets=None, *, universal=False):
         commit = stage_source(project, source)
         version = re.search(r'const version = "([^"]+)"', (source / "store.go").read_text())[1]
         folder = base / "delivery"
-        app = folder / "L-Bridge RC.app"
+        preview = "-rc." in version
+        app_name = "L-Bridge RC" if preview else "L-Bridge"
+        app = folder / (app_name + ".app")
         contents = app / "Contents"
         binary = contents / "MacOS" / "L-Bridge"
         binary.parent.mkdir(parents=True)
@@ -169,11 +171,11 @@ def package_mac(project, output, assets=None, *, universal=False):
         (contents / "Info.plist").write_bytes(
             plistlib.dumps(
                 {
-                    "CFBundleIdentifier": "com.bytexv.lbridge.rc",
+                    "CFBundleIdentifier": "com.bytexv.lbridge.rc" if preview else "com.bytexv.lbridge",
                     "CFBundleExecutable": binary.name,
                     "CFBundleIconFile": "L-Bridge.icns",
-                    "CFBundleName": "L-Bridge RC",
-                    "CFBundleDisplayName": "L-Bridge RC",
+                    "CFBundleName": app_name,
+                    "CFBundleDisplayName": app_name,
                     "CFBundlePackageType": "APPL",
                     "CFBundleShortVersionString": version.split("-")[0],
                     "CFBundleVersion": version.split("-")[0],
@@ -198,8 +200,8 @@ def package_mac(project, output, assets=None, *, universal=False):
         (folder / "BUILD.txt").write_text(f"{version} {commit}\n")
         machines = "Intel and Apple silicon Macs" if universal else "Apple silicon"
         (folder / "START-HERE.txt").write_text(
-            f"L-Bridge {version} for {machines} • Desktop release candidate\n\n"
-            f"Move L-Bridge RC.app to Applications and double-click it. Requires macOS {minimum}+.\n"
+            f"L-Bridge {version} for {machines} • Desktop\n\n"
+            f"Move {app.name} to Applications and double-click it. Requires macOS {minimum}+.\n"
             "Choose Connect my apps. Review the selection and click Connect & open.\n"
             "If an app was already running, save your work, quit it fully and reopen it.\n"
             "Enable L-Bridge if asked, then start a local chat. No API key needed.\n"
@@ -209,7 +211,8 @@ def package_mac(project, output, assets=None, *, universal=False):
             "Use SPC with project text, screenshots or a chosen window (macOS 14+).\n\n"
             "Closing the window leaves the service available for desktop apps.\n"
             "Choose Settings → Stop local bridge to stop it.\n\n"
-            "This candidate uses its own L-Bridge RC profile. Start with a test folder.\n"
+            f"This app uses the {app_name} profile. Back up existing data before upgrading.\n"
+            "Stop an older bridge before opening this copy. See docs/GUIDE.md for recovery.\n"
             "Review the folder and access before creating a goal. Desktop handoff is\n"
             "in Connections. For managed runs, use Team & tools. Keys are optional.\n\n"
             "Ad-hoc signed for local testing only. No Developer ID or notarization.\n"

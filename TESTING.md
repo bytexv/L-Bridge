@@ -1,4 +1,4 @@
-# Candidate verification
+# Release verification
 
 Use disposable folders and synthetic data. The regular suite needs no account keys. Do not target a running installation or a real workspace. The package contains code and fixtures. Test dependencies and provider CLIs are installed separately. The optional offline Mac edition includes local model weights.
 
@@ -20,7 +20,7 @@ python3 scripts/connection_integration.py ./bridge-test
 
 The team fixture uses two deterministic runner programs and real stdio adapters. It covers collaboration, per-goal authorization, MCP leases and receipts, interruption, no progress, recovery, automatic transfer and solo completion. The connection test stresses simultaneous reconnection and five rapid stops, then checks that no delayed instance revives the service. It temporarily reserves 127.0.0.1 port 48471 for an unrelated listener. Run it on a free test machine. Never stop a process to make room for this check.
 
-Use `python3 scripts/restart_integration.py OLD NEW` with an actual 0.4.2 binary to exercise authenticated migration in a fresh profile. The test checks messages, settings, a Unicode project folder, the same port, duplicate startup and clean stop. With an isolated service already running, `python3 scripts/integration.py EXE /path/to/test/endpoint.json` exercises two manual stdio clients. The latter writes a test goal and text file. Never point it at production data.
+Use `python3 scripts/restart_integration.py OLD NEW` with an actual 0.4.2 binary to exercise authenticated migration in a fresh profile. The test checks messages, settings, a Unicode project folder, the same port, duplicate startup and clean stop. It then saves newer work separately, restores both previous snapshots and reopens the old executable on the same port to check manual rollback. With an isolated service already running, `python3 scripts/integration.py EXE /path/to/test/endpoint.json` exercises two manual stdio clients. The latter writes a test goal and text file. Never point it at production data.
 
 The verification workflow pins the Go patch version to keep native and cross-built Windows binaries comparable. For a matching local rebuild, run `go version` first. If needed, set `GOTOOLCHAIN=go1.26.12` for the build process only. The hosted Intel Mac builds the Universal archive on release branch pushes, checks both architectures, the minimum OS versions and the ad-hoc signature, then opens the packaged app twice through LaunchServices. Download the same archive on an Apple silicon Mac and repeat the window test there. Run model tests with the separate Apple silicon offline edition.
 
@@ -41,7 +41,7 @@ For manual acceptance, use a test microphone and a non-sensitive sample window. 
 
 ## Packaged desktop entry and host registration
 
-Run `python3 scripts/window_smoke.py "/path/to/L-Bridge RC.app"` on Mac or `python scripts/window_smoke.py release/L-Bridge.exe` on Windows x64. This launches the normal app twice with a disposable profile, checks both authenticated embedded renders, verifies one service owner, then stops the service. The Windows test also finds and resizes the EXE’s own top-level window, closes it and reopens it against the running service. No external browser is used by this test.
+Run `python3 scripts/window_smoke.py "/path/to/L-Bridge.app"` on Mac or `python scripts/window_smoke.py release/L-Bridge.exe` on Windows x64. This launches the normal app twice with a disposable profile, checks both authenticated embedded renders, verifies one service owner, then stops the service. The Windows test also finds and resizes the EXE’s own top-level window, closes it and reopens it against the running service. No external browser is used by this test.
 
 With Playwright and Chrome installed, run `python3 scripts/desktop_integration.py ENTRY` for a separate test of setup and removal. Add `--browser webkit` for WebKit or `--codex /path/to/codex` for discovery against the installed Codex CLI with isolated settings. The test mocks launch requests, confirms no automatic edits, checks backups and invokes both configured MCP commands. It directly checks tool discovery, recent activity, cold start and one shared goal. It also checks keyboard focus across theme changes and the single-app handoff using a temporary clipboard. It uses no signed-in desktop chats.
 
@@ -50,14 +50,14 @@ With Playwright and Chrome installed, run `python3 scripts/desktop_integration.p
 Install Playwright for Python, Chrome and a local copy of axe-core. The explicit `--browser` compatibility flag and a POSIX launch fixture intercept the browser destination for an isolated Chrome context. On Mac, pass the extracted application to test two launches through LaunchServices. You can also pass a development executable.
 
 ```sh
-python3 scripts/gui_smoke.py '/path/to/L-Bridge RC.app' --inline
-python3 scripts/gui_smoke.py '/path/to/L-Bridge RC.app' --screenshots ./captures --axe /path/to/axe.min.js
-python3 scripts/gui_smoke.py '/path/to/L-Bridge RC.app' --color-scheme dark --screenshots ./dark --axe /path/to/axe.min.js
+python3 scripts/gui_smoke.py '/path/to/L-Bridge.app' --inline
+python3 scripts/gui_smoke.py '/path/to/L-Bridge.app' --screenshots ./captures --axe /path/to/axe.min.js
+python3 scripts/gui_smoke.py '/path/to/L-Bridge.app' --color-scheme dark --screenshots ./dark --axe /path/to/axe.min.js
 ```
 
 The suite exercises the actual dashboard, Open text chooser, simulated drop events, cancellation, invalid and duplicate data, checked folder paths, keyboard navigation, drafts across polling and reload, browser-only resources, mock handoff and login, start and stop, transcript export and shutdown. It checks the selected WCAG A/AA rules automatically on captured screens. This is not a complete manual accessibility audit. Picker replies, desktop launch responses and the sign-in UI are simulated. The tests do not drive personal desktop chats.
 
-For an additional Mac-only check, run `python3 scripts/picker_smoke.py '/path/to/L-Bridge RC.app'` from the exact checkout that built the app. It opens the real system folder chooser in a temporary profile. Leave it untouched. The test verifies that a second dashboard cannot open a competing dialog and that stopping the test service closes the first one. Manual Choose and Cancel still need a person.
+For an additional Mac-only check, run `python3 scripts/picker_smoke.py '/path/to/L-Bridge.app'` from the exact checkout that built the app. It opens the real system folder chooser in a temporary profile. Leave it untouched. The test verifies that a second dashboard cannot open a competing dialog and that stopping the test service closes the first one. Manual Choose and Cancel still need a person.
 
 The full suite follows simulated system changes, checks both manual overrides, changes text size and motion, synchronizes two tabs, rejects a failed save and resets the display. It checks a draft selection, a running task and unsaved workspace settings during those changes. The Go tests reopen a saved profile on another port and verify first paint, invalid data and failed writes.
 
@@ -70,7 +70,7 @@ Optional tests use explicit fixtures.
 
 ## Build from a reviewed commit
 
-The source ZIP is an allowlisted snapshot without Git metadata. To run the release builders, use a Git checkout of the candidate and commit any intended source changes first. If working from a snapshot, review its contents, initialize a new local repository and commit it. That produces a new build identity. For ordinary development, `go build .` works directly from the source snapshot.
+The source ZIP is an allowlisted snapshot without Git metadata. To run the release builders, use a Git checkout of the release and commit any intended source changes first. If working from a snapshot, review its contents, initialize a new local repository and commit it. That produces a new build identity. For ordinary development, `go build .` works directly from the source snapshot.
 
 ```sh
 python3 scripts/build.py /path/to/new-windows-output
@@ -79,15 +79,17 @@ python3 scripts/build_mac.py /path/to/new-mac-output --universal
 
 Both package builders verify the exact Vosk Browser and English model SHA-256 values in `scripts/speech.py`. For offline packaging set `LBRIDGE_SPEECH_ASSETS` to a directory with the two original archives named `vosk-browser-0.0.8.tgz` and `vosk-model-small-en-us-0.15.zip`. Release apps contain the generated resources. The source ZIP contains the reproducible recipe.
 
-The Windows builder targets amd64 v1 with cgo disabled. The Windows build embeds a multi-size Explorer icon using the version of rsrc pinned in go.mod. Use the same Go patch version on each host when comparing builds. `go tool buildid release/L-Bridge.exe` should show the exact commit. The ID is a source reference. Compare SHA-256 separately to verify the actual file. The Mac builder requires macOS, Apple command line tools and cgo for the Keychain implementation. The Universal app contains native arm64 and x86_64 executables. Omit `--universal` on Apple silicon for a smaller arm64-only build. Both variants have ad-hoc signatures. Use a new, empty directory for each output. The staging step reads the committed Git blobs, ignores untracked files and refuses unexpected tracked paths, links, submodules and dirty tracked files. Each package carries the source commit. The Windows build compares executable contents across plugin and bundle locations.
+The Windows builder targets amd64 v1 with cgo disabled. The Windows build embeds a multi-size Explorer icon and File and Product version fields using the build-only winres dependency pinned in go.mod. Check Properties → Details on the EXE against `BUILD.txt`. Use the same Go patch version on each host when comparing builds. `go tool buildid release/L-Bridge.exe` should show the exact commit. The ID is a source reference. Compare SHA-256 separately to verify the actual file. The Mac builder requires macOS, Apple command line tools and cgo for the Keychain implementation. The Universal app contains native arm64 and x86_64 executables. Omit `--universal` on Apple silicon for a smaller arm64-only build. Both variants have ad-hoc signatures. Use a new, empty directory for each output. The staging step reads the committed Git blobs, ignores untracked files and refuses unexpected tracked paths, links, submodules and dirty tracked files. Each package carries the source commit. The Windows build compares executable contents across plugin and bundle locations.
 
 For the optional offline edition, place the exact files listed in `scripts/offline.json` under `inputs` into a separate directory. Each input has its source URL and SHA-256. Use `python3 scripts/build_mac.py /path/to/new-offline-output --offline-inputs /path/to/inputs`. The builder reads the pinned manifest from Git, validates each input and extracts only the listed regular runtime files. It never downloads a model automatically.
 
-Verify each SHA-256 manifest from its own directory. On Mac, use `shasum -a 256 -c SHA256SUMS.txt`. Inspect the extracted signature with `codesign --verify --deep --strict 'L-Bridge RC.app'`. Run `xcrun vtool -show-build 'L-Bridge RC.app/Contents/MacOS/L-Bridge'` to check the minimum OS target. Expect 13.0 for the standard package and 13.3 for the offline package. The builder also checks every bundled model runtime binary. The Mac executable prints its semantic version and source commit with `--version`. The dashboard and authenticated health endpoint also report the build.
+Verify each SHA-256 manifest from its own directory. On Mac, use `shasum -a 256 -c SHA256SUMS.txt`. Inspect the extracted signature with `codesign --verify --deep --strict 'L-Bridge.app'`. Run `xcrun vtool -show-build 'L-Bridge.app/Contents/MacOS/L-Bridge'` to check the minimum OS target. Expect 13.0 for the standard package and 13.3 for the offline package. The builder also checks every bundled model runtime binary. The Mac executable prints its semantic version and source commit with `--version`. The dashboard and authenticated health endpoint also report the build.
+
+For a complete local stable set, place just the eight intended downloads and `SHA256SUMS.txt` in a fresh directory. Run `python3 scripts/verify_release.py DIRECTORY` from the exact source commit. The checker runs offline. It rejects extra files and links, verifies the sorted two-space SHA-256 manifest and checks the source, executable identity, plugin versions, Mac metadata and nested executable copies. The Windows builder’s internal manifest also lists command helpers. They ship inside the Windows ZIP. Generate the combined download manifest from the eight final files after staging both Mac variants and the illustrated PDF.
 
 ## Windows and updater validation
 
-The updater fixture substitutes the network and process boundaries and performs file operations in temporary directories. It tests stable version selection, digest and manifest errors, occupied or busy installations, authenticated stop, ownership changes, healthy replacement and restoration of both program and state. No update is downloaded into a real installation.
+The updater fixture substitutes the network and process boundaries and performs file operations in temporary directories. It tests stable version selection, digest and manifest errors, occupied or busy installations, authenticated stop, ownership changes, healthy replacement, a second digest check before launch and restoration of both program and state. The rollback fixtures include an absent state file or backup, and a different process taking ownership. No update is downloaded into a real installation.
 
 The Windows job builds from committed source and runs both the standalone EXE and the identical copy from the ZIP. To repeat this on Windows x64 with Chrome and Playwright installed, run `python scripts/build.py release` in a clean checkout with no previous release directory, then `python scripts/entry_smoke.py release/L-Bridge.exe`. Compare the printed SHA-256 with your local file before relying on the result for a particular build.
 

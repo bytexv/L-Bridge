@@ -2,9 +2,9 @@
 
 ## First launch
 
-Extract the package and keep the app in a stable location. Open **L-Bridge RC.app** on Mac or **L-Bridge.exe** on Windows x64. The Universal Mac app targets Intel and Apple silicon on macOS 13.0 or later. The offline edition needs Apple silicon and macOS 13.3 or later for its model runtime. Windows uses Microsoft WebView2. Closing the window leaves the bridge available for your apps. Open L-Bridge again to return to the same workspace. Use **Settings → Stop local bridge** when you want to quit.
+Extract the package and keep the app in a stable location. Open **L-Bridge.app** on Mac or **L-Bridge.exe** on Windows x64. The Universal Mac app targets Intel and Apple silicon on macOS 13.0 or later. The offline edition needs Apple silicon and macOS 13.3 or later for its model runtime. Windows uses Microsoft WebView2. Closing the window leaves the bridge available for your apps. Open L-Bridge again to return to the same workspace. Use **Settings → Stop local bridge** when you want to quit.
 
-The first screen is an editable goal. **View sample** creates a read-only example. To work on your own project, use the plus beside Goals or **New goal**. Choose a test folder while you try the candidate. It has a separate local profile by default.
+The first screen is an editable goal. **View sample** creates a read-only example. To work on your own project, use the plus beside Goals or **New goal**. Start with a test folder. If you already use L-Bridge, read [Recovery and updates](#recovery-and-updates) before opening a newer build.
 
 Use **Guide** in the top bar and pick a topic to jump straight to models, usage, dictation or Speak to Change. The same walkthrough is available in **Settings → Learning & help**.
 
@@ -147,10 +147,35 @@ Agents use one shared connection and take an exclusive lease while editing. Rece
 
 ## Recovery and updates
 
-If your window loses access, reopen L-Bridge for a fresh local connection. The service uses loopback port 48472 for the default RC profile. Other profiles ordinarily use 48471. If an unrelated app occupies that port, L-Bridge can select a free one. It will not kill a process based on port number alone.
+Version 0.5.0 uses the **same stable profile as v0.4.2**. Find it under **Settings → Local data**. Defaults are `%APPDATA%\L-Bridge` on Windows, `~/Library/Application Support/L-Bridge` on Mac and `$XDG_CONFIG_HOME/L-Bridge` or `~/.config/L-Bridge` on Linux. `LBRIDGE_HOME` and `--data-dir` can select another folder.
 
-The candidate uses a separate profile. To test migration, stop the previous bridge, make a copy of the profile and use `--data-dir` on the copy. Review absolute workspace paths before permitting any edits. Copying the profile does not duplicate projects outside it. Do not copy a running service's endpoint or lock into a new profile.
+The default service listens on loopback port 48471. It can choose a free port when an unrelated app uses that one. If your window loses access, reopen L-Bridge to reconnect. Never stop another process just because it uses that port.
 
-On Windows, stop work and close connected hosts before using the update helper. It checks a newer stable GitHub release, verifies the EXE and checksum manifest, checks the running installation and backs up the old files. A failed readiness check triggers a rollback attempt. If recovery is incomplete, preserve the backups and read the update window before restarting. For Mac, replace only the candidate copy after checking a trusted package.
+### Verify a download
 
-If state is damaged, stop the bridge, preserve the entire profile, and inspect `state.json.bak` or `state.before-update.json` before restoring a copy as `state.json`. These are bridge snapshots. They cannot restore independently changed files or external tools. [Testing and recovery checks](../TESTING.md)
+Use the **same release** for the app and `SHA256SUMS.txt`. Match the exact file name and all 64 characters. For the standalone Windows EXE, run `Get-FileHash -Algorithm SHA256 .\L-Bridge.exe` in PowerShell. On Mac, use `shasum -a 256 L-Bridge-macOS-universal.zip`, replacing the file name if you chose the offline edition. For a complete download set, `shasum -a 256 -c SHA256SUMS.txt` checks all the files.
+
+A matching checksum verifies the bytes against the selected manifest. It does not identify a trusted publisher. The EXE is unsigned. The Mac apps are ad-hoc signed and have no Developer ID or notarization. Keep system protections enabled. If your system blocks the download, use a reviewed local build or wait for a signed distribution.
+
+### Upgrade from v0.4.2
+
+1. Finish active work. Record the **Local data** path. Quit connected apps and stop the old bridge using Settings or `Stop L-Bridge.cmd`. Closing its window or browser tab leaves the service running.
+2. Save a private copy of the entire stopped profile, the previous program and any workspaces outside the profile. A profile contains absolute paths. Trying a copied profile can still change your original projects. Use a new test folder for experiments.
+3. After verifying the download, keep the new program in a permanent folder. On Windows, open `L-Bridge.exe`. On Mac, extract the archive and move `L-Bridge.app` into Applications. Install only one Mac edition at that location. Both use the same profile.
+4. Check a saved goal, its project path and access choices before continuing. If you moved the program, check **Connections** and update any old host registrations. Replace any separately installed plugin copies as well. Each plugin has its own executable.
+5. Keep the backup until you have verified your projects. Interrupted teams require review before you choose **Continue task**.
+
+**Coming from a preview?** The `L-Bridge RC` profile stays separate. There is no automatic merge. Disconnect preview registrations from the preview app first, stop that bridge, then reconnect from the stable app. Do not overwrite a stable profile with preview files. To inspect a copy, use `--data-dir` on a stopped backup without `endpoint.json`, `startup.lock` or `service.lock`. Keep the original workspace paths in mind.
+
+### Windows update helper
+
+`Update L-Bridge.cmd` and the update button check the newest stable GitHub release. They update the standalone EXE only. Close connected apps before updating to release their file handles. The helper in **v0.4.2** checks the GitHub SHA-256 digest for `L-Bridge.exe` and keeps the prior executable and a `state.before-update.json` copy if main state exists. It does **not** automatically restore that snapshot.
+
+The **0.5.0 helper** also requires GitHub’s digest for `SHA256SUMS.txt` and one matching EXE line. It checks the running installation, refuses active work and verifies the replacement service before opening a window. A failed readiness check triggers a recovery attempt for both the program and state. Keep any files marked `.previous-`, `.before-` or `.failed-` until recovery is complete. If ownership changes or a file is locked, read the update window and use manual recovery.
+
+### Roll back safely
+
+1. Stop the bridge and quit connected apps. If another bridge owns the profile, stop it through its own Settings first. Preserve the current profile and projects separately so you can recover work created after the upgrade.
+2. Restore the previous app or the saved `L-Bridge.exe.previous-…exe` under its original name. Restore the matching stopped profile from your backup. Leave out stale connection and lock files. Restore the previous host registrations and plugin versions if you changed them.
+3. With only an updater snapshot, keep copies of `state.json` and `state.json.bak` first. Inspect `state.before-update.json` or the matching `.before-` copies. Restore a known-good main snapshot as `state.json` and the corresponding previous backup as `state.json.bak` if available. A single snapshot cannot recover the rest of the profile.
+4. Reopen the previous app and check goals, messages, settings and paths. Profile recovery cannot undo changes to external projects or tools. Restore those separately if needed. [Testing and recovery checks](../TESTING.md)

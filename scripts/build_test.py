@@ -8,6 +8,7 @@ import unittest
 import build
 import build_mac
 import speech
+import verify_release
 from unittest.mock import patch
 import hashlib
 import shutil
@@ -142,6 +143,32 @@ class Packaging(unittest.TestCase):
         self.commit()
         with self.assertRaisesRegex(ValueError, "symbolic link"):
             build.stage_source(self.project, self.dest)
+
+    def test_stable_manifest(self):
+        folder = self.root / "payloads"
+        folder.mkdir()
+        for name in verify_release.PAYLOADS:
+            (folder / name).write_bytes(name.encode() * 128)
+        manifest = "".join(
+            f"{verify_release.sha256(folder / name)}  {name}\n" for name in verify_release.PAYLOADS
+        ).encode("ascii")
+        sums = folder / "SHA256SUMS.txt"
+        sums.write_bytes(manifest)
+        verify_release.verify_manifest(folder)
+        exe_line = next(line for line in manifest.splitlines(True) if line.endswith(b"  L-Bridge.exe\n"))
+        for bad in (manifest + exe_line, manifest.replace(b"  L-Bridge.exe", b" *L-Bridge.exe"),
+                    manifest.replace(exe_line, b"")):
+            sums.write_bytes(bad)
+            with self.assertRaisesRegex(ValueError, "manifest mismatch"):
+                verify_release.verify_manifest(folder)
+        sums.write_bytes(manifest)
+        (folder / "state.json").write_bytes(b"private canary")
+        with self.assertRaisesRegex(ValueError, "inventory"):
+            verify_release.verify_manifest(folder)
+        (folder / "state.json").unlink()
+        (folder / "L-Bridge.exe").write_bytes(b"changed" * 256)
+        with self.assertRaisesRegex(ValueError, "manifest mismatch"):
+            verify_release.verify_manifest(folder)
 
     def test_executable_mismatch(self):
         (self.root / "L-Bridge.exe").write_bytes(b"MZstandalone")

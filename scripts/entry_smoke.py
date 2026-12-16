@@ -8,6 +8,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import shutil
 import struct
 import subprocess
@@ -59,6 +60,9 @@ def open_service(binary, profile, root, browser, commit, reopen):
         info = state()
         expected_platform = "windows" if sys.platform == "win32" else sys.platform
         assert info["commit"] == commit and info["platform"] == expected_platform
+        source = Path(__file__).resolve().parents[1] / "store.go"
+        version = re.search(r'const version = "([^"]+)"', source.read_text(encoding="utf-8"))[1]
+        assert info["version"] == version
         assert Path(info["executable"]).samefile(binary)
         assert Path(info["data_dir"]).samefile(profile)
         assert not info["busy"]
@@ -72,6 +76,8 @@ def open_service(binary, profile, root, browser, commit, reopen):
             page.goto(ep["url"] + "/#token=" + ep["token"])
         except PlaywrightError:
             raise AssertionError("Could not open the disposable dashboard") from None
+        expect(page.locator(".side-bottom small")).to_have_text("L-Bridge " + version)
+        expect(page.locator(".brand small")).to_have_count(1 if "-rc." in version else 0)
         html = page.locator("html")
         settings = page.locator(".nav [data-page=settings]")
         status = page.locator("#display-status")

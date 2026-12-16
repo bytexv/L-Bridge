@@ -9,7 +9,7 @@ ALLOWED = set(
 .github/workflows/verify.yml .gitignore CHANGELOG.md PRIVACY.md README.md TESTING.md
 adapter_test.go autoswitch_test.go inputs.go inputs_test.go localapp.go localapp_test.go localmodel.go localmodel_test.go main.go mcp.go mcp_client.go mcp_hub.go process_unix.go process_windows.go runners.go runtime.go service.go service_test.go setup.go setup_test.go store.go store_test.go team_test.go tools.go update.go update_version_test.go vault_darwin.go vault_other.go vault_windows.go
 offline.go offline_test.go scripts/offline.json docs/GUIDE.md docs/banner.svg docs/preview.png docs/preview-dark.png docs/connect.png docs/spc.png go.mod go.sum update.ps1
-scripts/build.py scripts/build_mac.py scripts/connection_integration.py scripts/input_test.js
+scripts/build.py scripts/build_mac.py scripts/resources.go scripts/verify_release.py scripts/connection_integration.py scripts/input_test.js
 scripts/integration.py scripts/restart_integration.py scripts/team_integration.py
 scripts/update_test.ps1 scripts/gui_smoke.py scripts/entry_smoke.py scripts/picker_smoke.py scripts/cli_smoke.py scripts/build_test.py
 web/app.js web/appearance.js web/connections.js web/fonts.css web/help.js web/icon.svg
@@ -117,14 +117,14 @@ def build(ROOT, OUT, commit, stamp):
         os.environ, GOOS="windows", GOARCH="amd64", GOAMD64="v1", CGO_ENABLED="0",
         GOFLAGS="", GOWORK="off",
     )
-    # Generate the Explorer/taskbar icon from the reviewed ICO only, inside
+    # Generate the Explorer icon and version information together, inside
     # this build's empty stage. Never package a pre-existing object file.
     obj = ROOT / "resource_windows_amd64.syso"
     host = dict(os.environ, GOFLAGS="", GOWORK="off")
     for key in ("GOOS", "GOARCH"):
         host.pop(key, None)
-    subprocess.run(["go", "tool", "rsrc", "-arch", "amd64", "-ico", "scripts/L-Bridge.ico",
-                    "-o", obj.name], cwd=ROOT, env=host, check=True)
+    subprocess.run(["go", "run", "-mod=readonly", "./scripts", APP_VERSION, obj.name],
+                   cwd=ROOT, env=host, check=True)
     subprocess.run(
         [
             "go",
@@ -252,7 +252,8 @@ def build(ROOT, OUT, commit, stamp):
         shutil.copy2(ROOT / "TESTING.md", release / "TESTING.md")
         shutil.copy2(ROOT / "PRIVACY.md", release / "PRIVACY.md")
         shutil.copytree(ROOT / "docs", release / "docs")
-        start_text = f"""L-BRIDGE {APP_VERSION} / DESKTOP RELEASE CANDIDATE
+        profile = "L-Bridge RC" if "-rc." in APP_VERSION else "L-Bridge"
+        start_text = f"""L-BRIDGE {APP_VERSION} / DESKTOP
 
 Keep L-Bridge.exe in a permanent folder. Double-click for its own desktop window.
 Choose Connect my apps, review the selection and click Connect & open.
@@ -260,9 +261,10 @@ If an app was already running, save your work, quit it fully, then reopen it.
 Enable L-Bridge if asked and start a local chat. No API key is needed for setup.
 Use Connections to check responses, remove an entry or see manual instructions.
 
-This candidate has its own L-Bridge RC profile. Back up saved work first. Finish running tasks, close connected
-hosts, then run Restart L-Bridge.cmd from the new folder. Replace installed
-desktop plugins separately. Each includes its own copy of the executable.
+This app uses the {profile} profile. Before upgrading, finish work and quit
+connected apps. Stop the old bridge and back up the profile and your projects.
+See docs/GUIDE.md for recovery. Update installed plugins separately. Each
+includes its own copy of the executable.
 
 Choose System, Light or Dark in the sidebar or Settings. Models & usage
 lets you select each managed model and check reported limits and tokens.
@@ -299,7 +301,8 @@ The portable EXE uses the Microsoft WebView2 Runtime. No Chrome or MSI required.
 The optional --browser flag opens the old browser view explicitly.
 
 L-Bridge coordinates locally. Provider models, accounts, usage limits and billing still apply.
-This is an unsigned Windows x64 release candidate. Check the signature status and review the manual Windows validation steps in TESTING.md before distribution.
+This Windows x64 EXE is unsigned. Verify its SHA-256 before opening.
+See TESTING.md for Windows checks and limitations.
 """
         (release / "START-HERE.txt").write_text(start_text, encoding="utf-8")
         (OUT / "START-HERE.txt").write_text(start_text, encoding="utf-8")

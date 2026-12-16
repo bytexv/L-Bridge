@@ -33,7 +33,7 @@ def picker(pid):
 def main():
     if sys.platform != "darwin" or len(sys.argv) != 2 or not __debug__:
         raise SystemExit(
-            "Usage on macOS: python3 scripts/picker_smoke.py '/path/to/L-Bridge RC.app'"
+            "Usage on macOS: python3 scripts/picker_smoke.py '/path/to/L-Bridge.app'"
         )
     project_root = Path(__file__).resolve().parents[1]
     sha = subprocess.check_output(

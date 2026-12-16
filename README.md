@@ -1,13 +1,16 @@
-# L-Bridge 0.5.0-rc.3
+# L-Bridge 0.5.0
 
-L-Bridge gives Claude and Codex a common project folder, conversation and task board. Use the desktop apps you already have, run Claude Code and Codex from one window, or ask a local model to check a draft.
+Give Claude and Codex one brief, a project folder and a task board. Keep working in your desktop chats or run both coding agents from L-Bridge. Select a part of the work and tell them what to change.
 
-**[Windows EXE](https://github.com/bytexv/L-Bridge/releases/download/v0.5.0-rc.3/L-Bridge.exe)** · **[Universal Mac app](https://github.com/bytexv/L-Bridge/releases/download/v0.5.0-rc.3/L-Bridge-macOS-universal.zip)** · [All downloads and checksums](https://github.com/bytexv/L-Bridge/releases/tag/v0.5.0-rc.3)
+**[GitHub releases](https://github.com/bytexv/L-Bridge/releases)** · [Choose a package](#open-the-workspace) · [Upgrading from v0.4.2](docs/GUIDE.md#recovery-and-updates) · [Privacy](PRIVACY.md)
 
-Public prerelease. No GitHub account is required to download it. This project is independent of Anthropic and OpenAI.
+This guide covers v0.5.0. Check the version on the release page before downloading. If that version is absent, the public downloads are for earlier builds. L-Bridge is independent of Anthropic and OpenAI.
 
-## New in RC3
+> **Already using L-Bridge?** This version reuses your v0.4.2 profile. Finish active work, quit connected apps and stop the old bridge. Back up your profile and project files before opening the new app. Preview profiles stay separate.
 
+## New in 0.5.0
+
+- **Desktop windows** open directly on Mac and Windows. Connect Claude Desktop, Codex or both with a review step. You choose when to send your goal.
 - **Speak to Change (SPC)** keeps a floating view of your goal and recent work. Select a passage, point to a detail in a screenshot or choose a supported window. Type or dictate a direction and review it before sending.
 - **Dictate** uses an offline English speech model. Start and finish with a click. Escape discards the recording.
 - **Models & usage** gives Claude and ChatGPT separate model choices for managed runs, plan readings when available and reported token totals. Desktop chats keep their own model controls.
@@ -20,9 +23,9 @@ Public prerelease. No GitHub account is required to download it. This project is
 
 *Example with simulated usage. [How plan limits and token counts work](docs/GUIDE.md#models-and-usage).*
 
-[See the illustrated quick start (PDF)](https://github.com/bytexv/L-Bridge/releases/download/v0.5.0-rc.3/L-Bridge-Quick-Start.pdf) · [Set up plan readings](docs/GUIDE.md#models-and-usage) · [Use voice and screen selections](docs/GUIDE.md#speak-to-change)
+[Connection guide](docs/GUIDE.md#desktop-apps) · [Set up plan readings](docs/GUIDE.md#models-and-usage) · [Use voice and screen selections](docs/GUIDE.md#speak-to-change)
 
-## Connect in two clicks
+## Connect your apps
 
 1. Keep the app in a permanent folder. Open it and choose **Connect my apps**.
 2. Check the selected apps, then choose **Connect & open**. If the apps are already running, the button says **Connect**. Quit and reopen them after saving your work.
@@ -35,13 +38,15 @@ Open a local chat and enable L-Bridge if asked. The status changes when the app 
 
 ## Open the workspace
 
+Choose one package. Compare its SHA-256 with the matching line in `SHA256SUMS.txt` before opening it. The illustrated `L-Bridge-Quick-Start.pdf` covers setup and voice controls. [Verification steps](docs/GUIDE.md#verify-a-download)
+
 | Platform | Entry point |
 | --- | --- |
-| Mac | Extract `L-Bridge-macOS-universal.zip` for Intel or Apple silicon on macOS 13.0+. On Apple silicon, choose `L-Bridge-Offline-macOS-arm64.zip` for a built-in Qwen3 reviewer on macOS 13.3+. Move `L-Bridge RC.app` to Applications and double-click it. The app has an ad-hoc signature for local testing. It has no Developer ID signature or notarization. |
+| Mac | Extract `L-Bridge-macOS-universal.zip` for Intel or Apple silicon on macOS 13.0+. On Apple silicon, choose `L-Bridge-Offline-macOS-arm64.zip` for a built-in Qwen3 reviewer on macOS 13.3+. Move `L-Bridge.app` to Applications and double-click it. The app has an ad-hoc signature for local testing. It has no Developer ID signature or notarization. |
 | Windows x64 | Extract `L-Bridge-Windows.zip` and open `L-Bridge.exe`. The same portable EXE works on its own with the [Microsoft WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/). The EXE is unsigned. See [Windows checks](TESTING.md#windows-and-updater-validation) for tested paths and manual steps. |
-| Other builds | Build this candidate with Go 1.26.12. Linux can use a browser, CLI runs and manual host setup. The Linux picker and session-key dialog require Zenity. |
+| Other builds | Use `L-Bridge-Source.zip` and Go 1.26.12. Linux can use a browser, CLI runs and manual host setup. The Linux picker and session-key dialog require Zenity. |
 
-The Mac app and Windows EXE open their own windows using system web views. The service stays available when the window closes. Use `--browser` only if you want the browser interface. Choose **Settings → Stop local bridge** to quit. This candidate uses its own **L-Bridge RC** profile unless you explicitly supply a data directory.
+The Mac app and Windows EXE open their own windows using system web views. The service stays available when the window closes. Use `--browser` only if you want the browser interface. Choose **Settings → Stop local bridge** to quit. To test with a separate profile, use `--data-dir` with a new, empty directory. [Upgrade and rollback guide](docs/GUIDE.md#recovery-and-updates)
 
 **System** in the sidebar or **Settings → Appearance** follows your device by default. Choose **Light** or **Dark** to keep one theme, adjust the text size or reduce motion. Changes apply immediately and stay with this profile.
 

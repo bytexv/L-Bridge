@@ -1,3 +1,11 @@
+# L-Bridge 0.5.0
+
+- Open a dedicated desktop window on Mac or Windows. Connect Claude Desktop and Codex with reviewable setup and a separate managed CLI workflow.
+- Select a project folder, import a brief, set access and follow the work. Select text or a screenshot detail in Speak to Change. Dictate an English instruction offline and review it before sending.
+- Select models independently for Claude Code and Codex. Review provider plan readings when available and separate reported token totals. Choose System, Light or Dark in the sidebar or Settings.
+- Keep the stable profile from v0.4.2. Preview profiles stay separate. Back up your data before you upgrade. See [recovery steps](docs/GUIDE.md#recovery-and-updates).
+- Show the application version in Windows file properties and Mac bundle metadata. Recheck the installed EXE before launch. Preserve recovery files if another bridge takes ownership, and restore the original state and backup layout when a new version fails to start.
+
 # L-Bridge 0.5.0-rc.3 — Speak to Change
 
 - Keep a live goal in a floating SPC window. Follow activity, browse project text, mark an exact passage or select a region of a screenshot or supported window. Refresh a stale passage before sending.

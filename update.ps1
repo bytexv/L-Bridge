@@ -23,11 +23,11 @@ try {
   New-Item -ItemType Directory -Path $stage | Out-Null
   function Get-VerifiedAsset($name,$min,$max) {
     $a = @($release.assets | Where-Object { $_.name -eq $name })
-    if ($a.Count -ne 1 -or $a[0].name -cne $name -or $a[0].digest -cnotmatch '\Asha256:[a-fA-F0-9]{64}\z') { throw "Missing or ambiguous asset or digest: $name" }
+    if ($a.Count -ne 1 -or $a[0].name -isnot [string] -or $a[0].name -cne $name -or $a[0].digest -isnot [string] -or $a[0].digest -cnotmatch '\Asha256:[a-fA-F0-9]{64}\z') { throw "Missing or ambiguous asset or digest: $name" }
     $a = $a[0]
-    if ($a.size -lt $min -or $a.size -gt $max) { throw "Unexpected size: $name" }
+    if (($a.size -isnot [int] -and $a.size -isnot [long]) -or $a.size -lt $min -or $a.size -gt $max) { throw "Unexpected size: $name" }
     $url = 'https://github.com/'+$repository+'/releases/download/'+$release.tag_name+'/'+$name
-    if ($a.browser_download_url -cne $url) { throw "Unexpected address: $name" }
+    if ($a.browser_download_url -isnot [string] -or $a.browser_download_url -cne $url) { throw "Unexpected address: $name" }
     $file = Join-Path $stage $name
     Invoke-WebRequest -UseBasicParsing -Uri $url -OutFile $file -TimeoutSec 180
     if ((Get-Item -LiteralPath $file).Length -ne $a.size) { throw "Size mismatch: $name" }
@@ -47,7 +47,7 @@ try {
     $ep = Get-Content -LiteralPath $endpointPath -Raw | ConvertFrom-Json
     Assert-Endpoint $ep
     $state = Invoke-RestMethod -MaximumRedirection 0 -Uri ($ep.url+'/api/state') -Headers @{Authorization=('Bearer '+$ep.token)} -TimeoutSec 5
-    if ($state.executable -ne $target -or $state.data_dir -ne $dataDir -or $state.version -ne $currentVersion -or $state.busy -isnot [bool]) { throw 'The running bridge does not match this installation. Stop it first.' }
+    if ($state.executable -isnot [string] -or $state.data_dir -isnot [string] -or $state.version -isnot [string] -or $state.executable -ne $target -or $state.data_dir -ne $dataDir -or $state.version -ne $currentVersion -or $state.busy -isnot [bool]) { throw 'The running bridge does not match this installation. Stop it first.' }
     if ($state.busy -or @($state.goals | Where-Object { $_.team.status -eq 'running' }).Count) { throw 'Stop the team and wait for active tools before updating.' }
     $body = @{pid=$ep.pid;version=$currentVersion} | ConvertTo-Json -Compress
     $stop = Invoke-RestMethod -MaximumRedirection 0 -Method Post -Uri ($ep.url+'/api/update-stop') -Headers @{Authorization=('Bearer '+$ep.token)} -ContentType 'application/json' -Body $body -TimeoutSec 5
@@ -63,6 +63,7 @@ try {
     $stopped = $true
   }
   foreach ($path in @($statePath, ($statePath+'.bak'))) {
+    $stateCopies[$path] = $null
     if (Test-Path -LiteralPath $path) {
       $copy = $path+'.before-'+[guid]::NewGuid().ToString()
       Copy-Item -LiteralPath $path -Destination $copy
@@ -78,8 +79,8 @@ try {
   }
   Move-Item -LiteralPath $download -Destination $target
   $installed = $true
-  # The service must own the verified endpoint. Its desktop window is a
-  # separate client and may close without ending the service.
+  if ((Get-FileHash -LiteralPath $target -Algorithm SHA256).Hash -ne $hash) { throw 'Replacement checksum mismatch.' }
+  # Probe the service we start, then open its separate window.
   $started = Start-Process -FilePath $target -ArgumentList @('--serve','--no-open','--data-dir',('"'+$dataDir+'"')) -PassThru
   $healthy = $false
   for ($i=0; $i -lt 40; $i++) {
@@ -108,17 +109,20 @@ try {
         $started.Kill()
         if (!$started.WaitForExit(5000)) { throw 'The replacement process did not stop.' }
       }
+      if (Test-Path -LiteralPath $endpointPath) {
+        $owner = Get-Content -LiteralPath $endpointPath -Raw | ConvertFrom-Json
+        Assert-Endpoint $owner
+        if (!$started -or $owner.pid -ne $started.Id) { throw 'Another bridge is running. Stop it before restoring either file.' }
+      }
       if ($installed -and (Test-Path -LiteralPath $target)) { Remove-Item -LiteralPath $target }
       Move-Item -LiteralPath $backup -Destination $target
       if ($started) {
-        if (Test-Path -LiteralPath $endpointPath) {
-          $owner = Get-Content -LiteralPath $endpointPath -Raw | ConvertFrom-Json
-          Assert-Endpoint $owner
-          if ($owner.pid -ne $started.Id) { throw 'Another bridge is running. Restore state manually.' }
-        }
         foreach ($path in $stateCopies.Keys) {
-          if (Test-Path -LiteralPath $path) { Copy-Item -LiteralPath $path -Destination ($path+'.failed-'+[guid]::NewGuid().ToString()) }
-          Copy-Item -LiteralPath $stateCopies[$path] -Destination $path -Force
+          $failed = $path+'.failed-'+[guid]::NewGuid().ToString()
+          if ($stateCopies[$path]) {
+            if (Test-Path -LiteralPath $path) { Copy-Item -LiteralPath $path -Destination $failed }
+            Copy-Item -LiteralPath $stateCopies[$path] -Destination $path -Force
+          } elseif (Test-Path -LiteralPath $path) { Move-Item -LiteralPath $path -Destination $failed }
         }
       }
       Start-Process -FilePath $target -ArgumentList @('--data-dir',('"'+$dataDir+'"'))

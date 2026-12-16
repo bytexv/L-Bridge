@@ -1,6 +1,6 @@
 """Use a private browser and a disposable profile. No live agents or saved credentials.
 
-python3 scripts/gui_smoke.py '/path/to/L-Bridge RC.app' --screenshots /tmp/screens
+python3 scripts/gui_smoke.py '/path/to/L-Bridge.app' --screenshots /tmp/screens
 Python 3.11+, Playwright and Chrome. Optionally pass --axe /path/to/axe.min.js.
 """
 
