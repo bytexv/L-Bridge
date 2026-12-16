@@ -37,7 +37,7 @@ const helpTopics = {
   },
   runners: {
     title: 'Connect the installed runners',
-    text: 'Install Claude Code and Codex CLI from their official sites. Run claude auth login and codex login in a terminal once. Save their executable paths here, then Check runners. An optional model name must be available to that account.',
+    text: 'Install Claude Code and Codex CLI from their official sites. Choose Sign in for each tool, then Check connections. Choose the models for your next managed run in Models & usage.',
   },
   rounds: {
     title: 'A bounded collaboration loop',
@@ -74,75 +74,76 @@ const helpTopics = {
 };
 const guideSteps = [
   {
-    tag: '01 · THE IDEA',
-    title: 'How the workspace works',
-    text: 'L-Bridge gives Claude and Codex the same prompt, shared messages, tasks and evidence. The agents can choose roles, challenge each other, and review the result.',
-    action: 'You guide the goal. They coordinate the work.',
+    tag: 'Getting started',
+    title: 'One goal for Claude and Codex',
+    text: 'Give both agents the same brief, files and task board. Follow their progress in the conversation and review what changed before accepting the result.',
+    action: 'Choose any topic above, or use Next for a tour.',
   },
   {
-    tag: '02 · CONNECTIONS',
-    title: 'Choose a workflow',
-    text: 'Choose Connect my apps and select Claude Desktop, Codex or both. For managed runs, follow the setup guides in Team & tools. To review a goal privately on this computer, choose Ask local model.',
-    action: 'You send desktop messages yourself. Start Team launches CLI sessions.',
+    tag: 'Connect your apps',
+    title: 'Choose how to work',
+    text: 'Choose Connect my apps, select Claude Desktop, Codex or both, then confirm. Reopen any app that was already running. Once a host responds, copy the goal message into its chat and send it when ready.',
+    action: 'For managed runs, sign in under Team & tools. To review a draft on this device, choose Ask local model.',
   },
   {
-    tag: '03 · THE PROMPT',
-    title: 'Write a goal',
-    text: 'Describe the result and include a way to check it. Choose a local folder or let L-Bridge create one. Assign roles if you want; otherwise leave that decision to the agents.',
-    action: 'For Roblox, name the place and describe what should happen in a playtest.',
+    tag: 'Models & usage',
+    title: 'Pick a model for each agent',
+    text: 'Open Models & usage. Choose Claude and ChatGPT separately, then Save models for the next managed run. Each provider has its own plan readings and token totals. Desktop chats keep their own model controls.',
+    action: 'Choose Refresh from Codex or Connect Claude meter to check limits. A dash means the provider has no reading to show.',
   },
   {
-    tag: '04 · ACCESS & LIMITS',
-    title: 'Set access and limits',
-    text: 'Choose read-only files, read/write files, or Files + commands. The last option is required for external MCP tools. Set the action allowance, maximum rounds and time per turn.',
-    action: 'These controls bound work. They are not dollar caps, and commands run under your OS user.',
+    tag: 'Prompts & dictation',
+    title: 'Write or speak your goal',
+    text: 'Describe the result and how to check it. To speak, choose Dictate and allow the microphone. Speak in English, then choose Finish. Review the text in your draft. Escape discards a recording.',
+    action: 'Recognition runs on this device. Dictation also works in a conversation, local review and SPC.',
   },
   {
-    tag: '05 · ROBLOX & MCP',
+    tag: 'Speak to Change (SPC)',
+    title: 'Point to an exact change',
+    text: 'Open SPC on a live goal. Highlight a passage in Work, or mark an area of a screenshot or supported window in Screen. Type or dictate a direction. Check any attached text and confirm the crop before you send.',
+    action: 'Send adds a direction for the next sync. Agents can fetch a shared crop for up to 15 minutes. Revoke access stops new reads.',
+  },
+  {
+    tag: 'Dark mode & appearance',
+    title: 'Choose a theme',
+    text: 'Choose System, Light or Dark below the L-Bridge logo. System switches with your device. You can also change the theme, text size and motion in Settings → Appearance.',
+    action: 'Appearance saves immediately. Reset appearance leaves goals and connections intact.',
+  },
+  {
+    tag: 'Access & limits',
+    title: 'Decide what agents can do',
+    text: 'Choose Read only, Read + write files or Files + commands. Commands and external tools run with your operating system permissions. Enable them only for work you trust.',
+    action: 'Set an action allowance, a maximum number of rounds and a time per turn. Provider charges are separate.',
+  },
+  {
+    tag: 'Roblox & MCP',
     title: 'Share an external tool',
-    text: 'In Roblox Assistant settings, enable Studio as MCP server. In Team & tools, add the Roblox Studio preset, save, and test it. Select Roblox under Tools for your goal and save. Keep Studio open.',
-    action:
-      'Agents take turns holding an editing lease and share the full tool results. Avoid other simultaneous writers.',
+    text: 'In Roblox Assistant settings, enable Studio as MCP server. In Team & tools, add the Roblox Studio preset, save and test it. Select Roblox under Tools for your goal and save. Keep Studio open.',
+    action: 'Agents take turns editing through the bridge. Avoid editing the same item from another connection.',
   },
   {
-    tag: '06 · START & STEER',
-    title: 'Press Start Team.',
-    text: 'Both runners work in bounded rounds. Watch their status and activity, add directions in the message box, and inspect the shared summary. Stop Team or Pause cancels owned work. If stopped, Continue task starts a new attempt using the saved goal, tasks and conversation.',
-    action:
-      'A failure or uncertain MCP edit is shown explicitly. Review it before continuing; edits are not retried blindly.',
+    tag: 'Start & steer',
+    title: 'Run a managed team',
+    text: 'Start Team launches the installed Claude Code and Codex tools. Follow activity and add directions in the message box. Stop Team ends the managed run. Continue task uses the saved goal, tasks and conversation.',
+    action: 'Check the latest activity before continuing after a failed edit. A pause cannot undo changes already made.',
   },
   {
-    tag: 'MODELS · USAGE',
-    title: 'Choose each managed model',
-    text: 'Open Models & usage to choose Claude and ChatGPT separately. Check plan windows and reported tokens for each agent. Desktop chats use their own model pickers.',
-    action: 'Refresh from Codex or connect an optional Claude Code meter. Blank readings mean the provider has not reported them.',
+    tag: 'Web research',
+    title: 'Use current sources',
+    text: 'Enable Web research in the goal form or Settings. Claude and Codex can search for sources and share links. Changing access stops the current managed team.',
+    action: 'Queries leave this computer. Keep secrets and personal data out of searches.',
   },
   {
-    tag: 'SPC · SPEAK TO CHANGE',
-    title: 'Point to a change',
-    text: 'Open SPC on a live goal. Highlight a passage in Work or mark an area in Screen. Choose Dictate, speak in English, then Finish. Escape discards the recording.',
-    action: 'Review the draft and confirm any crop. Send adds a direction for the next sync.',
+    tag: 'Review the result',
+    title: 'Check the work',
+    text: 'The task board shows ownership and evidence. Artifacts lists files saved through the bridge. Shared tool results appear in the conversation. Both agents must confirm completion.',
+    action: 'Run the checks in your brief and inspect the result yourself.',
   },
   {
-    tag: 'WEB · CURRENT SOURCES',
-    title: 'Give the team web access.',
-    text: 'Enable Web research in the goal form or Settings. Both runners can search live sources; Claude can also fetch pages directly. They share links and readable findings through the bridge. Existing goals keep web research off until you enable it.',
-    action:
-      'Queries leave your PC. Keep secrets and personal data out of queries. Provider restrictions may still block a site.',
-  },
-  {
-    tag: '07 · REVIEW THE RESULT',
-    title: 'Check what they actually made.',
-    text: 'The task board shows ownership and evidence. Artifacts lists files saved through the bridge. The conversation records tool receipts that either agent can inspect, including images. Both agents must confirm completion.',
-    action:
-      'Their agreement is a useful review step, not proof. Inspect the deliverables and tests yourself.',
-  },
-  {
-    tag: '08 · MAKE IT YOURS',
-    title: 'Adjust help and close L-Bridge',
-    text: 'Settings → Learning & help lets you hide the information icons or reopen this guide. Closing the window leaves the service running; use Settings → Stop local bridge to exit. Manage desktop connections and remove them in Connections. Local coordination does not make model inference local: provider processing, account access and usage limits still apply.',
-    action:
-      'For troubleshooting and update instructions, the download also includes README.md and TESTING.md.',
+    tag: 'Disconnect & quit',
+    title: 'Close the window or stop the bridge',
+    text: 'Closing this window keeps the service available for connected apps. To end the session, choose Settings → Stop local bridge. To disconnect an app, choose Remove in Connections and restart that app.',
+    action: 'Find this guide any time in Settings → Learning & help.',
   },
 ];
 function helpIcon(key) {
@@ -152,15 +153,47 @@ function helpIcon(key) {
     : '';
 }
 function learningSettings() {
-  return `<section class="settings-block"><h3>Learning & help</h3><label class="help-setting"><span><b>Show information icons</b><small>Quick explanations beside the main controls. Applies to this window.</small></span><input id="help-toggle" type="checkbox" ${helpEnabled ? 'checked' : ''} aria-label="Show information icons"></label><p>New here, or connecting Roblox? The walkthrough covers prompts, runners, permissions, shared tools, usage and reviewing the result.</p><button class="btn dark" type="button" data-action="guide">Open walkthrough ${icon('arrow')}</button></section>`;
+  return `<section class="settings-block"><h3>Learning & help</h3><label class="help-setting"><span><b>Show information icons</b><small>Quick explanations beside the main controls. Applies to this window.</small></span><input id="help-toggle" type="checkbox" ${helpEnabled ? 'checked' : ''} aria-label="Show information icons"></label><p>Jump to any topic, including app setup, model choices, dictation and Speak to Change.</p><button class="btn dark" type="button" data-action="guide">Open walkthrough ${icon('arrow')}</button></section>`;
 }
 function showGuide(step = 0) {
-  guideStep = Math.max(0, Math.min(guideSteps.length - 1, step));
+  const last = guideSteps.length - 1;
+  guideStep = Math.max(0, Math.min(last, step));
   const s = guideSteps[guideStep];
-  if (modal.open) modal.close();
-  showModal(
-    `<div class="tutorial"><div class="modal-head"><div class="eyebrow">L-BRIDGE GUIDE</div><button class="modal-close" data-action="close" aria-label="Close walkthrough">×</button></div><div class="guide-progress" aria-label="Step ${guideStep + 1} of ${guideSteps.length}">${guideSteps.map((_, i) => `<span class="${i <= guideStep ? 'done' : ''}"></span>`).join('')}</div><div class="guide-tag">${s.tag}</div><h2>${esc(s.title)}</h2><p class="guide-body">${esc(s.text)}</p><div class="guide-takeaway">${icon('bolt', 18)}<span>${esc(s.action)}</span></div><div class="modal-actions"><button class="btn" data-guide-step="${guideStep - 1}" ${guideStep === 0 ? 'disabled' : ''}>Back</button><span class="note">${guideStep + 1} / ${guideSteps.length}</span>${guideStep === guideSteps.length - 1 ? '<button class="btn dark" data-action="close">Got it</button>' : `<button class="btn dark" data-guide-step="${guideStep + 1}">Next ${icon('arrow')}</button>`}</div></div>`,
-  );
+  const opening = !modal.open || !modal.querySelector('#guide-topic');
+  if (opening) {
+    showModal(`<div class="tutorial">
+      <div class="modal-head"><label class="eyebrow" for="guide-topic">Guide topic</label>
+        <button class="modal-close" data-action="close" aria-label="Close walkthrough">×</button></div>
+      <div class="field"><select id="guide-topic">${guideSteps.map((topic, i) =>
+        `<option value="${i}">${esc(topic.tag)}</option>`).join('')}</select></div>
+      <div class="guide-progress" aria-hidden="true">${guideSteps.map(() => '<span></span>').join('')}</div>
+      <section aria-live="polite" aria-atomic="true">
+        <h2></h2><p class="guide-body"></p>
+        <div class="guide-takeaway">${icon('bolt', 18)}<span></span></div>
+      </section>
+      <div class="modal-actions">
+        <button class="btn" type="button" id="guide-prev">Back</button>
+        <span class="note"></span>
+        <button class="btn dark" type="button" id="guide-next"></button>
+      </div></div>`);
+    modal.setAttribute('aria-label', 'L-Bridge guide');
+    $('#guide-topic').onchange = (e) => showGuide(Number(e.target.value));
+    $('#guide-prev').onclick = () => showGuide(guideStep - 1);
+    $('#guide-next').onclick = () => guideStep === last ? modal.close() : showGuide(guideStep + 1);
+  }
+  const prev = $('#guide-prev'), next = $('#guide-next');
+  const wasBack = document.activeElement === prev;
+  $('#guide-topic').value = String(guideStep);
+  modal.querySelectorAll('.guide-progress span').forEach((bar, i) =>
+    bar.classList.toggle('done', i <= guideStep));
+  modal.querySelector('h2').textContent = s.title;
+  modal.querySelector('.guide-body').textContent = s.text;
+  modal.querySelector('.guide-takeaway span').textContent = s.action;
+  modal.querySelector('.modal-actions .note').textContent = `${guideStep + 1} / ${guideSteps.length}`;
+  prev.disabled = guideStep === 0;
+  next.innerHTML = guideStep === last ? 'Got it' : `Next ${icon('arrow')}`;
+  if (opening) $('#guide-topic').focus();
+  else if (wasBack && prev.disabled) next.focus();
 }
 document.addEventListener('click', (e) => {
   const b = e.target.closest('button');
@@ -174,10 +207,6 @@ document.addEventListener('click', (e) => {
   if (b.dataset.action === 'guide') {
     e.preventDefault();
     showGuide();
-  }
-  if (b.dataset.guideStep !== undefined) {
-    e.preventDefault();
-    showGuide(Number(b.dataset.guideStep));
   }
   if (b.dataset.help) {
     e.preventDefault();

@@ -1541,7 +1541,7 @@ dialog h2 {
 .guide-progress {
   display: flex;
   gap: 5px;
-  margin: 24px 0 28px;
+  margin: 14px 0 22px;
 }
 .guide-progress span {
   height: 5px;
@@ -1551,13 +1551,6 @@ dialog h2 {
 }
 .guide-progress span.done {
   background: var(--accent);
-}
-.guide-tag {
-  color: var(--muted);
-  font-size: 0.625rem;
-  letter-spacing: 1.2px;
-  font-weight: 650;
-  margin-bottom: 14px;
 }
 .guide-body {
   font-size: 0.875rem;

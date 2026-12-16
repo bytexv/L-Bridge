@@ -16,7 +16,11 @@ Public prerelease. No GitHub account is required to download it. This project is
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/preview-dark.png">
   <img alt="L-Bridge comparing Claude and ChatGPT usage with synthetic test data" src="docs/preview.png">
-</picture>\n\n*Example with simulated usage. [How plan limits and token counts work](docs/GUIDE.md#models-and-usage).*
+</picture>
+
+*Example with simulated usage. [How plan limits and token counts work](docs/GUIDE.md#models-and-usage).*
+
+[See the illustrated quick start (PDF)](https://github.com/bytexv/L-Bridge/releases/download/v0.5.0-rc.3/L-Bridge-Quick-Start.pdf) · [Set up plan readings](docs/GUIDE.md#models-and-usage) · [Use voice and screen selections](docs/GUIDE.md#speak-to-change)
 
 ## Connect in two clicks
 
@@ -61,6 +65,10 @@ Keys are optional. In **Team & tools → Provider API keys**, select session use
 ## Speak to Change
 
 Choose **SPC · Speak to Change** on a live goal. **Work** follows new agent messages and project artifacts. Select an excerpt to pause the preview at that spot. **Screen** lets you open a screenshot or use the system picker where supported. Only the crop you confirm is shared. **Send** adds a direction to the goal. An active team receives it at the next sync or round. [Controls and privacy](docs/GUIDE.md#speak-to-change).
+
+<img width="360" src="docs/spc.png" alt="Speak to Change with the Pay now button selected in a sample checkout">
+
+For a spoken prompt, choose **Dictate**, speak in English and choose **Finish**. Review the draft before sending. Escape discards a recording. Speech recognition runs on your device.
 
 ## Follow the work
 

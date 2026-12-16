@@ -6,6 +6,8 @@ Extract the package and keep the app in a stable location. Open **L-Bridge RC.ap
 
 The first screen is an editable goal. **View sample** creates a read-only example. To work on your own project, use the plus beside Goals or **New goal**. Choose a test folder while you try the candidate. It has a separate local profile by default.
 
+Use **Guide** in the top bar and pick a topic to jump straight to models, usage, dictation or Speak to Change. The same walkthrough is available in **Settings → Learning & help**.
+
 ### Appearance
 
 Choose **System**, **Light** or **Dark** just below the L-Bridge logo. The same choices appear first in **Settings → Appearance**, even before creating a goal.
