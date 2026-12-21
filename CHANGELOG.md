@@ -3,7 +3,7 @@
 - Start in dark Easy Chat. Switch to Work or Code, use Light or System, and choose your default task and send keys in Settings. Easy and Advanced remember your choice.
 - Ask one agent, have a second agent review a draft or compare separate answers. Pair supported thinking levels, set each independently or choose one-time Fast where available. Connect Ollama, LM Studio or llama.cpp for local replies.
 - Let agents choose specialties or assign your own. Confirm optional text subagents and the total number of requests before sending. Review their notes and counts.
-- Explore the new Usage tab in either mode. Graph reported tokens, share and activity. Filter by agent and period, search chats and projects, and compare both current plan readings and their rounded average.
+- Explore the new Usage tab in either mode. Graph reported tokens, token share, plan percentages and activity. Filter by agent and period, search chats and projects, and compare both current plan readings and their rounded average.
 - Use Cue to follow answers and dictate changes to selected text. In projects you can also review and approve a screen crop. English dictation runs locally and always leaves a draft.
 - Choose project folders, review text files from Open or drop, set permissions and watch tasks. Delete a saved chat or project without removing workspace files.
 - Connect Claude Desktop and Codex to project tools through reviewed MCP setup. Managed CLI runs have separate controls. Configure optional provider credentials with platform vaults or session-only access.

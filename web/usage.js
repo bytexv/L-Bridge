@@ -90,7 +90,8 @@ const usageUI = (() => {
           i = Math.floor((d - start) / width);
         if (d > today || !dates[i]) continue;
         // Keep the denominator across providers when one agent is selected.
-        for (const item of record.items || []) if (item.reported) dates[i].allTokens += item.input + item.output;
+        for (const item of record.items || [])
+          if (item.reported) dates[i].allTokens += item.input + item.output;
         const entries = (record.items || []).filter((r) => agent === 'all' || provider(r.provider) === agent);
         if (!entries.length && agent !== 'all') continue;
         latest = Math.max(latest, stamp);
@@ -115,7 +116,8 @@ const usageUI = (() => {
       list,
     )
       .map(
-        ([k, v]) => `<button type="button" data-u-${kind}="${k}" aria-pressed="${selected === k}">${v}</button>`,
+        ([k, v]) =>
+          `<button type="button" data-u-${kind}="${k}" aria-pressed="${selected === k}">${v}</button>`,
       )
       .join('')}</div>`;
   }
@@ -124,7 +126,8 @@ const usageUI = (() => {
       options,
     )
       .map(
-        ([key, value]) => `<option value="${key}" ${key === String(current) ? 'selected' : ''}>${value}</option>`,
+        ([key, value]) =>
+          `<option value="${key}" ${key === String(current) ? 'selected' : ''}>${value}</option>`,
       )
       .join('')}</select></label>`;
   }
@@ -146,8 +149,10 @@ const usageUI = (() => {
       (k) =>
         title(k) +
         ' ' +
-        (metric === 'share' && d[k] !== null && d.allTokens > 0
-          ? Math.round((d[k] * 100) / d.allTokens) + '%'
+        (metric === 'share'
+          ? d[k] !== null && d.allTokens > 0
+            ? Math.round((d[k] * 100) / d.allTokens) + '%'
+            : '—'
           : total(d[k])),
     );
     return [d.title, ...vals, metric !== 'activity' && d.partial ? 'Partial reporting' : '']
@@ -188,7 +193,9 @@ const usageUI = (() => {
       .map((k) => {
         const sum = dates.reduce((s, d) => (d[k] === null ? s : (s ?? 0) + d[k]), null);
         const amount =
-          metric === 'share' && allTokens && sum !== null ? Math.round((100 * sum) / allTokens) + '%' : total(sum);
+          metric === 'share' && allTokens && sum !== null
+            ? Math.round((100 * sum) / allTokens) + '%'
+            : total(sum);
         return `<span><i class="u-tone-${k}"></i>${title(k)}${any ? ' <b>' + amount + '</b>' : ''}</span>`;
       })
       .join('');
@@ -204,17 +211,151 @@ const usageUI = (() => {
       <div class="u-axis">${ticks}</div>
       <div class="u-day" id="u-day-note" aria-live="polite">${esc(description(dates[highlight]) || guide)}</div></div>`;
   }
-  function trail(key, snapshot) {
-    if (!snapshot) return '';
-    const rows = (report.series?.[key] || [])
-      .filter(
-        (r) =>
-          r.name === snapshot.name &&
-          r.reset === snapshot.reset &&
-          r.checked <= snapshot.checked &&
-          Number.isFinite(r.used),
+  // Chart only real meter readings from the same current limit window.
+  // An agent may report at different times from its peer. Never carry a
+  // percentage forward to another timestamp or join across a reset.
+  let planRows = [];
+  let planSelection = null;
+  function readings(key, snapshot) {
+    if (!snapshot) return [];
+    const points = new Map();
+    for (const r of [...(report.series?.[key] || []), snapshot]) {
+      if (
+        r.name !== snapshot.name ||
+        r.reset !== snapshot.reset ||
+        !activeWindow(r) ||
+        r.checked > snapshot.checked ||
+        !Number.isFinite(r.used) ||
+        r.used < 0 ||
+        r.used > 100
       )
-      .sort((a, b) => a.checked - b.checked);
+        continue;
+      const minute = Math.floor(r.checked / 60);
+      if (!points.has(minute) || points.get(minute).checked < r.checked) points.set(minute, r);
+    }
+    return [...points.values()].sort((a, b) => a.checked - b.checked);
+  }
+  function planText(row) {
+    return [
+      stamp(row.minute * 60),
+      ...['claude', 'chatgpt'].flatMap((key) => (row[key] ? [labels[key] + ' ' + rateLabel(row[key])] : [])),
+    ].join(' · ');
+  }
+  function planIndex() {
+    const k = planRows.findIndex((r) => r.minute === planSelection);
+    return k < 0 ? planRows.length - 1 : k;
+  }
+  function planGraph(begin) {
+    const { a, b } = easyUI.percentages();
+    const byTime = new Map();
+    const legend = [];
+    const lines = [];
+    for (const [key, snap] of [
+      ['claude', a],
+      ['chatgpt', b],
+    ]) {
+      if (agent !== 'all' && agent !== key) continue;
+      const samples = readings(key, snap).filter((r) => dayIndex(new Date(r.checked * 1000)) >= begin);
+      if (!samples.length) continue;
+      legend.push(`<span><i class="u-tone-${key}"></i>${labels[key]} <b>${esc(snap.name)}</b></span>`);
+      for (const point of samples) {
+        const minute = Math.floor(point.checked / 60);
+        if (!byTime.has(minute)) byTime.set(minute, { minute });
+        byTime.get(minute)[key] = point;
+      }
+    }
+    planRows = [...byTime.values()].sort((a, b) => a.minute - b.minute);
+    const n = planRows.length;
+    if (!n) {
+      const msg =
+        agent === 'local'
+          ? 'Local models don’t use a provider plan. Choose Tokens to see local usage.'
+          : agent === 'claude'
+            ? 'Connect the Claude meter or run a signed-in Claude Code request that reports plan usage.'
+            : agent === 'chatgpt'
+              ? 'Refresh usage with a signed-in Codex CLI to check your ChatGPT plan.'
+              : 'Connect the Claude meter or refresh ChatGPT usage to see a plan reading.';
+      return `<div class="u-chart u-plan-empty"><p>${msg}</p></div>`;
+    }
+    const first = planRows[0],
+      last = planRows.at(-1);
+    for (const r of planRows)
+      r.x = n === 1 ? 50 : 2 + (96 * (r.minute - first.minute)) / (last.minute - first.minute);
+    for (const key of ['claude', 'chatgpt']) {
+      let prev;
+      for (const row of planRows) {
+        if (!row[key]) continue;
+        const x = row.x,
+          y = 100 - row[key].used;
+        if (prev)
+          lines.push(`<line class="u-path-${key}" x1="${prev.x}%" y1="${prev.y}%" x2="${x}%" y2="${y}%" />`);
+        lines.push(`<circle class="u-point-${key}" cx="${x}%" cy="${y}%" r="${key === 'claude' ? 4 : 3}" />`);
+        prev = { x, y };
+      }
+    }
+    const selected = planIndex(),
+      active = planRows[selected];
+    const text = esc(planText(active));
+    const attrs =
+      n > 1
+        ? `role="slider" tabindex="0" aria-label="Plan usage by check time" aria-valuemin="1" aria-valuemax="${n}" aria-valuenow="${selected + 1}" aria-valuetext="${text}"`
+        : `role="img" aria-label="${text}"`;
+    return `<div class="u-chart u-history-plan">
+       <div class="u-summary-line">${legend.join('')}</div>
+       <div class="u-plot"><div class="u-scale"><span>100%</span><span>50%</span><span>0%</span></div>
+       <div class="u-timeline" ${attrs}>
+         <svg width="100%" height="100%" aria-hidden="true">
+          <line class="u-marker" x1="${active.x}%" x2="${active.x}%" y1="0%" y2="100%"/>
+          ${lines.join('')}
+         </svg>
+       </div></div>
+       ${n > 1 ? `<div class="u-axis"><span>${esc(stamp(first.minute * 60))}</span><span>${esc(stamp(last.minute * 60))}</span></div>` : ''}
+       <div id="u-day-note" class="u-day">${text}</div>
+       <p class="u-plan-hint">${n === 1 ? 'One check this session. Another check in a later minute adds a point.' : 'Current plan windows this session. Select a point or use the arrow keys.'}</p>
+    </div>`;
+  }
+  function selectReading(chart, index) {
+    const row = planRows[index];
+    if (!row || row.minute === planSelection) return;
+    planSelection = row.minute;
+    const marker = chart.querySelector('.u-marker');
+    marker.setAttribute('x1', row.x + '%');
+    marker.setAttribute('x2', row.x + '%');
+    const text = planText(row);
+    chart.setAttribute('aria-valuenow', String(index + 1));
+    chart.setAttribute('aria-valuetext', text);
+    $('#u-day-note').textContent = text;
+  }
+  function pointAtReading(e) {
+    const track = e.target.closest('#usage-root .u-timeline[role="slider"]');
+    if (
+      !track ||
+      planRows.length < 2 ||
+      (e.type === 'pointermove' && e.pointerType !== 'mouse' && !e.buttons)
+    )
+      return;
+    const rect = track.getBoundingClientRect();
+    const x = ((e.clientX - rect.left) / rect.width) * 100;
+    const nearest = planRows.reduce(
+      (k, r, i) => (Math.abs(x - r.x) < Math.abs(x - planRows[k].x) ? i : k),
+      0,
+    );
+    selectReading(track, nearest);
+  }
+  document.addEventListener('pointermove', pointAtReading);
+  document.addEventListener('pointerdown', pointAtReading);
+  document.addEventListener('keydown', (e) => {
+    const track = e.target.closest('#usage-root .u-timeline[role="slider"]');
+    if (!track) return;
+    const k = planIndex(),
+      last = planRows.length - 1;
+    const to = { Home: 0, End: last, ArrowLeft: k - 1, ArrowRight: k + 1, ArrowDown: k - 1, ArrowUp: k + 1 };
+    if (!Object.hasOwn(to, e.key)) return;
+    e.preventDefault();
+    selectReading(track, Math.max(0, Math.min(last, to[e.key])));
+  });
+  function trail(key, snapshot) {
+    const rows = readings(key, snapshot);
     if (rows.length < 2) return '';
     const span = rows.at(-1).checked - rows[0].checked;
     if (span <= 0) return '';
@@ -274,7 +415,8 @@ const usageUI = (() => {
         'projects',
         'Projects',
         total(stats.projects),
-        countLabel(stats.runs, 'run') + (stats.reviews ? ' · ' + countLabel(stats.reviews, 'local review') : ''),
+        countLabel(stats.runs, 'run') +
+          (stats.reviews ? ' · ' + countLabel(stats.reviews, 'local review') : ''),
       ],
       ['helpers', 'Subagents', total(stats.helpers), 'Started in chats'],
     ];
@@ -289,7 +431,8 @@ const usageUI = (() => {
     const search = query.toLocaleLowerCase().trim();
     const filtered = rows.filter(
       (r) =>
-        (scope === 'all' || (scope === 'projects') === r.project) && r.name.toLocaleLowerCase().includes(search),
+        (scope === 'all' || (scope === 'projects') === r.project) &&
+        r.name.toLocaleLowerCase().includes(search),
     );
     filtered.sort(
       (a, b) => (order === 'tokens' ? (measured(b) ?? -1) - (measured(a) ?? -1) : 0) || b.latest - a.latest,
@@ -337,6 +480,7 @@ const usageUI = (() => {
     const host = mount();
     if (!host || host.hidden || !report) return;
     const { stats, rows, dates } = summarize();
+    if (metric !== 'plan') planRows = [];
     if (highlight >= dates.length) highlight = -1;
     const tpl = document.createElement('template');
     tpl.innerHTML = `<div class="u-inner">
@@ -346,8 +490,8 @@ const usageUI = (() => {
       ${summary(stats)}
       <div class="u-panels">
         <section class="u-block u-history" aria-labelledby="u-trend-h">
-          <div class="u-head"><h2 id="u-trend-h">Over time</h2>${tabs('metric', { tokens: 'Tokens', share: 'Share %', activity: 'Activity' }, metric)}</div>
-          ${graph(dates)}
+          <div class="u-head"><h2 id="u-trend-h">Over time</h2>${tabs('metric', { tokens: 'Tokens', share: 'Share %', plan: 'Plan %', activity: 'Activity' }, metric)}</div>
+          ${metric === 'plan' ? planGraph(dates[0].begin) : graph(dates)}
         </section>
         ${plans()}
       </div>
@@ -362,7 +506,7 @@ const usageUI = (() => {
       <details class="u-about"><summary>How usage is counted</summary>
       <p>Dates use local time. A prompt counts once, even when two agents reply. Each managed project attempt counts as a run. Advanced local reviews include the latest 100 completed reviews per project in this session. Subagents count when they start. Chats and projects count when created or active in the period. An agent filter only includes records with that agent.</p>
       <p>Token counts include reported input and output, including subagents. Share compares a row with the token total above. A dash means no count is available. Deleting history removes it here, too. Demos and work outside L-Bridge aren’t counted. The Share % chart divides each period’s tokens by agent.</p>
-      <p>Plan usage comes from current account readings, independent of these filters. The average weights both plans equally. Trend lines appear after multiple readings in the same window during this session. API billing and local models have separate limits.</p>
+      <p>Plan % plots the latest reading per minute in each current limit window during this session. A new window starts a new line. Select a point to see its time and percentage. The Plan usage panel always shows both current readings, independent of filters. The average weights the two plans equally. API billing and local models have separate limits.</p>
       </details>
     </div>`;
     const next = tpl.content.firstElementChild;
@@ -392,6 +536,8 @@ const usageUI = (() => {
     feedback = '';
     report = null;
     chartRows = [];
+    planRows = [];
+    planSelection = null;
     highlight = -1;
     query = '';
     limit = 20;
@@ -459,6 +605,7 @@ const usageUI = (() => {
     }
     if (d.uMetric) {
       metric = d.uMetric;
+      planSelection = null;
       draw();
     }
     if ('uMore' in d) {
@@ -503,6 +650,7 @@ const usageUI = (() => {
         return;
     }
     highlight = -1;
+    planSelection = null;
     limit = 20;
     draw();
   });

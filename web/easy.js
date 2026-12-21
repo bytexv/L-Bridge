@@ -1747,7 +1747,11 @@ const easyUI = (() => {
       if (form.isConnected && status.closest('.voice').dataset.recording === 'false') note(status.textContent);
     }).observe(status, { childList: true, subtree: true, characterData: true });
     new MutationObserver(() => {
-      if (form.isConnected) fit();
+      if (!form.isConnected) return;
+      // Never show the previous recording’s cancel or permission notice
+      // while the microphone is live again.
+      if (status.closest('.voice').dataset.recording === 'true') note('');
+      fit();
     }).observe(status.closest('.voice'), { attributes: true, attributeFilter: ['data-recording'] });
     form.querySelector('[data-mic]').title = 'Dictate in English on this device';
     form.addEventListener('submit', (e) => {

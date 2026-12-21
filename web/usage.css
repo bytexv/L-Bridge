@@ -304,6 +304,95 @@
   color: var(--muted);
   overflow-wrap: anywhere;
 }
+.u-plan-empty {
+  display: grid;
+  place-items: center;
+  min-height: 12rem;
+  text-align: center;
+  padding: 6%;
+}
+.u-timeline {
+  flex: 1;
+  position: relative;
+  min-width: 0;
+  background: linear-gradient(to bottom, var(--hair) 1px, transparent 1px) center top/100% 25%;
+  border-bottom: 1px solid var(--edge);
+}
+.u-timeline[role='slider'] {
+  cursor: crosshair;
+  touch-action: pan-y;
+}
+.u-timeline:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 5px;
+}
+.u-timeline svg {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+}
+.u-timeline line {
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.u-timeline .u-marker {
+  stroke: var(--muted);
+  stroke-dasharray: 2 4;
+  stroke-width: 1;
+}
+.u-timeline .u-path-claude {
+  stroke: var(--u-claude);
+}
+.u-timeline .u-path-chatgpt {
+  stroke: var(--u-chatgpt);
+  stroke-dasharray: 5 5;
+}
+.u-point-claude {
+  fill: var(--u-claude);
+}
+.u-point-chatgpt {
+  fill: var(--surface);
+  stroke: var(--u-chatgpt);
+  stroke-width: 2.2;
+}
+.u-history-plan .u-summary-line .u-tone-claude {
+  border-radius: 50%;
+}
+.u-history-plan .u-summary-line .u-tone-chatgpt {
+  border: 2px solid var(--u-chatgpt);
+  background: none;
+  border-radius: 50%;
+  box-sizing: border-box;
+}
+.u-history-plan .u-axis {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.u-history-plan .u-axis span:last-child {
+  text-align: right;
+}
+.u-history-plan .u-day {
+  padding-top: 12px;
+  color: var(--ink);
+}
+.u-block .u-plan-hint {
+  font-size: 0.74rem;
+  margin-top: 4px;
+}
+@container usage (max-width:26rem) {
+  .u-inner .u-history .u-switch {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    height: auto;
+    min-width: 0;
+  }
+  .u-history .u-switch button {
+    min-height: 30px;
+    white-space: normal;
+    font-size: 0.79rem;
+  }
+}
+
 .u-plan-head h2 {
   margin-bottom: 5px;
 }
@@ -648,6 +737,8 @@
   }
 }
 @media (forced-colors: active) {
+  .u-timeline line,
+  .u-timeline circle,
   .u-bars rect,
   .u-ring svg circle {
     stroke: CanvasText;

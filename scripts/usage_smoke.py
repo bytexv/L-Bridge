@@ -209,6 +209,21 @@ def drive(opts, api, ep, runner, expected, prompts):
                 )
                 assert not findings, str(findings)[:850]
 
+        # Several points in the same current limit window, and an unrelated
+        # reset plus a different window which must never join the graph.
+        def sample_series(route):
+            result = route.fetch()
+            data = result.json()
+            series = data["series"]
+            base = min(series[key][-1]["checked"] for key in ("claude", "chatgpt"))
+            for key, values in [("claude", [0, 3.5, 6, 14.8, 18.1]), ("chatgpt", [7, 18.4, 27, 28.7, 46.1])]:
+                current = series[key][-1]
+                for elapsed, used in zip([86, 70, 58, 32, 19], values):
+                    series[key].append(dict(current, used=used, checked=base-elapsed*60))
+                series[key].append(dict(current, used=98, checked=base-4500, reset=current["reset"]-20))
+                series[key].append(dict(current, used=87, checked=base-630, name="7 days"))
+            route.fulfill(response=result, json=data)
+
         page.goto(ep["url"] + "/#token=" + ep["token"])
         expect(el(".e-average b")).to_have_text("38%")
         el(".kind-switch [data-easy=report]").click()
@@ -219,6 +234,18 @@ def drive(opts, api, ep, runner, expected, prompts):
         expect(el("#u-projects + dd")).to_have_text("4 runs")
         expect(el(".u-bar svg:not(:empty)")).to_have_count(7)
         expect(el("#u-avg")).to_have_text("38%")
+        el("[data-u-metric=plan]").click()
+        el("#u-agent").select_option("claude")
+        expect(el(".u-timeline")).to_have_attribute("role", "img")
+        expect(el(".u-timeline circle")).to_have_count(1)
+        expect(el(".u-plan-hint")).to_contain_text("One check")
+        el("#u-agent").select_option("all")
+        el("[data-u-metric=tokens]").click()
+        el("[data-kind=chat]").click()
+        page.route("**/api/easy/report", sample_series)
+        el(".kind-switch [data-easy=report]").click()
+        expect(el(".u-trail")).to_have_count(2)
+        page.mouse.move(2, 3)
         capture("usage")
         el("[data-u-metric=share]").click()
         for i in range(7):
@@ -239,6 +266,36 @@ def drive(opts, api, ep, runner, expected, prompts):
         el("[data-u-metric=activity]").click()
         expect(el("#u-day-note")).to_contain_text("Project runs 1")
         expect(el("#u-day-note")).to_contain_text("Chat prompts 1")
+        capture("activity")
+        el("[data-u-metric=plan]").click()
+        plot = el(".u-timeline")
+        expect(plot).to_have_attribute("role", "slider")
+        expect(plot.locator(".u-point-claude")).to_have_count(6)
+        expect(plot.locator(".u-point-chatgpt")).to_have_count(6)
+        expect(plot.locator(".u-path-chatgpt")).to_have_count(5)
+        plot.focus()
+        plot.press("Home")
+        expect(plot).to_have_attribute("aria-valuenow", "1")
+        expect(el("#u-day-note")).to_contain_text("Claude 0% used")
+        expect(el("#u-day-note")).to_contain_text("ChatGPT 7% used")
+        plot.press("ArrowRight")
+        expect(el("#u-day-note")).to_contain_text("Claude 3.5% used")
+        plot.press("End")
+        el("[data-u-metric=plan]").focus()
+        capture("plan")
+        for w in (320, 375, 419, 510, 770, 880, 1000, 1160, 1440):
+            page.set_viewport_size({"width": w, "height": 780})
+            check_layout(page)
+            assert plot.evaluate("e=>e.getBoundingClientRect().width>115")
+        page.set_viewport_size({"width": 1320, "height": 930})
+        plot.click(position={"x":1,"y":40})
+        expect(el("#u-day-note")).to_contain_text("ChatGPT 7% used")
+        el("#u-agent").select_option("local")
+        expect(el(".u-plan-empty")).to_contain_text("Local models")
+        el("#u-agent").select_option("claude")
+        expect(plot.locator(".u-point-chatgpt")).to_have_count(0)
+        expect(el("#u-day-note")).to_contain_text("24.6% used")
+        el("#u-agent").select_option("all")
         el("[data-u-metric=tokens]").click()
         for provider, amount in expected.items():
             el("#u-agent").select_option(provider)
@@ -295,12 +352,15 @@ def drive(opts, api, ep, runner, expected, prompts):
         el("[data-u-scope=chats]").click()
         expect(el("tbody tr")).to_have_count(13)
         capture("usage-light")
+        el("[data-u-metric=plan]").click()
+        expect(el(".u-timeline .u-point-chatgpt")).to_have_count(6)
+        capture("plan-light")
         el("tbody [data-chat]").first.click()
         expect(el(".e-user").last).to_contain_text("neighborhood photo walk")
         assert not errors, errors
         browser.close()
         print(
-            f"PASS {opts.browser} retained totals {expected}, 7/30/90/all, chats, runs, helpers, shares, project filtering, pagination, focus during sync, escaping, resizing and light theme"
+            f"PASS {opts.browser} retained totals {expected}, 7/30/90/all, chats, runs, helpers, shares, plan timeline and reset boundaries, project filtering, pagination, focus during sync, escaping, resizing and light theme"
         )
 
 

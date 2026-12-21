@@ -26,14 +26,14 @@ Compare your download with the published checksum. The EXE is unsigned. The Mac 
 | Compare | Both get the prompt and answer independently. Each sees only its own recent history. |
 | Roles | Agents name their own specialties, or you assign them. Add up to two text-only helpers per cloud agent for the next send. Confirm the number of requests first. |
 | Effort and speed | Uniform pairs supported effort levels. Individual lets you pick separately. Fast is opt-in for one send where supported and may cost extra. |
-| Usage | See tokens, token share, chat prompts and project runs over time. The top right shows each plan percentage and the rounded average when both are available. A dash means unavailable. |
+| Usage | See tokens, token share, plan readings, chat prompts and project runs over time. The top right shows each plan percentage and the rounded average when both are available. A dash means unavailable. |
 | Cue | Follow replies in a compact window. Select a passage and type or dictate a focused edit. In an Advanced project, you can also select project text or approve a screen crop. |
 
 Easy uses text-only requests. Each cloud request uses the selected provider’s account or billing. Local choices include Ollama, LM Studio and llama.cpp. Check your server’s forwarding and logging settings. Mixed local and cloud prompts require confirmation. [Model setup, usage and privacy](docs/GUIDE.md#easy-mode)
 
 ## Follow usage
 
-Open **Usage** in Easy or Advanced. Pick an agent and time period. Choose **Tokens**, **Share %** or **Activity**, then point to a day or use the arrow keys on the graph. Search the breakdown to reopen a chat or project. [What gets counted](docs/GUIDE.md#usage-graphs)
+Open **Usage** in Easy or Advanced. Pick an agent and time period. Choose **Tokens**, **Share %**, **Plan %** or **Activity**. Point to a bar or use the arrow keys. Plan % tracks readings in the current limit windows during this session. Share % compares reported tokens. Search the breakdown to reopen a chat or project. [What gets counted](docs/GUIDE.md#usage-graphs)
 
 ![Usage in dark mode with sample chats, projects, reported tokens and plan percentages.](docs/usage.png)
 
