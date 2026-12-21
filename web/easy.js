@@ -1364,6 +1364,10 @@ const easyUI = (() => {
     $('#e-delete').onclick = async (e) => {
       const target = e.currentTarget;
       target.disabled = true;
+      // A pending save can outlive its confirmation dialog. Leave any newer
+      // dialog alone and respect Escape while the local write is pending.
+      const ownsDialog = () => modal.open && target.isConnected;
+      let reopen = false;
       try {
         if (project) {
           await api('delete-project', {
@@ -1378,18 +1382,23 @@ const easyUI = (() => {
             selected = '';
             localStorage.removeItem('lbridge-selected');
           }
-          modal.close();
+          reopen = ownsDialog();
+          if (reopen) modal.close();
           await refresh(true);
         } else {
           const snap = await request('delete', { chat_id: id, last: item.last, confirm: true });
           texts.delete(id);
-          modal.close();
+          reopen = ownsDialog();
+          if (reopen) modal.close();
           if (key === id) {
             key = '';
             apply(snap, true);
           } else await sync(false);
+          // Normal polling pauses while History is open. Drop a deleted
+          // title from the visible report immediately, including its counts.
+          if (viewingReport()) usageUI.refresh();
         }
-        if (back && page === 'easy') history();
+        if (back && reopen && page === 'easy' && !modal.open) history();
         toast(project ? 'Project deleted. Files kept on disk.' : 'Chat deleted.');
       } catch (err) {
         toast(err.message);
