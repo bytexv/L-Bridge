@@ -54,7 +54,7 @@ def windows_handle(pid):
 def run(entry, root):
     mac = sys.platform == "darwin"
     assert mac or sys.platform == "win32", "Desktop window requires macOS or Windows"
-    bundle = entry.suffix == ".app"
+    bundle = mac and entry.suffix == ".app"
     if bundle:
         binary = entry / "Contents/MacOS/L-Bridge"
     elif not mac:
@@ -101,6 +101,17 @@ def run(entry, root):
     def stop():
         subprocess.run([binary, "--data-dir", profile, "--stop"], env=env,
                        capture_output=True, check=True, timeout=20)
+
+    def release_portable_copy():
+        # Cue clients are children of the service. They independently notice
+        # endpoint removal and can exit just after the main window does.
+        # Windows refuses to unlink their mapped EXE. Check only the private
+        # portable copy, and fail if any client keeps it in use.
+        try:
+            binary.unlink()
+            return True
+        except PermissionError:
+            return False
 
     def alive_while(p, condition):
         assert p.poll() is None, f"Desktop window closed early ({p.returncode})"
@@ -159,6 +170,10 @@ def run(entry, root):
         for ui in clients:
             assert ui.wait(timeout=20) == 0
         assert not endpoint.exists()
+        if not mac:
+            wait_for(release_portable_copy, "every Cue client to release the portable EXE", timeout=20)
+            assert not binary.exists()
+            print("PASS all desktop clients released the portable Windows EXE", flush=True)
         print("PASS native open, reuse, no automatic setup or actions, owned shutdown", flush=True)
     finally:
         if endpoint.exists():
