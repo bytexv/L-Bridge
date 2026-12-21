@@ -6,15 +6,17 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; connect-src 'none'; object-src 'none'">
   <meta name="referrer" content="no-referrer">
   <meta name="theme-color" content="#050506">
-  <meta name="description" content="Give Claude, ChatGPT and local models a shared desktop workspace. Try a two-agent handoff and download L-Bridge for Windows or Mac.">
-  <meta property="og:title" content="L-Bridge — One prompt. Two perspectives.">
-  <meta property="og:description" content="Ask, compare and build with Claude, ChatGPT and local models on your desktop.">
-  <meta property="og:image" content="https://bytexv.github.io/L-Bridge/preview-dark.png">
+  <meta name="description" content="Give Claude and ChatGPT different roles on one project. L-Bridge provides agentic infrastructure for shared tasks, files and reviews on Windows and Mac.">
+  <meta property="og:title" content="L-Bridge — Two agents. One project.">
+  <meta property="og:description" content="Claude designs. ChatGPT builds. See them work through a bug together, then try the result. Assign roles or let the agents choose.">
+  <meta property="og:image" content="https://bytexv.github.io/L-Bridge/preview.png">
+  <meta property="og:image:alt" content="Claude handles interaction design and ChatGPT handles implementation in a sample L-Bridge project.">
   <meta property="og:type" content="website">
+  <meta property="og:url" content="https://bytexv.github.io/L-Bridge/">
   <link rel="icon" type="image/svg+xml" href="icon.svg">
-  <link rel="stylesheet" href="site.css">
-  <script src="site.js" defer></script>
-  <title>L-Bridge — One prompt. Two perspectives.</title>
+  <link rel="stylesheet" href="site.css?rev=roles">
+  <script src="site.js?rev=roles" defer></script>
+  <title>L-Bridge — Agentic infrastructure for Claude and ChatGPT</title>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -27,7 +29,7 @@
   <symbol id="external" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
   <symbol id="win" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M1 1h10v10H1zm12 0h10v10H13zM1 13h10v10H1zm12 0h10v10H13z"/></symbol>
   <symbol id="mac" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M17.02 12.68c-.03-2.9 2.38-4.32 2.49-4.39-1.36-2-3.47-2.27-4.22-2.3-1.79-.19-3.5 1.07-4.4 1.07-.91 0-2.3-1.05-3.79-1.02-1.96.03-3.77 1.14-4.78 2.9-2.04 3.54-.52 8.8 1.47 11.67.98 1.4 2.14 2.98 3.67 2.92 1.47-.06 2.02-.95 3.8-.95 1.77 0 2.27.95 3.82.92 1.58-.03 2.58-1.43 3.54-2.84 1.12-1.62 1.58-3.19 1.6-3.27-.03-.01-3.16-1.2-3.2-4.71zM14.65 4.1c.81-.99 1.36-2.36 1.21-3.72-1.17.05-2.58.78-3.42 1.77-.75.85-1.41 2.25-1.22 3.57 1.3.1 2.62-.66 3.43-1.62z"/></symbol>
-  <symbol id="download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></symbol>
+  <symbol id="download-icon" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></symbol>
   <symbol id="up" viewBox="0 0 24 24"><path d="M12 19V5m-6 6 6-6 6 6"/></symbol>
   <symbol id="claude" viewBox="0 0 24 24"><path stroke-linecap="square" stroke-width="2.6" d="M11 2l2 20M2 13l20-2M6 4l12 16M4 18 20 6M3 8l18 8M8 21 16 3"/></symbol>
   <symbol id="gpt" viewBox="0 0 24 24">
@@ -39,30 +41,108 @@
 </svg>
 <header id="top" class="wrap">
   <a class="brand" href="#top"><svg aria-hidden="true"><use href="#logo"/></svg>L-Bridge</a>
-  <nav aria-label="Main"><a href="#demo">Interactive demo</a><a href="#features">Features</a><a href="#faq">FAQ</a></nav>
+  <nav aria-label="Main"><a href="#roles">Project demo</a><a href="#demo">Easy demo</a><a href="#features">Features</a><a href="#faq">FAQ</a></nav>
   <a class="repo" href="https://github.com/bytexv/L-Bridge">GitHub<svg aria-hidden="true"><use href="#external"/></svg></a>
-  <a class="small-button" href="#download">Download<svg aria-hidden="true"><use href="#download"/></svg></a>
+  <a class="small-button" href="#download">Download<svg aria-hidden="true"><use href="#download-icon"/></svg></a>
 </header>
 <main id="main">
   <section id="overview" aria-labelledby="headline">
     <div class="field" aria-hidden="true"><canvas id="bridge"></canvas></div>
     <div class="lead wrap">
       <a class="version" href="https://github.com/bytexv/L-Bridge/releases/tag/v0.5.0"><i></i>Explore L-Bridge 0.5.0<svg aria-hidden="true"><use href="#arrow"/></svg></a>
-      <h1 id="headline">One prompt.<br><span>Two perspectives.</span></h1>
-      <p>Put Claude and ChatGPT to work together.<br>Compare replies or add a local model.</p>
+      <h1 id="headline">Two agents.<br><span>One project.</span></h1>
+      <p>Claude can design a feature while ChatGPT builds it.<br>Assign roles or let them choose.</p>
       <div class="buttons" id="download">
         <a class="platform windows" href="https://github.com/bytexv/L-Bridge/releases/download/v0.5.0/L-Bridge.exe"><svg aria-hidden="true"><use href="#win"/></svg>Download for Windows</a>
         <a class="platform mac" href="https://github.com/bytexv/L-Bridge/releases/download/v0.5.0/L-Bridge.dmg"><svg aria-hidden="true"><use href="#mac"/></svg>Download for Mac</a>
       </div>
       <div class="download-info"><a href="#install">Install guide</a><span>·</span><a href="https://github.com/bytexv/L-Bridge/releases/download/v0.5.0/SHA256SUMS.txt">Checksums</a></div>
     </div>
+    <a class="see-project" href="#roles">Watch the team build<svg aria-hidden="true"><use href="#arrow"/></svg></a>
     <button id="motion" aria-label="Pause animation" title="Pause animation" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg></button>
+  </section>
+  <section id="roles" class="wrap scene" aria-labelledby="roles-title">
+    <div class="section-title">
+      <p class="kicker">Agentic infrastructure</p>
+      <h2 id="roles-title">Watch them build together.</h2>
+      <p>L-Bridge keeps Claude Code and Codex in sync with one task board, shared files and handoff notes. Assign the roles or let the agents split the work.</p>
+    </div>
+    <div class="project">
+      <div class="project-top">
+        <div><p class="caption">Scripted project demo</p><h3>Build a focus timer</h3></div>
+        <button type="button" id="swap" hidden><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 8h17l-4-4M21 16H4l4 4"/></svg>Swap roles</button>
+      </div>
+      <div class="project-body">
+        <div class="discussion">
+          <ol id="conversation" aria-label="Project conversation">
+            <li data-stage="Design" data-time="25:00">
+              <h4 data-role="designer"><svg aria-hidden="true"><use href="#claude"/></svg><b>Claude</b> <span>Designer</span></h4>
+              <p>Let’s start with a 25-minute dial. Can you make Start turn into Pause when the timer runs?</p>
+            </li>
+            <li data-stage="First build" data-time="24:59">
+              <h4 data-role="developer"><svg aria-hidden="true"><use href="#gpt"/></svg><b>ChatGPT</b> <span>Developer</span></h4>
+              <p>Done. What if we add a five-minute break so people don’t have to set it by hand?</p>
+            </li>
+            <li data-stage="New controls" data-time="18:42">
+              <h4 data-role="designer"><svg aria-hidden="true"><use href="#claude"/></svg><b>Claude</b> <span>Designer</span></h4>
+              <p>Good idea. Put Focus and Break above the dial. I’ll try switching with 18:42 left.</p>
+            </li>
+            <li data-stage="Testing" data-mode="break" data-time="05:00" data-focus="18:42">
+              <h4 data-role="developer"><svg aria-hidden="true"><use href="#gpt"/></svg><b>ChatGPT</b> <span>Developer</span></h4>
+              <p>Both buttons are in. Start a break, then switch back to Focus.</p>
+            </li>
+            <li data-stage="Bug found" data-time="25:00">
+              <h4 data-role="designer"><svg aria-hidden="true"><use href="#claude"/></svg><b>Claude</b> <span>Designer</span></h4>
+              <p>Wait, it jumped back to 25:00. Can you keep my 18:42 when I switch?</p>
+            </li>
+            <li data-stage="Fixed" data-time="18:42">
+              <h4 data-role="developer"><svg aria-hidden="true"><use href="#gpt"/></svg><b>ChatGPT</b> <span>Developer</span></h4>
+              <p>Found it. The switch restarted the clock. Now each mode keeps its own time. Try it again.</p>
+            </li>
+            <li data-stage="Checked" data-mode="break" data-time="04:58" data-focus="18:42">
+              <h4 data-role="designer"><svg aria-hidden="true"><use href="#claude"/></svg><b>Claude</b> <span>Designer</span></h4>
+              <p>I switched twice. Focus kept 18:42 and Break kept 4:58. That’s what I wanted.</p>
+            </li>
+          </ol>
+          <div class="transport" role="group" aria-label="Conversation playback" hidden>
+            <button id="previous" aria-label="Previous message"><svg aria-hidden="true"><use href="#arrow"/></svg></button>
+            <button id="play-project" aria-label="Play conversation">Play</button>
+            <button id="next" aria-label="Next message"><svg aria-hidden="true"><use href="#arrow"/></svg></button>
+            <input type="range" id="scrub" min="1" max="7" value="2" aria-label="Project message">
+            <span id="position" aria-hidden="true"></span>
+          </div>
+          <span class="sr" id="project-status" role="status"></span>
+        </div>
+        <div class="prototype" hidden>
+          <div class="prototype-top"><span id="phase"></span><button id="try-timer">Try timer</button></div>
+          <div class="clock">
+            <div class="modes switch" role="group" aria-label="Timer mode">
+              <button data-clock="focus" aria-pressed="true">Focus</button>
+              <button data-clock="break" aria-pressed="false">Break</button>
+            </div>
+            <div class="dial">
+              <svg viewBox="0 0 220 220" aria-hidden="true">
+                <circle cx="110" cy="110" r="103"/>
+                <circle cx="110" cy="110" r="90" pathLength="120" stroke-dasharray=".42 1.58"/>
+                <circle id="arc" cx="110" cy="110" r="103" pathLength="100" stroke-dasharray="100"/>
+              </svg>
+              <span id="clock-time" role="timer" aria-label="Time remaining">25:00</span>
+            </div>
+            <div class="clock-controls">
+              <button type="button" id="clock-action">Start</button>
+              <button type="button" id="clock-reset" aria-label="Reset current timer" hidden><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 2 7m-2-7 1-6m-1 6 6-1"/></svg></button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <p class="footnote">Try the timer in your browser. This demo makes no model requests.</p>
   </section>
   <section id="demo" aria-labelledby="demo-title" class="wrap scene">
     <div class="section-title">
-      <p class="kicker">Interactive demo</p>
-      <h2 id="demo-title">See the handoff.</h2>
-      <p>Choose an example and see how a second pass changes the answer.</p>
+      <p class="kicker">Easy mode</p>
+      <h2 id="demo-title">Try a shared prompt.</h2>
+      <p>Have one agent draft and the other review, or compare two independent replies.</p>
     </div>
     <div class="product" id="product" hidden>
       <div class="bar">
@@ -130,8 +210,8 @@
           <a href="usage.png">View usage <svg aria-hidden="true"><use href="#external"/></svg></a>
         </details>
         <details name="feature">
-          <summary>Give agents a workspace.</summary>
-          <p>Move a draft to Advanced. Choose a folder, set permissions and watch the work. Connect desktop clients through MCP or start a managed CLI run.</p>
+          <summary>Run a shared project.</summary>
+          <p>Open Advanced → New goal. Under Team roles, assign each agent a role or let them choose. Pick a folder, review access and start the team when you’re ready.</p>
           <a href="preview.png">View Advanced <svg aria-hidden="true"><use href="#external"/></svg></a>
         </details>
       </div>
@@ -141,6 +221,11 @@
   <section id="faq" class="wrap scene" aria-labelledby="faq-title">
     <div class="section-title"><p class="kicker">Getting started</p><h2 id="faq-title">Questions?</h2></div>
     <div class="questions">
+      <details>
+        <summary>What does agentic infrastructure mean?</summary>
+        <p>L-Bridge is the local software that coordinates the agents. It keeps a task board, messages and a project summary on your computer. Agents claim tasks, share changes and leave evidence you can inspect. In a two-agent project, both confirm completion. You don’t have to copy updates between chats.</p>
+        <p>You choose the workspace and file access. Roles describe responsibilities. Running commands through the bridge requires separate permission. You can stop a managed run, add a direction and continue later. <a href="https://github.com/bytexv/L-Bridge/blob/main/docs/GUIDE.md#advanced-projects">Read the project guide</a>.</p>
+      </details>
       <details id="install">
         <summary>How do I install L-Bridge?</summary>
         <p><strong>Windows x64</strong> · Save L-Bridge.exe in a folder you’ll keep, then double-click it. The desktop window needs <a href="https://developer.microsoft.com/microsoft-edge/webview2/">Microsoft WebView2</a>.</p>
@@ -149,7 +234,7 @@
       </details>
       <details>
         <summary>Do I need two subscriptions?</summary>
-        <p>No. Choose one agent or a local model. For cloud replies inside L-Bridge, install the relevant CLI, Claude Code or Codex, then use Connect agents. Your provider handles authentication, model access, limits and charges.</p>
+        <p>No. L-Bridge is free. You can use one agent or a local model. For cloud replies inside L-Bridge, install the relevant CLI, Claude Code or Codex, then use Connect agents. Your provider handles authentication, model access, limits and charges.</p>
         <p>Each selected cloud agent and each optional subagent makes a separate request. The app shows reported tokens and plan usage where available.</p>
       </details>
       <details>

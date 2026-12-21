@@ -44,6 +44,108 @@ def serve(live):
                 thread.join()
 
 
+def project_example(p, capture, phone=False):
+    """Follow the conversation, swap jobs, then reproduce the last exchange."""
+    p.locator(".see-project").click()
+    expect(p.locator("#roles-title")).to_be_in_viewport()
+    expect(p.locator("#roles .kicker")).to_have_text("Agentic infrastructure")
+    scrub = p.get_by_role("slider", name="Project message")
+    swap = p.get_by_role("button", name="Swap roles")
+    playback = p.locator("#play-project")
+    clock, action = p.locator("#clock-time"), p.locator("#clock-action")
+    focus, rest = p.locator('[data-clock="focus"]'), p.locator('[data-clock="break"]')
+    turns = p.locator("#conversation li")
+    project = p.locator(".project")
+    prefix = "mobile-" if phone else ""
+
+    def shot(name, axe=False):
+        project.evaluate("e=>e.scrollIntoView({block:'center',behavior:'instant'})")
+        capture("project-" + prefix + name, axe)
+
+    def check(step):
+        i = step - 1
+        stamp = ["25:00", "24:59", "18:42", "05:00", "25:00", "18:42", "04:58"][i]
+        speaker = ["Claude", "ChatGPT"][i % 2]
+        expect(p.locator("#conversation li:visible")).to_have_count(step)
+        expect(p.locator(".latest b")).to_have_text(speaker)
+        expect(p.locator(".latest h4 span")).to_have_text(["Designer", "Developer"][i % 2])
+        expect(clock).to_have_text(stamp)
+        expect(scrub).to_have_value(str(step))
+        expect(p.locator("#phase")).to_have_text(
+            ["Design", "First build", "New controls", "Testing", "Bug found", "Fixed", "Checked"][i]
+        )
+        assert p.evaluate("document.documentElement.scrollWidth<=innerWidth+1")
+        assert turns.nth(i).evaluate("""el=>{
+          const a=el.getBoundingClientRect(),b=el.parentElement.getBoundingClientRect();
+          return a.top>=b.top-1 && a.bottom<=b.bottom+1;
+        }"""), step
+
+    expect(playback).to_have_accessible_name("Play conversation")
+    check(2)
+    if phone:
+        p.locator("#previous").click()
+    else:
+        scrub.press("Home")
+    check(1)
+    expect(action).to_be_hidden()
+    for step in range(2, 8):
+        if phone:
+            p.locator("#next").click()
+        else:
+            scrub.press("ArrowRight")
+        check(step)
+        if step in (3, 5, 7):
+            shot({3: "handoff", 5: "bug", 7: "review"}[step], step == 7)
+    expect(playback).to_have_accessible_name("Replay conversation")
+    originals = turns.locator("p").all_text_contents()
+    assert len(set(originals)) == 7
+    if phone:
+        swap.click()
+    else:
+        swap.focus()
+        p.keyboard.press("Enter")
+        expect(swap).to_be_focused()
+    expect(turns.locator("b")).to_have_text(["ChatGPT", "Claude"] * 3 + ["ChatGPT"])
+    expect(turns.locator("h4 span")).to_have_text(["Designer", "Developer"] * 3 + ["Designer"])
+    assert turns.locator("p").all_text_contents() == originals
+    swap.click()
+    check(7)
+
+    p.locator("#try-timer").click()
+    expect(p.locator("#phase")).to_have_text("Your timer")
+    expect(clock).to_have_text("04:58")
+    focus.click()
+    expect(clock).to_have_text("18:42")
+    rest.click()
+    expect(clock).to_have_text("04:58")
+    reset = p.get_by_role("button", name="Reset current timer")
+    reset.click()
+    expect(clock).to_have_text("05:00")
+    focus.click()
+    expect(clock).to_have_text("18:42")
+    reset.click()
+    expect(clock).to_have_text("25:00")
+    action.click()
+    expect(action).to_have_accessible_name("Pause timer")
+    expect(clock).to_have_text(re.compile(r"24:5[0-9]"))
+    rest.click()
+    expect(action).to_have_accessible_name("Start timer")
+    expect(clock).to_have_text("05:00")
+    focus.click()
+    expect(clock).to_have_text(re.compile(r"24:5[0-9]"))
+    paused = clock.text_content()
+    shot("try", True)
+    expect(clock).to_have_text(paused)
+    p.locator("#try-timer").click()
+    check(7)
+    playback.click()
+    expect(playback).to_have_accessible_name("Pause conversation")
+    playback.click()
+    check(1)
+    p.locator("#next").click()
+    check(2)
+
+
 def exercise(pw, url, opt):
     errors, violations = [], []
     browser = (
@@ -99,7 +201,10 @@ def exercise(pw, url, opt):
             "e=>e.scrollIntoView({behavior:'instant',block:'center'})"
         )
 
-    expect(p.locator("#headline")).to_contain_text("One prompt.")
+    expect(p.locator("#headline")).to_contain_text("Two agents.")
+    expect(p.locator("#headline")).to_contain_text("One project.")
+    ids = p.locator("[id]").evaluate_all("els => els.map(el => el.id)")
+    assert len(ids) == len(set(ids)), "Duplicate anchor or SVG id"
     expect(p.locator("#motion")).to_have_accessible_name("Play animation")
     expect(p.locator(".windows")).to_have_attribute("href", RELEASE + "L-Bridge.exe")
     expect(p.locator(".mac")).to_have_attribute("href", RELEASE + "L-Bridge.dmg")
@@ -113,6 +218,7 @@ def exercise(pw, url, opt):
         "width", re.compile(r"[1-9][0-9]{3,}")
     )
     capture("homepage")
+    project_example(p, capture)
     p.locator("#motion").click()
     expect(p.locator("#motion")).to_have_accessible_name("Pause animation")
     p.locator("#motion").click()
@@ -136,6 +242,8 @@ def exercise(pw, url, opt):
         assert p.evaluate("document.documentElement.scrollWidth<=innerWidth+1"), w
         if w in (390, 1280):
             capture("website-" + str(w), w == 390)
+        if w == 390:
+            project_example(p, capture, phone=True)
     p.set_viewport_size({"width": 1280, "height": 915})
     jump("#demo")
     capture("example", False)
@@ -167,6 +275,17 @@ def exercise(pw, url, opt):
         d.click()
     jump("#faq")
     capture("questions")
+    p.locator(".closing .platform").click()
+    expect(p.locator("#download")).to_be_in_viewport(ratio=1)
+    static = browser.new_page(java_script_enabled=False, viewport={"width": 360, "height": 760})
+    static.route("**/*", intercept)
+    static.goto(url + "#roles", wait_until="load")
+    expect(static.locator("#conversation li:visible")).to_have_count(7)
+    expect(static.locator("#swap")).to_be_hidden()
+    expect(static.locator("#conversation b")).to_have_text(["Claude", "ChatGPT"] * 3 + ["Claude"])
+    expect(static.locator(".windows")).to_be_visible()
+    assert static.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+    static.close()
     assert not errors, errors
     assert not violations, str(violations)[:1300]
     assert p.evaluate("localStorage.length===0&&sessionStorage.length===0")
@@ -174,7 +293,7 @@ def exercise(pw, url, opt):
         "PASS",
         opt.browser,
         url,
-        "single origin, 11 widths, reduced motion, 6 example paths, 5 feature views, FAQ, exact asset links",
+        "single origin, 11 widths, reduced motion, 7 project messages, role swaps, timer state, keyboard, static fallback, 6 Easy paths, 5 feature views, FAQ, exact asset links",
         "and axe" if opt.axe else "",
     )
     browser.close()

@@ -351,8 +351,287 @@ h2 {
 .section-title > p:last-child:not(.kicker) {
   margin-top: 20px;
 }
+.see-project {
+  position: absolute;
+  bottom: 33px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding-block: 9px;
+  font-size: 14px;
+  color: #cdcdcf;
+  white-space: nowrap;
+}
+.see-project svg {
+  width: 16px;
+  transform: rotate(90deg);
+}
+.see-project:hover {
+  color: white;
+  text-decoration: underline;
+  text-underline-offset: 5px;
+}
+/* The project shows the exchange beside the prototype it describes. */
+#roles {
+  padding-top: 78px;
+}
+#roles .section-title {
+  text-align: center;
+  margin: 0 auto 38px;
+}
+#roles .section-title > p:last-child {
+  max-width: 690px;
+  margin-inline: auto;
+  text-wrap: balance;
+}
+.project {
+  max-width: 1080px;
+  margin: auto;
+  overflow: hidden;
+  background: #101012;
+  border: 1px solid #343438;
+  border-radius: 26px;
+  box-shadow: 0 1px 1px #ffffff12 inset, 0 0 80px #ffffff06;
+}
+.project-top,
+#swap,
+#conversation h4,
+.transport,
+.prototype-top,
+.clock,
+.clock-controls {
+  display: flex;
+  align-items: center;
+}
+.project-top {
+  padding: 21px 32px;
+  justify-content: space-between;
+  gap: 12px;
+  border-bottom: 1px solid #303034;
+}
+.project-top h3 {
+  margin: 3px 0 0;
+  font-size: 24px;
+  line-height: 1.2;
+}
+.project-top .caption {
+  display: block;
+}
+#swap {
+  flex: none;
+  font-size: 14px;
+  gap: 7px;
+  padding: 9px 15px;
+  border: 1px solid #45454a;
+  border-radius: 26px;
+  background: #ffffff08;
+}
+#swap:hover,
+.transport button:hover:enabled,
+#clock-reset:hover {
+  background: #ffffff19;
+}
+.interactive .project-body {
+  display: grid;
+  grid-template-columns: 1.15fr 1fr;
+}
+.discussion {
+  min-width: 0;
+  padding: 0 32px;
+}
+#conversation {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.interactive #conversation {
+  height: 344px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #515157 transparent;
+  overflow-anchor: none;
+}
+#conversation.earlier:not(:focus-visible) {
+  mask-image: linear-gradient(transparent, #000 22px);
+}
+#conversation:focus-visible {
+  outline-offset: -2px;
+}
+#conversation li {
+  padding: 20px 14px 20px 0;
+}
+#conversation li + li {
+  border-top: 1px solid var(--line);
+}
+#conversation h4 {
+  gap: 9px;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.017em;
+}
+#conversation h4 b {
+  font: inherit;
+}
+#conversation h4 span {
+  font-size: 13px;
+  color: #aeafb6;
+  font-weight: 430;
+  letter-spacing: 0;
+}
+#conversation h4 svg {
+  width: 20px;
+  height: 20px;
+}
+#conversation li p {
+  margin: 6px 0 0 29px;
+  font-size: 16px;
+  line-height: 1.46;
+  letter-spacing: -0.01em;
+  color: #c7c7cc;
+}
+#conversation .latest p {
+  color: white;
+}
+.transport {
+  gap: 10px;
+  padding-block: 17px;
+  border-top: 1px solid var(--line);
+}
+.transport button,
+#clock-reset {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid #ffffff36;
+  font-size: 14px;
+  border-radius: 24px;
+  flex: none;
+}
+.transport button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+#previous svg {
+  transform: rotate(180deg);
+}
+#play-project {
+  width: 74px;
+  color: #090909;
+  font-weight: 550;
+  background: #f7f7f8;
+}
+#play-project:hover:enabled,
+#clock-action:hover {
+  background: #dedee2;
+}
+#scrub {
+  margin: 0 2px;
+  flex: 1;
+  min-width: 34px;
+  height: 32px;
+  accent-color: var(--white);
+  cursor: pointer;
+}
+#position,
+#phase {
+  color: #bcbcc4;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.prototype {
+  border-left: 1px solid #303034;
+  padding: 21px 26px 29px;
+  background: radial-gradient(ellipse 66% 77% at 50% 53%, #252529, #111114 67%, #0c0c0e 95%);
+}
+.prototype-top {
+  justify-content: space-between;
+  gap: 10px;
+}
+#phase {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+#phase::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #eee;
+  box-shadow: 0 0 9px #fff7;
+}
+#try-timer {
+  font-size: 14px;
+  padding-block: 6px;
+  text-decoration: underline;
+  text-decoration-color: #ffffff72;
+  text-underline-offset: 4px;
+}
+#try-timer:hover {
+  text-decoration-color: currentColor;
+}
+.clock {
+  margin-top: 5px;
+  flex-direction: column;
+  gap: 17px;
+}
+.single-mode .modes,
+.sketch .clock-controls {
+  visibility: hidden;
+}
+.dial {
+  display: grid;
+  width: 219px;
+  height: 219px;
+  place-items: center;
+}
+.dial svg,
+#clock-time {
+  grid-area: 1 / 1;
+}
+.dial svg {
+  width: 100%;
+  height: 100%;
+  stroke: #47474d;
+  stroke-width: 3;
+  transform: rotate(-90deg);
+}
+.dial circle:nth-child(2) {
+  stroke: #78787f;
+  stroke-width: 5;
+}
+#arc {
+  stroke: white;
+  filter: drop-shadow(0 0 4px #ffffff4d);
+}
+#clock-time {
+  font-size: 48px;
+  font-weight: 470;
+  letter-spacing: -0.045em;
+  font-variant-numeric: tabular-nums;
+}
+.clock-controls {
+  position: relative;
+}
+#clock-action {
+  background: #fafafa;
+  color: #0c0c0c;
+  font-size: 14px;
+  font-weight: 550;
+  border-radius: 22px;
+  width: 94px;
+  height: 37px;
+}
+#clock-reset {
+  position: absolute;
+  left: calc(100% + 10px);
+}
 #demo {
-  padding-top: 70px;
+  padding-top: 100px;
 }
 #demo .section-title {
   text-align: center;
@@ -874,6 +1153,144 @@ footer nav {
     flex-wrap: wrap;
   }
 }
+@media (max-width: 925px) {
+  .discussion {
+    padding-inline: 19px;
+  }
+  .project-top {
+    padding-inline: 19px;
+  }
+  .prototype {
+    padding-inline: 18px;
+  }
+  #conversation li p {
+    font-size: 15px;
+    margin-left: 0;
+  }
+  .transport {
+    gap: 7px;
+  }
+}
+@media (max-width: 760px) {
+  #roles {
+    padding-top: 36px;
+  }
+  #roles .section-title {
+    margin-bottom: 24px;
+  }
+  .see-project {
+    font-size: 13px;
+    bottom: 21px;
+    gap: 6px;
+  }
+  #roles .section-title > p:last-child {
+    margin-top: 14px;
+    line-height: 1.42;
+    font-size: 16px;
+  }
+  .project {
+    border-radius: 20px;
+    max-width: 585px;
+  }
+  .project-top {
+    padding: 15px 16px;
+    gap: 5px;
+  }
+  .project-top h3 {
+    font-size: 18px;
+  }
+  #swap {
+    font-size: 13px;
+    gap: 5px;
+    padding: 8px 10px;
+  }
+  .interactive .project-body {
+    display: block;
+  }
+  .discussion {
+    padding-inline: 16px;
+  }
+  .interactive #conversation {
+    height: 242px;
+  }
+  #conversation li {
+    padding: 12px 6px 12px 0;
+  }
+  #conversation h4 {
+    font-size: 15px;
+  }
+  #conversation li p {
+    margin-top: 4px;
+    font-size: 14px;
+    line-height: 1.4;
+  }
+  .transport {
+    padding: 10px 0;
+  }
+  .prototype {
+    border: 0;
+    border-top: 1px solid var(--line);
+    padding: 9px 16px 20px;
+  }
+  .clock {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    justify-items: center;
+    gap: 10px;
+    max-width: 365px;
+    margin: 4px auto 0;
+  }
+  .modes {
+    grid-area: 1 / 2;
+    align-self: end;
+  }
+  .modes button {
+    padding: 8px 10px;
+    font-size: 13px;
+  }
+  .clock-controls {
+    grid-area: 2 / 2;
+    align-self: start;
+    gap: 8px;
+  }
+  #clock-reset {
+    position: static;
+  }
+  .dial {
+    grid-area: 1 / 1 / 3 / 2;
+    width: min(34vw, 149px);
+    height: min(34vw, 149px);
+  }
+  #clock-time {
+    font-size: min(7.7vw, 34px);
+  }
+}
+@media (max-width: 379px) {
+  .see-project {
+    font-size: 12px;
+  }
+  #swap svg {
+    display: none;
+  }
+  .transport {
+    gap: 5px;
+  }
+  #play-project {
+    width: 61px;
+  }
+  #position {
+    font-size: 12px;
+  }
+  #clock-action {
+    width: 76px;
+  }
+  .modes button {
+    padding-inline: 7px;
+  }
+  .clock {
+    gap: 6px;
+  }
+}
 @media (max-height: 635px) {
   .gallery figure {
     position: static;
@@ -908,6 +1325,7 @@ footer nav {
       transform: none;
     }
   }
+  .interactive li.latest,
   .played #answers article {
     animation: arrive 0.36s ease-out both;
   }
@@ -918,6 +1336,16 @@ footer nav {
 @media (forced-colors: active) {
   h1 span {
     color: CanvasText;
+  }
+  #clock-action,
+  #play-project {
+    border: 1px solid ButtonText;
+  }
+  #arc {
+    stroke: Highlight;
+  }
+  #conversation.earlier {
+    mask-image: none;
   }
   .switch button[aria-pressed='true'] {
     border: 2px solid ButtonText;

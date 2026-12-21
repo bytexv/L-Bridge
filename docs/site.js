@@ -3,6 +3,216 @@
 // This demo can run offline. No account, clipboard, microphone or network.
 const get = (s) => document.querySelector(s);
 const all = (s) => [...document.querySelectorAll(s)];
+
+// The public example is a local, scripted exchange. Each message carries its
+// own preview state, so pause, seeking and role swaps never need a service.
+function projectExample() {
+  const project = get('#roles .project');
+  if (!project) return;
+  const list = get('#conversation'),
+    turns = all('#conversation li'),
+    playback = get('#play-project'),
+    previous = get('#previous'),
+    next = get('#next'),
+    swap = get('#swap'),
+    scrub = get('#scrub'),
+    status = get('#project-status'),
+    preview = get('.prototype'),
+    trial = get('#try-timer'),
+    action = get('#clock-action'),
+    reset = get('#clock-reset'),
+    modes = all('[data-clock]'),
+    motion = matchMedia('(prefers-reduced-motion: reduce)'),
+    last = turns.length - 1;
+  let index = 1, swapped = false, playing = !motion.matches, visible = false, later = 0;
+  const defaults = { focus: 25 * 60_000, break: 5 * 60_000 };
+  // Keep the short playback animation separate from the visitor’s timer.
+  let demoTick = 0, displaySeconds = 0;
+  let clocks = null, mode = 'focus', interval = 0, end = 0;
+
+  function labelAgents() {
+    for (const turn of turns) {
+      const heading = turn.querySelector('h4');
+      const claude = (heading.dataset.role === 'designer') !== swapped;
+      heading.querySelector('b').textContent = claude ? 'Claude' : 'ChatGPT';
+      heading.querySelector('use').setAttribute('href', claude ? '#claude' : '#gpt');
+    }
+  }
+
+  function clockButton(running) {
+    action.textContent = running ? 'Pause' : 'Start';
+    action.setAttribute('aria-label', action.textContent + ' timer');
+  }
+
+  function showTime(seconds) {
+    displaySeconds = seconds;
+    const pad = (n) => String(n).padStart(2, '0');
+    get('#clock-time').textContent = pad(Math.floor(seconds / 60)) + ':' + pad(seconds % 60);
+    get('#arc').setAttribute('stroke-dashoffset', 100 * (1 - seconds * 1000 / defaults[mode]));
+  }
+
+  function seconds(stamp) {
+    const [min, sec] = stamp.split(':').map(Number);
+    return min * 60 + sec;
+  }
+
+  function paintClock() {
+    const turn = turns[index];
+    if (!clocks) mode = turn.dataset.mode || 'focus';
+    get('#phase').textContent = clocks ? 'Your timer' : turn.dataset.stage;
+    trial.textContent = clocks ? 'Back to demo' : 'Try timer';
+    preview.classList.toggle('single-mode', !clocks && index < 2);
+    preview.classList.toggle('sketch', !clocks && index === 0);
+    reset.hidden = !clocks;
+    for (const button of modes) button.setAttribute('aria-pressed', String(button.dataset.clock === mode));
+    clockButton(interval);
+    showTime(clocks ? Math.ceil(clocks[mode] / 1000) : seconds(turn.dataset.time));
+  }
+
+  function stopClock() {
+    if (!interval) return;
+    clocks[mode] = Math.max(0, end - performance.now());
+    clearInterval(interval);
+    interval = 0;
+  }
+
+  function beginTrial(fromPreview) {
+    playing = false;
+    schedule();
+    clocks = { ...defaults };
+    const snapshot = turns[index].dataset;
+    if (fromPreview || index === last) {
+      // The final check must be reproducible in either direction.
+      if (snapshot.focus) clocks.focus = seconds(snapshot.focus) * 1000;
+      clocks[mode] = displaySeconds * 1000;
+    } else {
+      mode = 'focus';
+    }
+    paintClock();
+    status.textContent = 'Try the timer. Switching modes pauses the current countdown.';
+  }
+
+  trial.addEventListener('click', () => {
+    if (!clocks) return beginTrial(false);
+    show(index);
+  });
+  for (const button of modes) button.addEventListener('click', () => {
+    if (!clocks) beginTrial(true);
+    if (button.dataset.clock === mode) return;
+    stopClock();
+    mode = button.dataset.clock;
+    paintClock();
+  });
+  action.addEventListener('click', () => {
+    const pausing = Boolean(interval || demoTick);
+    if (!clocks) beginTrial(true);
+    if (pausing) {
+      stopClock();
+    } else {
+      if (!clocks[mode]) clocks[mode] = defaults[mode];
+      end = performance.now() + clocks[mode];
+      interval = setInterval(() => {
+        const remaining = end - performance.now();
+        if (remaining > 0) return showTime(Math.ceil(remaining / 1000));
+        stopClock();
+        paintClock();
+        status.textContent = 'Timer finished.';
+      }, 200);
+    }
+    paintClock();
+  });
+  reset.addEventListener('click', () => {
+    stopClock();
+    clocks[mode] = defaults[mode];
+    paintClock();
+  });
+
+  function schedule() {
+    clearTimeout(later);
+    clearInterval(demoTick);
+    demoTick = 0;
+    if (!clocks) clockButton(false);
+    playback.textContent = playing ? 'Pause' : index === last ? 'Replay' : 'Play';
+    playback.setAttribute('aria-label', playback.textContent + ' conversation');
+    if (!playing || !visible || document.hidden) return;
+    if (index === 1) {
+      clockButton(true);
+      demoTick = setInterval(() => showTime(Math.max(0, displaySeconds - 1)), 1000);
+    }
+    later = setTimeout(() => show(index + 1), 4800);
+  }
+
+  function follow() {
+    list.scrollTop = list.scrollHeight;
+  }
+
+  function show(step) {
+    stopClock();
+    clocks = null;
+    index = Math.max(0, Math.min(step, last));
+    if (index === last) playing = false;
+    turns.forEach((turn, i) => {
+      turn.hidden = i > index;
+      turn.classList.toggle('latest', i === index);
+    });
+    const turn = turns[index];
+    previous.disabled = index === 0;
+    next.disabled = index === last;
+    scrub.value = String(index + 1);
+    const position = (index + 1) + ' of ' + turns.length;
+    scrub.setAttribute('aria-valuetext', position + ', ' + turn.dataset.stage);
+    get('#position').textContent = (index + 1) + ' / ' + turns.length;
+    paintClock();
+    follow();
+    schedule();
+    status.textContent = turn.querySelector('h4 b').textContent + ' says ' + turn.querySelector('p').textContent;
+  }
+
+  function pause() {
+    playing = false;
+    schedule();
+  }
+  function seek(step) {
+    playing = false;
+    show(step);
+  }
+  previous.addEventListener('click', () => seek(index - 1));
+  next.addEventListener('click', () => seek(index + 1));
+  scrub.addEventListener('input', () => seek(Number(scrub.value) - 1));
+  playback.addEventListener('click', () => {
+    if (playing) return pause();
+    playing = true;
+    if (clocks || index === last) show(index === last ? 0 : index);
+    else schedule();
+  });
+  swap.addEventListener('click', () => {
+    swapped = !swapped;
+    labelAgents();
+    status.textContent = swapped ? 'ChatGPT designs. Claude develops.' : 'Claude designs. ChatGPT develops.';
+  });
+  list.addEventListener('wheel', (event) => { if (event.deltaY < 0) pause(); }, { passive: true });
+  list.addEventListener('touchstart', pause, { passive: true });
+  list.addEventListener('focus', pause);
+  list.addEventListener('scroll', () => list.classList.toggle('earlier', list.scrollTop > 12));
+  motion.addEventListener('change', () => { if (motion.matches) pause(); });
+  document.addEventListener('visibilitychange', schedule);
+  new IntersectionObserver(([entry]) => {
+    visible = entry.intersectionRatio >= 0.5;
+    schedule();
+  }, { threshold: 0.5 }).observe(list);
+  new ResizeObserver(() => { if (playing) follow(); }).observe(list);
+
+  swap.hidden = false;
+  get('.transport').hidden = false;
+  scrub.max = String(turns.length);
+  preview.hidden = false;
+  list.tabIndex = 0;
+  project.classList.add('interactive');
+  labelAgents();
+  show(index);
+}
+projectExample();
+
 const examples = {
   chat: {
     title: 'Who should answer?',
