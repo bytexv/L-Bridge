@@ -6,13 +6,14 @@ package main
 #cgo CFLAGS: -fblocks -Wno-deprecated-declarations
 #cgo LDFLAGS: -framework Cocoa -framework WebKit -framework ScreenCaptureKit -framework CoreMedia -framework CoreVideo -framework CoreImage
 #include <stdlib.h>
-void LBOpen(const char *url, const char *script, int floating);
+void LBOpen(const char *url, const char *script, int floating, int projectCue);
 void LBClose(void);
 */
 import "C"
 
 import (
 	"runtime"
+	"strings"
 	"unsafe"
 )
 
@@ -29,10 +30,14 @@ func openDesktop(e Endpoint, dir string) error {
 	defer C.free(unsafe.Pointer(script))
 	stop := watchWindow(e, dir, func() { C.LBClose() })
 	defer stop()
-	var floating C.int
+	var floating, projectCue C.int
 	if spcGoal != "" {
 		floating = 1
+		// Only project Cue can select a window or crop an image.
+		if !strings.HasPrefix(spcGoal, "ask-") {
+			projectCue = 1
+		}
 	}
-	C.LBOpen(location, script, floating)
+	C.LBOpen(location, script, floating, projectCue)
 	return nil
 }

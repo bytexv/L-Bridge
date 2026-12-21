@@ -527,17 +527,17 @@ const easyUI = (() => {
         .join('. ') || '';
     if ($('#e-live').textContent !== milestone) $('#e-live').textContent = milestone;
     if (
-      (nearEnd || moved || (floating() && follow)) &&
       !pinned &&
-      (!log.contains(preselect) || (floating() && follow))
+      (floating() ? follow : (nearEnd || moved) && !log.contains(preselect))
     ) {
       const recent = box.lastElementChild;
-      log.scrollTop = recent
-        ? Math.min(
-            log.scrollHeight,
-            Math.max(0, recent.getBoundingClientRect().top - log.getBoundingClientRect().top + log.scrollTop - 20),
-          )
-        : 0;
+      // The stacked answers in Cue can be taller than the window. Follow
+      // the latest reply, while keeping the start of the turn in the main view.
+      if (floating()) log.scrollTop = log.scrollHeight;
+      else if (recent) {
+        const top = recent.getBoundingClientRect().top - log.getBoundingClientRect().top;
+        log.scrollTop = Math.max(0, top + log.scrollTop - 20);
+      } else log.scrollTop = 0;
       moved = false;
     }
   }
@@ -647,16 +647,23 @@ const easyUI = (() => {
       const log = $('#easy-log');
       log.addEventListener('pointerup', pinAnswer);
       log.addEventListener('keyup', pinAnswer);
-      log.addEventListener(
-        'wheel',
-        (e) => {
-          if (e.deltaY < 0 && floating() && follow) {
-            follow = false;
-            preview();
-          }
-        },
-        { passive: true },
-      );
+      const pauseFollow = () => {
+        if (floating() && follow) {
+          follow = false;
+          preview();
+        }
+      };
+      log.addEventListener('wheel', (e) => {
+        if (e.deltaY < 0) pauseFollow();
+      }, { passive: true });
+      log.addEventListener('keydown', (e) => {
+        if (['PageUp', 'ArrowUp', 'Home'].includes(e.key)) pauseFollow();
+      });
+      let firstY;
+      log.addEventListener('touchstart', (e) => { firstY = e.touches[0]?.clientY; }, { passive:true });
+      log.addEventListener('touchmove', (e) => {
+        if (e.touches[0]?.clientY > firstY + 8) pauseFollow();
+      }, { passive:true });
       field.addEventListener('keydown', (e) => {
         if (e.key !== 'Enter' || e.isComposing || e.keyCode === 229 || e.shiftKey || e.altKey) return;
         if (!e.ctrlKey && !e.metaKey && data?.settings.newline) return;
@@ -1576,8 +1583,10 @@ const easyUI = (() => {
       b.disabled = false;
     }
     inlineFocus = true;
+    follow = true;
     main().classList.add('is-focus');
     preview();
+    conversation();
     input().focus();
   }
   async function takeFocus() {
@@ -2103,6 +2112,8 @@ const easyUI = (() => {
     if (main()) {
       position();
       fit();
+      const log = $('#easy-log');
+      if (log && floating() && follow && !pinned) log.scrollTop = log.scrollHeight;
       background();
     }
   });

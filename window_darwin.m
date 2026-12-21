@@ -3,7 +3,7 @@
 #import <Cocoa/Cocoa.h>
 #import <WebKit/WebKit.h>
 
-// Only SPC gets a dedicated start/stop message handler for the system's
+// Only project Cue gets a dedicated start/stop message handler for the system's
 // single-window picker. No arbitrary native commands or file paths.
 id LBInstallPreview(WKWebView *view, NSString *root, NSInteger windowNumber);
 void LBReleasePreview(id preview);
@@ -12,6 +12,7 @@ void LBStopPreview(id preview);
 @property(retain) NSWindow *window;
 @property(copy) NSString *root;
 @property(assign) id preview;
+@property(assign) BOOL projectCue;
 @end
 
 @implementation LBController
@@ -111,7 +112,7 @@ void LBStopPreview(id preview);
     panel.canChooseDirectories = NO;
     panel.canChooseFiles = YES;
     panel.allowsMultipleSelection = NO;
-    panel.message = [self.window.title hasPrefix:@"SPC"] ? @"Choose a screenshot to review and crop." : @"Choose a UTF-8 document to review in your draft.";
+    panel.message = self.projectCue ? @"Choose a screenshot to review and crop." : @"Choose a file to review in L-Bridge.";
     [panel beginSheetModalForWindow:self.window completionHandler:^(NSModalResponse result){
         reply(result == NSModalResponseOK ? panel.URLs : nil);
     }];
@@ -164,12 +165,13 @@ static void LBMakeMenus(void) {
     NSApp.mainMenu = bar;
 }
 
-void LBOpen(const char *url, const char *script, int floating) {
+void LBOpen(const char *url, const char *script, int floating, int projectCue) {
     @autoreleasepool {
         [NSApplication sharedApplication];
         [NSApp setActivationPolicy:NSApplicationActivationPolicyRegular];
         LBController *host = [[[LBController alloc] init] autorelease];
         host.root = [NSString stringWithUTF8String:url];
+        host.projectCue = projectCue != 0;
         NSApp.delegate = host;
         LBMakeMenus();
         NSRect area = [NSScreen mainScreen].visibleFrame;
@@ -206,7 +208,7 @@ void LBOpen(const char *url, const char *script, int floating) {
         view.UIDelegate = host;
         view.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
         window.contentView = view;
-        if (floating) host.preview = LBInstallPreview(view, host.root, window.windowNumber);
+        if (host.projectCue) host.preview = LBInstallPreview(view, host.root, window.windowNumber);
         [view loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:host.root]]];
         [window makeKeyAndOrderFront:nil];
         [window makeFirstResponder:view];

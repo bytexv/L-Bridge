@@ -570,6 +570,20 @@ def drive_more(page, api, runner, workspace, capture, opt, current, answer, send
     expect(c("#easy-input")).to_have_value("Move the time to the front.")
     expect(c(".e-follow")).to_be_visible()
     expect(c(".e-answer")).to_have_count(2)
+    cue.wait_for_function("""()=>{const l=document.getElementById('easy-log');
+          return l && l.scrollHeight-l.clientHeight-l.scrollTop < 3}""")
+    cue.set_viewport_size({"width": 384, "height": 530})
+    cue.wait_for_function("""()=>{const l=document.getElementById('easy-log');
+          return l.scrollHeight > l.clientHeight && l.scrollHeight-l.clientHeight-l.scrollTop < 3}""")
+    cue.set_viewport_size({"width": 468, "height": 760})
+    c("#easy-log").press("Home")
+    expect(c(".e-follow")).to_have_attribute("aria-pressed", "false")
+    c(".e-follow").click()
+    expect(c(".e-follow")).to_have_attribute("aria-pressed", "true")
+    cue.wait_for_function("""()=>{const l=document.getElementById('easy-log');
+          return l.scrollHeight-l.clientHeight-l.scrollTop < 3}""")
+    c("#easy-log").evaluate("e=>{e.dispatchEvent(new WheelEvent('wheel',{deltaY:-120}));e.scrollTop=0}")
+    expect(c(".e-follow")).to_have_attribute("aria-pressed", "false")
     assert "Move" not in cue.url and "token" not in cue.url
     assert len(records(runner, "claude")) == 3
     select_words(cue)
@@ -582,6 +596,8 @@ def drive_more(page, api, runner, workspace, capture, opt, current, answer, send
     c("#easy-input").fill("Start with the meeting point.")
     c("#easy-send").click()
     expect(c(".e-answer")).to_have_count(4, timeout=15000)
+    cue.wait_for_function("""()=>{const l=document.getElementById('easy-log');
+          return l.scrollHeight-l.clientHeight-l.scrollTop < 3}""")
     expect(el(".e-answer")).to_have_count(4, timeout=10000)
     expect(box).to_have_value("Move the time to the front.")
     assert (
@@ -591,7 +607,7 @@ def drive_more(page, api, runner, workspace, capture, opt, current, answer, send
     cue.close()
     box.fill("")
     print(
-        "PASS Cue popup, one-time draft, only selected words pinned, explicit send, both windows updated"
+        "PASS Cue popup, follow and pause, one-time draft, only selected words pinned, explicit send, both windows updated"
     )
     click("#e-route")
     click("[data-style=compare]")
