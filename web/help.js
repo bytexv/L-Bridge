@@ -37,7 +37,7 @@ const helpTopics = {
   },
   runners: {
     title: 'Connect the installed runners',
-    text: 'Install Claude Code and Codex CLI from their official sites. Choose Sign in for each tool, then Check connections. Choose the models for your next managed run in Models & usage.',
+    text: 'Install Claude Code and Codex CLI from their official sites. Choose Sign in for each tool, then Check connections. Choose the models for your next managed run in Models & limits.',
   },
   rounds: {
     title: 'A bounded collaboration loop',
@@ -86,21 +86,27 @@ const guideSteps = [
     action: 'For managed runs, sign in under Team & tools. To review a draft on this device, choose Ask local model.',
   },
   {
-    tag: 'Models & usage',
+    tag: 'Usage graphs',
+    title: 'See how your team uses tokens',
+    text: 'Open Usage to compare reported tokens, token share and activity across chats and projects. Choose a period or filter by agent. The plan meters use current provider readings.',
+    action: 'Select a bar with the arrow keys. Search for a title below the graph to reopen the original work.',
+  },
+  {
+    tag: 'Models & limits',
     title: 'Pick a model for each agent',
-    text: 'Open Models & usage. Choose Claude and ChatGPT separately, then Save models for the next managed run. Each provider has its own plan readings and token totals. Desktop chats keep their own model controls.',
+    text: 'Open Models & limits. Choose Claude and ChatGPT separately, then Save models for the next managed run. Each provider has its own plan readings and token totals. Desktop chats keep their own model controls.',
     action: 'Choose Refresh from Codex or Connect Claude meter to check limits. A dash means the provider has no reading to show.',
   },
   {
     tag: 'Prompts & dictation',
     title: 'Write or speak your goal',
     text: 'Describe the result and how to check it. To speak, choose Dictate and allow the microphone. Speak in English, then choose Finish. Review the text in your draft. Escape discards a recording.',
-    action: 'Recognition runs on this device. Dictation also works in a conversation, local review and SPC.',
+    action: 'Recognition runs on this device. Dictation also works in a conversation, local review and Cue.',
   },
   {
-    tag: 'Speak to Change (SPC)',
+    tag: 'Cue · Speak to Change',
     title: 'Point to an exact change',
-    text: 'Open SPC on a live goal. Highlight a passage in Work, or mark an area of a screenshot or supported window in Screen. Type or dictate a direction. Check any attached text and confirm the crop before you send.',
+    text: 'Open Cue on a live goal. Highlight a passage in Work, or mark an area of a screenshot or supported window in Screen. Type or dictate a direction. Check any attached text and confirm the crop before you send.',
     action: 'Send adds a direction for the next sync. Agents can fetch a shared crop for up to 15 minutes. Revoke access stops new reads.',
   },
   {

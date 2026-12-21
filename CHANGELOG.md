@@ -1,10 +1,14 @@
 # L-Bridge 0.5.0
 
-- Open a dedicated desktop window on Mac or Windows. Connect Claude Desktop and Codex with reviewable setup and a separate managed CLI workflow.
-- Select a project folder, import a brief, set access and follow the work. Select text or a screenshot detail in Speak to Change. Dictate an English instruction offline and review it before sending.
-- Select models independently for Claude Code and Codex. Review provider plan readings when available and separate reported token totals. Choose System, Light or Dark in the sidebar or Settings.
-- Keep the stable profile from v0.4.2. Preview profiles stay separate. Back up your data before you upgrade. See [recovery steps](docs/GUIDE.md#recovery-and-updates).
-- Show the application version in Windows file properties and Mac bundle metadata. Recheck the installed EXE before launch. Preserve recovery files if another bridge takes ownership, and restore the original state and backup layout when a new version fails to start.
+- Start in dark Easy Chat. Switch to Work or Code, use Light or System, and choose your default task and send keys in Settings. Easy and Advanced remember your choice.
+- Ask one agent, have a second agent review a draft or compare separate answers. Pair supported thinking levels, set each independently or choose one-time Fast where available. Connect Ollama, LM Studio or llama.cpp for local replies.
+- Let agents choose specialties or assign your own. Confirm optional text subagents and the total number of requests before sending. Review their notes and counts.
+- Explore the new Usage tab in either mode. Graph reported tokens, share and activity. Filter by agent and period, search chats and projects, and compare both current plan readings and their rounded average.
+- Use Cue to follow answers and dictate changes to selected text. In projects you can also review and approve a screen crop. English dictation runs locally and always leaves a draft.
+- Choose project folders, review text files from Open or drop, set permissions and watch tasks. Delete a saved chat or project without removing workspace files.
+- Connect Claude Desktop and Codex to project tools through reviewed MCP setup. Managed CLI runs have separate controls. Configure optional provider credentials with platform vaults or session-only access.
+- Download one Windows EXE or one Universal Mac disk image. Explore sample handoffs on the [website](https://bytexv.github.io/L-Bridge/). Review terms and privacy in the app.
+- Keep the stable profile from v0.4.2. Preview profiles stay separate. The Windows helper checks both asset digests and the checksum manifest, protects running work, and restores profile files after a failed start when it is safe to do so. [Upgrade and recovery](docs/GUIDE.md#recovery-and-updates)
 
 # L-Bridge 0.5.0-rc.3 — Speak to Change
 

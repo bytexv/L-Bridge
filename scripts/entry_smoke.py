@@ -76,6 +76,19 @@ def open_service(binary, profile, root, browser, commit, reopen):
             page.goto(ep["url"] + "/#token=" + ep["token"])
         except PlaywrightError:
             raise AssertionError("Could not open the disposable dashboard") from None
+        if not reopen:
+            expect(page.locator("#e-title")).to_have_text("Who should answer?")
+            expect(page.locator("html")).to_have_attribute("data-theme", "dark")
+            page.locator("#easy-input").fill("Keep this unsent draft.")
+            page.locator(".kind-switch [data-easy=report]").click()
+            expect(page.locator("#u-chats")).to_have_text("0")
+            expect(page.locator("#u-avg")).to_have_text("—")
+            expect(page.locator(".u-no-data")).to_be_visible()
+            page.locator("[data-kind=code]").click()
+            expect(page.locator("#easy-input")).to_have_value("Keep this unsent draft.")
+            page.locator("[data-interface=advanced]").click()
+            page.locator("[data-theme-shortcut=light]").click()
+            print("PASS Easy, dark by default, switching prompt mode and Advanced")
         expect(page.locator(".side-bottom small")).to_have_text("L-Bridge " + version)
         expect(page.locator(".brand small")).to_have_count(1 if "-rc." in version else 0)
         html = page.locator("html")
@@ -86,6 +99,12 @@ def open_service(binary, profile, root, browser, commit, reopen):
             expect(page.locator("#compose")).to_be_visible()
             expect(html).to_have_attribute("data-theme", "dark")
             expect(html).to_have_attribute("data-text-size", "large")
+            page.locator(".nav [data-page=usage]").click()
+            expect(page.locator("#u-projects")).to_have_text("1")
+            expect(page.locator(".u-table [data-goal]")).to_have_count(1)
+            page.locator(".u-table [data-goal]").click()
+            expect(page.locator("#compose")).to_be_visible()
+            print("PASS Easy and Advanced Usage, saved project and drill-down")
             assert info["settings"]["claude_model"]=="sonnet"
             assert info["settings"]["codex_model"]=="gpt-6.3-astra"
             (goal,) = info["goals"]
@@ -235,12 +254,13 @@ def main():
             windows_sections(binary)
             copy = root / "Standalone 資料" / "L-Bridge.exe"
             copy.parent.mkdir()
-            with (
-                zipfile.ZipFile(binary.with_name("L-Bridge-Windows.zip")) as archive,
-                archive.open("L-Bridge.exe") as src,
-                copy.open("xb") as dst,
-            ):
-                shutil.copyfileobj(src, dst)
+            kit = binary.with_name("L-Bridge-Windows.zip")
+            if kit.is_file():
+                with zipfile.ZipFile(kit) as archive, archive.open("L-Bridge.exe") as src, copy.open("xb") as dst:
+                    shutil.copyfileobj(src, dst)
+            else:
+                shutil.copyfile(binary, copy)
+            assert list(copy.parent.iterdir()) == [copy]
             with copy.open("rb") as stream:
                 assert hashlib.file_digest(stream, "sha256").hexdigest() == digest
         browser = pw.chromium.launch(channel="chrome", headless=True)

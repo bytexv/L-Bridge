@@ -7,6 +7,7 @@ from zipfile import ZipFile
 import unittest
 import build
 import build_mac
+import compact
 import speech
 import verify_release
 from unittest.mock import patch
@@ -169,6 +170,37 @@ class Packaging(unittest.TestCase):
         (folder / "L-Bridge.exe").write_bytes(b"changed" * 256)
         with self.assertRaisesRegex(ValueError, "manifest mismatch"):
             verify_release.verify_manifest(folder)
+
+    def test_compact_public_assets(self):
+        folder = self.root / "compact"
+        folder.mkdir()
+        for name in compact.PAYLOADS:
+            (folder / name).write_bytes(name.encode() * 128)
+        sums = folder / compact.SUMS
+        raw = compact.checksums(folder)
+        sums.write_bytes(raw)
+        compact.verify_inventory(folder)
+        for bad in (raw + raw, raw.replace(b"  L-Bridge.exe", b" *L-Bridge.exe"), raw[:-1]):
+            sums.write_bytes(bad)
+            with self.assertRaisesRegex(ValueError, "checksum"):
+                compact.verify_inventory(folder)
+        sums.write_bytes(raw)
+        canary = folder / "easy.json"
+        canary.write_text("fixture")
+        with self.assertRaisesRegex(ValueError, "inventory"):
+            compact.verify_inventory(folder)
+        canary.unlink()
+        mac = folder / compact.DMG
+        mac.write_bytes(b"changed" * 256)
+        with self.assertRaisesRegex(ValueError, "checksum"):
+            compact.verify_inventory(folder)
+        mac.unlink()
+        try:
+            mac.symlink_to(folder / compact.EXE)
+        except OSError as exc:
+            self.skipTest(str(exc))
+        with self.assertRaisesRegex(ValueError, "Regular"):
+            compact.verify_inventory(folder)
 
     def test_executable_mismatch(self):
         (self.root / "L-Bridge.exe").write_bytes(b"MZstandalone")

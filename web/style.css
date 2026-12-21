@@ -3,92 +3,92 @@
   color-scheme: light;
   --paper: #ffffff;
   --surface: #ffffff;
-  --rail: #f1f2f4;
-  --quiet: #f4f6f9;
-  --hover: #e5eaf1;
-  --field: #fff;
-  --control: #fff;
-  --line: #dcdfe3;
-  --field-line: #a7b2c1;
-  --control-line: #c4cdd8;
-  --ink: #20242a;
-  --body: #2b3640;
-  --muted: #535e68;
-  --placeholder: #646f7c;
-  --accent: #1656a3;
-  --selected: #dce7f6;
-  --selected-ink: #154582;
-  --tint: #f2f5f9;
-  --primary: #175bb4;
-  --primary-hover: #104989;
+  --rail: #f6f6f6;
+  --quiet: #f8f8f8;
+  --hover: #ebebeb;
+  --field: #ffffff;
+  --control: #ffffff;
+  --line: #e2e2e2;
+  --field-line: #929292;
+  --control-line: #c8c8c8;
+  --ink: #151515;
+  --body: #303030;
+  --muted: #606060;
+  --placeholder: #6c6c6c;
+  --accent: #1b1b1b;
+  --selected: #e7e7e7;
+  --selected-ink: #131313;
+  --tint: #f1f1f1;
+  --primary: #191919;
+  --primary-hover: #363636;
   --on-primary: #ffffff;
-  --focus: #145db9;
-  --inactive: #697789;
-  --track: #dbe9e5;
-  --success: #166549;
-  --running: #288461;
-  --success-tint: #e3f3ec;
-  --alert: #942e1a;
-  --alert-tint: #fae9e4;
-  --warning: #734014;
-  --warning-tint: #fff1da;
-  --sample: #554273;
-  --sample-tint: #f2ecff;
-  --claude: #9b421f;
-  --claude-tint: #f9e7dc;
-  --codex: #27423b;
-  --codex-tint: #e4ece4;
-  --you: #464577;
-  --you-tint: #e9eaff;
-  --toast: #252b34;
-  --scrim: #14203673;
+  --focus: #111111;
+  --inactive: #747474;
+  --track: #dddddd;
+  --success: #262626;
+  --running: #222222;
+  --success-tint: #eaeaea;
+  --alert: #1d1d1d;
+  --alert-tint: #efefef;
+  --warning: #282828;
+  --warning-tint: #eeeeee;
+  --sample: #343434;
+  --sample-tint: #ebebeb;
+  --claude: #121212;
+  --claude-tint: #eaeaea;
+  --codex: #171717;
+  --codex-tint: #e3e3e3;
+  --you: #262626;
+  --you-tint: #eaeaea;
+  --toast: #222222;
+  --scrim: #00000060;
   color: var(--ink);
   background: var(--paper);
   font-synthesis: none;
 }
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --paper: #171a1f;
-  --surface: #1e232b;
-  --rail: #101318;
-  --quiet: #161b22;
-  --hover: #2a323e;
-  --field: #15191f;
-  --control: #252b34;
-  --line: #373f4b;
-  --field-line: #677687;
-  --control-line: #526071;
-  --ink: #f1f4f8;
-  --body: #dae2ed;
-  --muted: #b1bece;
-  --placeholder: #a1adbc;
-  --accent: #90c0ff;
-  --selected: #243d5e;
-  --selected-ink: #c1dbff;
-  --tint: #202d40;
-  --primary: #92c1ff;
-  --primary-hover: #b3d4ff;
-  --on-primary: #0b2443;
-  --focus: #a4ccff;
-  --inactive: #8696ac;
-  --track: #414f5e;
-  --success: #86ddb6;
-  --running: #64d19e;
-  --success-tint: #193a31;
-  --alert: #ffb6a5;
-  --alert-tint: #442621;
-  --warning: #ffd599;
-  --warning-tint: #3e2f1d;
-  --sample: #d0bfef;
-  --sample-tint: #332b49;
-  --claude: #ffb897;
-  --claude-tint: #452c24;
-  --codex: #a2e1c8;
-  --codex-tint: #1c382f;
-  --you: #c4c5ff;
-  --you-tint: #303353;
-  --toast: #374557;
-  --scrim: #03080eb8;
+  --paper: #0e0e0e;
+  --surface: #181818;
+  --rail: #121212;
+  --quiet: #161616;
+  --hover: #282828;
+  --field: #141414;
+  --control: #202020;
+  --line: #303030;
+  --field-line: #777777;
+  --control-line: #494949;
+  --ink: #f5f5f5;
+  --body: #e2e2e2;
+  --muted: #afafaf;
+  --placeholder: #a3a3a3;
+  --accent: #f0f0f0;
+  --selected: #323232;
+  --selected-ink: #ffffff;
+  --tint: #212121;
+  --primary: #f6f6f6;
+  --primary-hover: #dedede;
+  --on-primary: #121212;
+  --focus: #ffffff;
+  --inactive: #8c8c8c;
+  --track: #404040;
+  --success: #f5f5f5;
+  --running: #eaeaea;
+  --success-tint: #292929;
+  --alert: #ffffff;
+  --alert-tint: #303030;
+  --warning: #ebebeb;
+  --warning-tint: #282828;
+  --sample: #e5e5e5;
+  --sample-tint: #303030;
+  --claude: #ffffff;
+  --claude-tint: #303030;
+  --codex: #f6f6f6;
+  --codex-tint: #262626;
+  --you: #ffffff;
+  --you-tint: #333333;
+  --toast: #393939;
+  --scrim: #000000a8;
 }
 * {
   box-sizing: border-box;
@@ -230,13 +230,13 @@ button {
   background: var(--running);
 }
 .dot.paused {
-  background: #efb474;
+  background: #929292;
 }
 .dot.completed {
   background: var(--running);
 }
 .dot.demo {
-  background: #cbbaeb;
+  background: #777777;
 }
 .side-bottom {
   margin-top: auto;
@@ -1004,7 +1004,7 @@ h3 {
 dialog {
   border: 1px solid var(--line);
   padding: 28px;
-  box-shadow: 0 24px 90px #141a1340;
+  box-shadow: 0 24px 90px #00000044;
   background: var(--surface);
   color: var(--ink);
 }
@@ -1804,8 +1804,8 @@ h2 {
   font-size: 0.75rem;
 }
 .btn[data-action='team-stop'] {
-  background: #a83822;
-  border-color: #a83822;
+  background: #505050;
+  border-color: #505050;
 }
 .compose-note {
   color: var(--muted);
@@ -2400,7 +2400,7 @@ html {
   color: #fff;
 }
 .btn[data-action='team-stop']:hover {
-  background: #902a19;
+  background: #404040;
 }
 .content {
   padding: clamp(20px, 2.6vw, 38px);
@@ -2929,7 +2929,7 @@ input {
   background: var(--on-primary);
 }
 :root[data-theme='dark'] .btn[data-action='team-stop'] {
-  border-color: #ee836d;
+  border-color: #999999;
 }
 :root[data-theme='dark'] .help-icon:hover {
   background: var(--selected);
@@ -3023,11 +3023,11 @@ input {
   content: '';
   position: absolute;
   inset: 0;
-  --window: #fbfcfe;
-  --pane: #dbe2ec;
-  --rule: #b4c1d4;
-  --mark: #3670be;
-  --type: #53647b;
+  --window: #fbfbfb;
+  --pane: #dfdfdf;
+  --rule: #bcbcbc;
+  --mark: #151515;
+  --type: #595959;
   background:
     linear-gradient(var(--mark), var(--mark)) 8% 31% / 17% 5px no-repeat,
     linear-gradient(var(--rule), var(--rule)) 8% 50% / 17% 4px no-repeat,
@@ -3041,11 +3041,11 @@ input {
 }
 .preview-dark::before,
 .preview-system::after {
-  --window: #262d38;
-  --pane: #131820;
-  --rule: #657389;
-  --mark: #86baff;
-  --type: #dce6f6;
+  --window: #242424;
+  --pane: #0d0d0d;
+  --rule: #6f6f6f;
+  --mark: #eeeeee;
+  --type: #dedede;
 }
 .preview-system::after {
   clip-path: polygon(58% 0, 100% 0, 100% 100%, 42% 100%);
@@ -3180,7 +3180,7 @@ input {
   background: var(--muted);
   border-radius: 50%;
 }
-.adapter-state.recent span { background: var(--green, #268057); }
+.adapter-state.recent span { background: var(--green, #808080); }
 .setup-button { text-align: right; }
 .setup-status { margin: 0; overflow-wrap: anywhere; }
 .setup-status[data-status='configured'] { color: var(--ink); font-weight: 550; }

@@ -53,15 +53,39 @@ jobs:
           PYTHONUTF8: '1'
         run: |
           python -m pip install --disable-pip-version-check --only-binary=:all: playwright==1.65.2
+          if ($LASTEXITCODE -ne 0) { throw 'Playwright installation failed' }
           python scripts/build.py release
+          if ($LASTEXITCODE -ne 0) { throw 'Windows build failed' }
           $version = ((Get-Content release/BUILD.txt -Raw).Trim() -split ' ')[0]
           $details = (Get-Item release/L-Bridge.exe).VersionInfo
           if ($details.FileVersion -cne $version -or $details.ProductVersion -cne $version -or $details.OriginalFilename -cne 'L-Bridge.exe') {
             throw 'Windows version resources do not match the release'
           }
           python scripts/window_smoke.py release/L-Bridge.exe
+          if ($LASTEXITCODE -ne 0) { throw 'Native Windows launch failed' }
           python scripts/desktop_integration.py release/L-Bridge.exe
+          if ($LASTEXITCODE -ne 0) { throw 'Desktop registration test failed' }
           python scripts/entry_smoke.py release/L-Bridge.exe
+          if ($LASTEXITCODE -ne 0) { throw 'Packaged entry checks failed' }
+      - name: Verify Windows upgrades from the published stable and RC3
+        if: runner.os == 'Windows' && github.event_name == 'push' && github.ref == 'refs/heads/release/0.5.0'
+        timeout-minutes: 8
+        env:
+          PYTHONUTF8: '1'
+        shell: pwsh
+        run: |
+          function Get-BridgeFixture([string]$tag,[string]$sha) {
+            $file = Join-Path $env:RUNNER_TEMP "L-Bridge-$tag.exe"
+            Invoke-WebRequest -Uri "https://github.com/bytexv/L-Bridge/releases/download/$tag/L-Bridge.exe" -OutFile $file
+            if ((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -ne $sha) { throw "Wrong $tag fixture" }
+            return $file
+          }
+          $previous = Get-BridgeFixture 'v0.4.2' '6013e0874d51067b527099d887442ba6072e07fb212a03573dd4ba32bd17eced'
+          $preview = Get-BridgeFixture 'v0.5.0-rc.3' '28e7d65a9bece174b0b69a9bcb78546ef81766a89aea3eb4e2a08c46530ded3d'
+          python scripts/restart_integration.py "$previous" release/L-Bridge.exe
+          if ($LASTEXITCODE -ne 0) { throw 'Stable restart and rollback failed' }
+          python scripts/profile_integration.py "$preview" release/L-Bridge.exe
+          if ($LASTEXITCODE -ne 0) { throw 'Preview profile migration failed' }
       - name: Verify Windows Credential Manager with a disposable item
         if: runner.os == 'Windows'
         env:
@@ -87,6 +111,9 @@ jobs:
         run: ./scripts/update_test.ps1
       - name: Check JavaScript
         run: |
+          node --check docs/site.js
+          node --check web/easy.js
+          node --check web/usage.js
           node --check web/app.js
           node --check web/appearance.js
           node --check web/team.js

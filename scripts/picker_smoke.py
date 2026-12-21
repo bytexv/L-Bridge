@@ -75,6 +75,8 @@ def main():
                     raise AssertionError(
                         "Could not open the disposable dashboard"
                     ) from None
+                if view.locator("#easy-input").count():
+                    view.locator("[data-interface=advanced]").click()
                 expect(view.locator("#prompt")).to_be_visible()
                 assert "#" not in view.url
             first.fill("#title", "Keyboard")

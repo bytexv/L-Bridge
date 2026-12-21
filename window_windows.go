@@ -347,7 +347,7 @@ func openDesktop(e Endpoint, dir string) error {
 	title, extra := "L-Bridge", uintptr(0)
 	x, y := area.left+(area.right-area.left-width)/2, area.top+(area.bottom-area.top-height)/2
 	if spcGoal != "" {
-		title, extra = "SPC · Speak to Change", 8 // WS_EX_TOPMOST
+		title, extra = "Cue · Speak to Change", 8 // WS_EX_TOPMOST
 		width = min(width, int32(480*dpi/96))
 		height = min(height, int32(780*dpi/96))
 		x, y = area.right-width-max(1, (area.right-area.left-width)/30), area.top+(area.bottom-area.top-height)/3

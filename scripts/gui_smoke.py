@@ -182,6 +182,10 @@ def exercise(options, root, browser):
         page.on("pageerror", lambda error: errors.append(error.name))
         page.on("request", lambda request: requests.append(request.url.split("#")[0]))
         page.goto(ep["url"] + "/#token=" + ep["token"])
+        expect(page.locator("#e-title")).to_have_text("Who should answer?")
+        expect(page.locator("html")).to_have_attribute("data-theme","dark")
+        page.locator("[data-interface=advanced]").click()
+        page.locator("[data-theme-shortcut=system]").click()
         expect(
             page.locator(".desktop-launch" if sys.platform == "darwin" else ".first-run")
         ).to_be_visible()
@@ -192,8 +196,9 @@ def exercise(options, root, browser):
         system = options.color_scheme
         opposite = "light" if system == "dark" else "dark"
         expect(html).to_have_attribute("data-theme", system)
-        defaults = {"theme": "system", "text_size": "standard", "reduce_motion": False}
+        defaults = {"theme": "dark", "text_size": "standard", "reduce_motion": False}
         assert initial["appearance"] == defaults
+        defaults["mode"]="advanced"
         screenshot("01-workspace")
         if options.inline:
             page.fill("#title", "Inline test")
@@ -237,7 +242,7 @@ def exercise(options, root, browser):
         page.locator("#text-size").select_option("larger")
         page.locator("#reduce-motion").check()
         expect(status).to_have_text("Saved in this profile")
-        custom = {"theme": "light", "text_size": "larger", "reduce_motion": True}
+        custom = {"mode": "advanced", "theme": "light", "text_size": "larger", "reduce_motion": True}
         assert api("state")["appearance"] == custom
         assert (
             page.locator(".btn").first.evaluate("e=>getComputedStyle(e).transitionDuration") == "0s"
@@ -253,7 +258,8 @@ def exercise(options, root, browser):
         other.locator("#reset-appearance").click()
         expect(other.locator("#display-status")).to_have_text("Saved in this profile")
         other.close()
-        expect(radios.nth(0)).to_be_checked(timeout=7000)
+        expect(radios.nth(2)).to_be_checked(timeout=7000)
+        radios.nth(0).check()
         expect(html).to_have_attribute("data-theme", "dark")
         page.emulate_media(color_scheme=system, reduced_motion="reduce")
         expect(html).to_have_attribute("data-theme", system)
@@ -274,6 +280,8 @@ def exercise(options, root, browser):
         page.locator("#reset-appearance").click()
         expect(status).to_have_text("Saved in this profile")
         assert api("state")["appearance"] == defaults
+        radios.nth(0).check()
+        expect(status).to_have_text("Saved in this profile")
         go("bridge")
         print(
             "PASS system changes, both overrides, keyboard, rapid updates, larger text, reset, reduced motion, cross-tab sync, save failure and editor selection",

@@ -10,7 +10,7 @@ if ($encoded.Length + 512 -gt 32767) { throw 'Encoded Windows command exceeds bu
 $reject = @('malformed-release','invalid-pid','draft','malformed-tag','current','older','preview','missing-digest','bad-checksum','busy','wrong-owner','active-team','wrong-size','bad-url',
     'missing-manifest','missing-manifest-digest','bad-manifest-digest','bad-manifest-url','missing-entry','duplicate-entry','bad-entry','wrong-name','duplicate-manifest',
     'duplicate-exe','rc-tag','array-digest','string-size','array-url','array-owner','array-name')
-$accepted = @('healthy','window-unavailable','stable-over-rc')
+$accepted = @('healthy','window-unavailable','stable-over-rc','stable-over-042')
 $rollback = @('rollback','malformed-readiness','wrong-health-type','rollback-no-bak','rollback-first-run')
 $stalled = @('stop-refused','wrong-stop-type','owner-change','timeout')
 foreach ($scenario in ($reject + $stalled + $accepted + $rollback + @('rollback-owner','staged-tamper'))) {
@@ -23,13 +23,19 @@ foreach ($scenario in ($reject + $stalled + $accepted + $rollback + @('rollback-
     New-Item -ItemType Directory -Path $dataDir | Out-Null
     [IO.File]::WriteAllText($target, 'old executable fixture')
     $saved = Join-Path $dataDir 'state.json'
+    $chat = Join-Path $dataDir 'easy.json'
+    $prefs = Join-Path $dataDir 'appearance.json'
     $hasState = $scenario -ne 'rollback-first-run'
     $hasBak = $hasState -and $scenario -ne 'rollback-no-bak'
     if ($hasState) { [IO.File]::WriteAllText($saved, '{"goals":[]}') }
+    if ($hasState) {
+      [IO.File]::WriteAllText($chat,'{"chats":["saved turn"]}')
+      [IO.File]::WriteAllText($prefs,'{"theme":"light","mode":"advanced"}')
+    }
     if ($hasBak) { [IO.File]::WriteAllText($saved+'.bak', '{"previous":true}') }
     [IO.File]::WriteAllText((Join-Path $dataDir 'endpoint.json'), '{"url":"http://127.0.0.1:12345","pid":999999,"token":"fixture-only"}')
-    $currentVersion = if ($scenario -eq 'stable-over-rc') {'0.5.0-rc.3'} else {'0.5.0'}
-    $nextVersion = if ($scenario -in @('stable-over-rc','current')) {'0.5.0'} elseif ($scenario -eq 'older') {'0.4.2'} else {'0.5.1'}
+    $currentVersion = if ($scenario -eq 'stable-over-rc') {'0.5.0-rc.3'} elseif ($scenario -eq 'stable-over-042') {'0.4.2'} else {'0.5.0'}
+    $nextVersion = if ($scenario -in @('stable-over-rc','stable-over-042','current')) {'0.5.0'} elseif ($scenario -eq 'older') {'0.4.2'} else {'0.5.1'}
     $repository = 'bytexv/L-Bridge'
     $testState = @{starts=0; stops=0; errors=@(); scenario=$scenario}
     $newBytes = [Text.Encoding]::UTF8.GetBytes(('new fixture '+('x'*2048)))
@@ -42,7 +48,7 @@ foreach ($scenario in ($reject + $stalled + $accepted + $rollback + @('rollback-
     }
     $digest = Digest $newBytes
     $line = $digest.Substring(7)+'  L-Bridge.exe'
-    $sums = @($digest.Substring(7)+'  L-Bridge-Windows.zip')
+    $sums = @($digest.Substring(7)+'  L-Bridge.dmg')
     switch ($scenario) {
       'missing-entry' {}
       'duplicate-entry' { $sums += @($line,$line) }
@@ -116,6 +122,8 @@ foreach ($scenario in ($reject + $stalled + $accepted + $rollback + @('rollback-
       $testState.starts++
       if ($scenario -eq 'window-unavailable' -and -not $PassThru) { throw 'fixture window could not start' }
       if (($scenario -in $rollback -or $scenario -eq 'rollback-owner') -and $testState.starts -eq 1) {
+        [IO.File]::WriteAllText($prefs, 'failed preferences')
+        [IO.File]::WriteAllText($chat, 'failed chats')
         [IO.File]::WriteAllText($saved, 'failed migration')
         [IO.File]::WriteAllText($saved+'.bak', 'failed backup')
         if ($scenario -eq 'rollback-owner') { [IO.File]::WriteAllText($epPath,'{"url":"http://127.0.0.1:23456","pid":999997,"token":"other"}') }
@@ -144,7 +152,10 @@ foreach ($scenario in ($reject + $stalled + $accepted + $rollback + @('rollback-
       if ($actual -cne $expected) { throw "$scenario changed the executable incorrectly $($testState.errors)" }
       if ((Test-Path -LiteralPath $saved) -ne $hasState -or ($hasState -and [IO.File]::ReadAllText($saved) -cne '{"goals":[]}')) { throw "$scenario changed saved goals" }
       if ((Test-Path -LiteralPath ($saved+'.bak')) -ne $hasBak -or ($hasBak -and [IO.File]::ReadAllText($saved+'.bak') -cne '{"previous":true}')) { throw "$scenario changed the previous snapshot" }
-      if ($scenario -in $rollback -and @(Get-ChildItem -LiteralPath $dataDir -Filter '*.failed-*').Count -ne 2) { throw "$scenario lost the failed snapshots" }
+      if ((Test-Path -LiteralPath $chat) -ne $hasState -or ($hasState -and [IO.File]::ReadAllText($chat) -cne '{"chats":["saved turn"]}')) { throw "$scenario changed chat data" }
+      if ((Test-Path -LiteralPath $prefs) -ne $hasState -or ($hasState -and [IO.File]::ReadAllText($prefs) -cne '{"theme":"light","mode":"advanced"}')) { throw "$scenario changed preferences" }
+      if ($scenario -in $accepted -and @(Get-ChildItem -LiteralPath $dataDir -Filter '*.before-*' | Where-Object Name -ne 'state.before-update.json').Count) { throw "Unexpected temporary profile copies" }
+      if ($scenario -in $rollback -and @(Get-ChildItem -LiteralPath $dataDir -Filter '*.failed-*').Count -ne 4) { throw "$scenario lost the failed snapshots" }
       if ($scenario -eq 'staged-tamper' -and ($testState.starts -ne 1 -or ($testState.errors -join ' ') -notmatch 'Replacement checksum mismatch')) { throw 'Did not detect staging change before launch' }
       if ($scenario -in @('current','older') -and ($testState.errors -join ' ') -notmatch 'Already up to date') { throw 'Failed to recognize installed stable version' }
       if ($scenario -in $reject -and ($testState.starts -or $testState.stops)) { throw "$scenario stopped or started an app" }

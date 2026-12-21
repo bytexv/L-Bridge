@@ -64,6 +64,7 @@ type usageWindow struct {
 	Checked int64    `json:"checked"`
 }
 type meterSnapshot struct {
+	catalog  []easyModel
 	Windows  []usageWindow `json:"windows,omitempty"`
 	Checked  int64         `json:"checked"`
 	Lifetime *int64        `json:"lifetime_tokens,omitempty"`
@@ -118,9 +119,6 @@ func claudeRate(b []byte) (usageWindow, bool) {
 func (rt *Runtime) recordClaude(win usageWindow) {
 	rt.s.mu.Lock()
 	defer rt.s.mu.Unlock()
-	if rt.meters == nil {
-		rt.meters = make(map[string]meterSnapshot)
-	}
 	previous := rt.meters["claude"]
 	snapshot := meterSnapshot{Checked: win.Checked, Windows: []usageWindow{win}}
 	for _, w := range previous.Windows {
@@ -128,7 +126,7 @@ func (rt *Runtime) recordClaude(win usageWindow) {
 			snapshot.Windows = append(snapshot.Windows, w)
 		}
 	}
-	rt.meters["claude"] = snapshot
+	rt.updatePlan("claude", snapshot)
 }
 
 // The app server uses newline-delimited JSON-RPC. Only the documented
@@ -192,10 +190,8 @@ func (rt *Runtime) readCodex(parent context.Context, a M) (any, error) {
 		return nil, errors.New("Codex did not report usage or models. Check CLI sign-in and version, or open the usage page")
 	}
 	rt.s.mu.Lock()
-	if rt.meters == nil {
-		rt.meters = make(map[string]meterSnapshot)
-	}
-	rt.meters["chatgpt"] = snap
+	rt.updatePlan("chatgpt", snap)
+	rt.easy.setCatalog("chatgpt", snap.catalog)
 	rt.s.mu.Unlock()
 	return snap, nil
 }
@@ -223,6 +219,9 @@ func (m *meterSnapshot) addLimits(limits codexLimits) {
 	}
 }
 func codexRead(enc *json.Encoder, input *bufio.Scanner) meterSnapshot {
+	return codexDiscovery(enc, input, true)
+}
+func codexDiscovery(enc *json.Encoder, input *bufio.Scanner, usage bool) meterSnapshot {
 	input.Buffer(make([]byte, 16384), 2<<20)
 	snap := meterSnapshot{Checked: time.Now().Unix()}
 	if enc.Encode(M{"id": 1, "method": "initialize", "params": M{"clientInfo": M{"name": "lbridge", "title": "L-Bridge", "version": version}}}) != nil {
@@ -257,8 +256,10 @@ func codexRead(enc *json.Encoder, input *bufio.Scanner) meterSnapshot {
 		switch msg.ID {
 		case 1:
 			enc.Encode(M{"method": "initialized", "params": M{}})
-			request(2, "account/rateLimits/read", nil)
-			request(3, "account/usage/read", nil)
+			if usage {
+				request(2, "account/rateLimits/read", nil)
+				request(3, "account/usage/read", nil)
+			}
 			nextModels(4, "")
 		case 2:
 			var r struct {
@@ -283,10 +284,7 @@ func codexRead(enc *json.Encoder, input *bufio.Scanner) meterSnapshot {
 			}
 		default:
 			var r struct {
-				Data []struct {
-					Model, ID string
-					Hidden    bool
-				}
+				Data       []codexModel
 				NextCursor string
 			}
 			if json.Unmarshal(msg.Result, &r) != nil {
@@ -299,6 +297,7 @@ func codexRead(enc *json.Encoder, input *bufio.Scanner) meterSnapshot {
 				}
 				if !model.Hidden && key != "" && validModel(key) && !seen[key] && len(snap.Models) < 150 {
 					snap.Models = append(snap.Models, key)
+					snap.catalog = append(snap.catalog, model.easy(key))
 					seen[key] = true
 				}
 			}

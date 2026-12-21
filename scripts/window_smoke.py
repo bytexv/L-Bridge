@@ -149,6 +149,11 @@ def run(entry, root):
         saved=api("state")["goals"][0]
         assert saved["actions"]==0 and len(saved["messages"])==1 and not saved["agents"]
         assert not (profile/"external-browser").exists()
+        seed=api("easy/focus",dict(native=True,chat_id="",draft="A local draft",kind="chat",style="together",choices=[{"provider":"claude","model":""}]))
+        assert seed["id"].startswith("ask-")
+        wait_for(lambda: api("desktop-window")["loads"] == 4, "Easy Cue window did not render")
+        assert not api("state")["busy"] and not api("easy/sync",{})["history"]
+        print("PASS Cue in Easy and Advanced, no automatic submission")
         print("PASS Speak to Change opened from this app, no team or microphone started by test",flush=True)
         stop()
         for ui in clients:

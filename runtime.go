@@ -92,20 +92,24 @@ func validID(s string) bool {
 }
 
 type Runtime struct {
-	claudeLink meterLink
-	meters     map[string]meterSnapshot // protected by the store lock, never persisted
-	providers  *providerSessions
-	local      *modelClient
-	s          *Store
-	mu         sync.Mutex
-	runs       map[string]context.CancelFunc
-	tokens     map[string]RunnerScope
-	hub        *MCPHub
+	easy         easyStore // protected by s.mu, private to the user interface
+	claudeLink   meterLink
+	planHistory  map[string][]usageWindow
+	localReviews map[string][]usageEntry  // counts only, protected by s.mu, cleared with session
+	meters       map[string]meterSnapshot // protected by the store lock, never persisted
+	providers    *providerSessions
+	local        *modelClient
+	s            *Store
+	mu           sync.Mutex
+	runs         map[string]context.CancelFunc
+	tokens       map[string]RunnerScope
+	hub          *MCPHub
 }
 type RunnerScope struct{ Goal, Agent string }
 
 func newRuntime(s *Store) *Runtime {
 	rt := &Runtime{local: newModelClient(), providers: newProviderSessions(), s: s, runs: map[string]context.CancelFunc{}, tokens: map[string]RunnerScope{}, hub: newMCPHub()}
+	rt.easy.load(s.dir)
 	for sid, warning := range s.state.MCPWarnings {
 		rt.hub.connection(sid).uncertain = warning
 	}
@@ -217,7 +221,7 @@ func (app *App) runtimeUI(r *http.Request, a M) (any, error) {
 			return nil, err
 		}
 		if old.Codex != cfg.Codex {
-			delete(rt.meters, "chatgpt")
+			rt.forgetMeter("chatgpt")
 		}
 		if old.Claude != cfg.Claude {
 			rt.forgetMeter("claude")

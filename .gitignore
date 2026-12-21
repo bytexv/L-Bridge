@@ -19,3 +19,5 @@ workspaces/
 service.lock
 startup.lock
 appearance.json
+easy.json
+*.dmg

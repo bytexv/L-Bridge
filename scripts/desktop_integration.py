@@ -141,6 +141,8 @@ def exercise(args, root, browser):
         page.route("**/api/local-app",fake_app)
         page.add_init_script("sessionStorage.setItem('lbridge-token'," + json.dumps(ep["token"]) + ")")
         page.goto(ep["url"])
+        page.locator("[data-interface=advanced]").click()
+        page.locator("[data-theme-shortcut=system]").click()
         page.locator("#title").fill("My unsaved goal")
         quick = page.locator("[data-connect-apps]:visible")
         for width in [320, 680, 940, 1280]:

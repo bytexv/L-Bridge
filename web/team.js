@@ -14,7 +14,7 @@ function runners() {
       state.settings || { claude: 'claude', codex: 'codex', rounds: 8, turn_seconds: 300, servers: [] },
     g = current();
   return `<div class="page-heading"><div><h1>Team &amp; tools</h1><p class="subtext">Start Team runs Claude Code and Codex as local command-line processes.</p></div><button class="btn dark" data-action="runner-check">${icon('signal')}Check connections</button></div>
-  <button class="runner-models" data-page="models">${icon('model',20)}<span><b>Models &amp; usage</b><small>Claude · ${esc(modelLabel('claude',state.settings?.claude_model))} &nbsp; / &nbsp; ChatGPT · ${esc(modelLabel('chatgpt',state.settings?.codex_model))}</small></span>${icon('arrow')}</button>
+  <button class="runner-models" data-page="models">${icon('model',20)}<span><b>Models &amp; limits</b><small>Claude · ${esc(modelLabel('claude',state.settings?.claude_model))} &nbsp; / &nbsp; ChatGPT · ${esc(modelLabel('chatgpt',state.settings?.codex_model))}</small></span>${icon('arrow')}</button>
   <section class="settings-block"><h2>Command-line agents</h2><p>These local programs let L-Bridge start both agents for you. Install both tools, then sign in and check connections. Provider accounts and usage limits apply.</p>
   <div class="connect-grid">${providers
     .map(({ agent: a, cli: label }) => {

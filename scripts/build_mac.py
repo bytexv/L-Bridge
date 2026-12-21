@@ -191,7 +191,7 @@ def package_mac(project, output, assets=None, *, universal=False):
         verify_slices(binary, targets, minimum)
         if subprocess.check_output([binary, "--version"], text=True).strip() != f"{version} {commit}":
             raise ValueError("Application identity mismatch")
-        for name in ["README.md", "PRIVACY.md", "TESTING.md", "CHANGELOG.md", "docs"]:
+        for name in ["README.md", "PRIVACY.md", "TERMS.md", "TESTING.md", "CHANGELOG.md", "docs"]:
             item = source / name
             if item.is_dir():
                 shutil.copytree(item, folder / name)
@@ -202,13 +202,15 @@ def package_mac(project, output, assets=None, *, universal=False):
         (folder / "START-HERE.txt").write_text(
             f"L-Bridge {version} for {machines} • Desktop\n\n"
             f"Move {app.name} to Applications and double-click it. Requires macOS {minimum}+.\n"
-            "Choose Connect my apps. Review the selection and click Connect & open.\n"
+            "Start in Easy > Chat. Choose Connect agents for CLI sign-in or select Local\n"
+            "in the model list. Set roles, effort and speed before sending.\n"
+            "For desktop clients, use Advanced > Connect my apps. Review and confirm.\n"
             "If an app was already running, save your work, quit it fully and reopen it.\n"
             "Enable L-Bridge if asked, then start a local chat. No API key needed.\n"
             "Use Connections to check responses or remove a connection.\n\n"
-            "Choose System, Light or Dark in the sidebar. Use Models & usage for managed runs.\n"
+            "Choose System, Light or Dark in the sidebar. Use Models & limits for managed runs.\n"
             "Dictate in English on this Mac. Review your draft before sending.\n"
-            "Use SPC with project text, screenshots or a chosen window (macOS 14+).\n\n"
+            "Use Cue with project text, screenshots or a chosen window (macOS 14+).\n\n"
             "Closing the window leaves the service available for desktop apps.\n"
             "Choose Settings → Stop local bridge to stop it.\n\n"
             f"This app uses the {app_name} profile. Back up existing data before upgrading.\n"

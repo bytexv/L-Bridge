@@ -9,6 +9,7 @@ from pathlib import Path
 
 def main(entry, claude, codex):
     received = {}
+    easy_requests = {}
     attempts = {"Claude": 0, "Codex": 0}
     faults = []
     key_c = secrets.token_hex(32)
@@ -75,11 +76,21 @@ def main(entry, claude, codex):
                 ]
             ):
                 reject("unexpected native tools")
+            if b"Easy fixture" in data:
+                if b"bridge_join" in data or b"LBRIDGE_RUN_TOKEN" in data:
+                    reject("project tools available to Easy Mode")
+                easy_requests[a] = {
+                    "model": req.get("model"),
+                    "effort": (req.get("reasoning") or req.get("output_config") or {}).get("effort"),
+                    "speed": req.get("service_tier") or req.get("speed"),
+                    "peer": b"Offline fixture for Claude completed." in data,
+                    "tools": tools,
+                }
             # Ask each real CLI for a single bridge_join, then inspect the receipt.
             if b"Run the offline fixture" in data:
                 attempts[a] += 1
             wants_join = attempts[a] == 1 and b"Run the offline fixture" in data
-            join = {"goal_id": gid, "role": "Reviewer" if a == "Claude" else "Builder"}
+            join = {"goal_id": gid if wants_join else "", "role": "Reviewer" if a == "Claude" else "Builder"}
             print(
                 "Fixture request",
                 a,
@@ -302,6 +313,36 @@ def main(entry, claude, codex):
             except urllib.error.HTTPError as exc:
                 assert exc.code==400 and "did not report" in str(exc.read())
                 print("No catalog returned by this offline CLI. No account data was fabricated.",flush=True)
+            # Inspect actual model requests, not only the terminal flags.
+            listing = api("easy/catalog", {"confirm": True})
+            sets = listing["catalog"]
+            print("SDK model counts", {k: len(v or []) for k, v in sets.items()}, listing.get("issues"))
+            assert sets["chatgpt"] and sets["claude"]
+            opus = next(m for m in sets["claude"] if m["id"] == "opus")
+            gpt = next(m for m in sets["chatgpt"] if m.get("fast") and "high" in m.get("efforts", []))
+            chat = api("easy/send", {
+                "prompt": "Easy fixture · write a short answer", "style": "together", "kind": "chat",
+                "choices": [{"provider": "claude", "model": "opus", "effort": "medium", "fast": bool(opus.get("fast"))},
+                            {"provider": "chatgpt", "model": gpt["id"], "effort": "high", "fast": True}],
+                "individual": True,
+            })
+            deadline = time.monotonic() + 50
+            while chat["active"] and time.monotonic() < deadline:
+                time.sleep(.15)
+                chat = api("easy/sync", {"chat_id": chat["chat"]["id"]})
+            answers = chat["chat"]["turns"][0]["replies"]
+            print("Easy", [(r["status"], r["input_tokens"], r["output_tokens"]) for r in answers], easy_requests)
+            assert [r["status"] for r in answers] == ["done", "done"]
+            assert all(r["usage_reported"] for r in answers)
+            assert easy_requests["Codex"]["peer"] and not easy_requests["Claude"]["peer"]
+            assert all(not v["tools"] for v in easy_requests.values())
+            if opus.get("fast"):
+                assert easy_requests["Claude"]["speed"] == "fast"
+            assert easy_requests["Codex"]["speed"] == "priority"
+            assert easy_requests["Codex"]["effort"] == "high"
+            assert easy_requests["Claude"]["effort"] == "medium"
+            assert "Easy fixture" not in json.dumps(api("state"))
+            print("PASS Easy handoff, requested efforts, Codex priority and usage through genuine CLIs")
             gid = api(
                 "create",
                 {

@@ -59,6 +59,7 @@ type Goal struct {
 	SummaryBy      string            `json:"summary_by"`
 	Messages       []Message         `json:"messages"`
 	Agents         map[string]Agent  `json:"agents"`
+	AssignedRoles  map[string]string `json:"assigned_roles,omitempty"`
 	Tasks          []Task            `json:"tasks"`
 	Artifacts      []Artifact        `json:"artifacts"`
 	Limit          int               `json:"limit"`
@@ -132,18 +133,19 @@ func newStore(dir string) (*Store, error) {
 // Appearance is a profile preference. Keep display changes out of project
 // snapshots, exports, runner settings and the change signal used by agents.
 type Appearance struct {
+	Mode         string `json:"mode,omitempty"`
 	Theme        string `json:"theme"`
 	TextSize     string `json:"text_size"`
 	ReduceMotion bool   `json:"reduce_motion"`
 }
 
 func (prefs Appearance) valid() bool {
-	return (prefs.Theme == "system" || prefs.Theme == "light" || prefs.Theme == "dark") &&
+	return (prefs.Mode == "" || prefs.Mode == "advanced") && (prefs.Theme == "system" || prefs.Theme == "light" || prefs.Theme == "dark") &&
 		(prefs.TextSize == "standard" || prefs.TextSize == "large" || prefs.TextSize == "larger")
 }
 
 func loadAppearance(dir string) Appearance {
-	defaults := Appearance{Theme: "system", TextSize: "standard"}
+	defaults := Appearance{Theme: "dark", TextSize: "standard"}
 	prefs := defaults
 	// A missing or unreadable display preference must never prevent launch.
 	b, err := os.ReadFile(filepath.Join(dir, "appearance.json"))
@@ -162,6 +164,15 @@ func (s *Store) updateAppearance(patch M) (Appearance, error) {
 	}
 	for key, value := range patch {
 		switch key {
+		case "mode":
+			switch value {
+			case "easy":
+				next.Mode = ""
+			case "advanced":
+				next.Mode = "advanced"
+			default:
+				return s.appearance, errors.New("choose Easy or Advanced")
+			}
 		case "theme":
 			next.Theme, _ = value.(string)
 		case "text_size":
@@ -263,6 +274,9 @@ func (g *Goal) bump() {
 	}
 }
 func (s *Store) create(title, prompt, root, mode string, limit int) (*Goal, error) {
+	return s.createProject(title, prompt, root, mode, limit, nil, nil)
+}
+func (s *Store) createProject(title, prompt, root, mode string, limit int, roles map[string]string, options M) (*Goal, error) {
 	title = strings.TrimSpace(title)
 	prompt = strings.TrimSpace(prompt)
 	if title == "" || len(title) > 120 || prompt == "" || len(prompt) > 32000 {
@@ -294,9 +308,21 @@ func (s *Store) create(title, prompt, root, mode string, limit int) (*Goal, erro
 		return nil, errors.New("workspace must be an existing directory")
 	}
 	g := &Goal{ID: gid, Title: title, Prompt: prompt, Root: root, Mode: mode, Status: "active", Created: now(), Messages: []Message{}, Agents: map[string]Agent{}, Tasks: []Task{}, Artifacts: []Artifact{}, Limit: limit, Receipts: map[string]int{}, Votes: map[string]string{}}
-	g.add("you", "goal", prompt, "Goal created. Agents can choose their roles.")
-	s.state.Goals = append(s.state.Goals, g)
-	return g, s.save()
+	g.AssignedRoles = roles
+	g.WebAccess = options["web_access"] == true
+	g.AutoSwitch = options["auto_switch"] == true
+	note := "Goal created. Agents can choose their roles."
+	if len(roles) > 0 {
+		note = "Goal created with assigned roles. Claude · " + roles["claude"] + " / ChatGPT · " + roles["chatgpt"]
+	}
+	g.add("you", "goal", prompt, note)
+	before := s.state.Goals
+	s.state.Goals = append(before, g)
+	if err := s.save(); err != nil {
+		s.state.Goals = before
+		return nil, err
+	}
+	return g, nil
 }
 
 // Resolve only ordinary relative files. Symlinks and Windows alternate data streams are rejected.

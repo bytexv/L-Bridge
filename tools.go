@@ -86,13 +86,21 @@ func (s *Store) call(ctx context.Context, agent, name string, a M) (any, error) 
 	}
 	if name == "bridge_join" {
 		role := strings.TrimSpace(str(a, "role"))
+		assigned := g.AssignedRoles[agent]
+		if assigned != "" {
+			role = assigned
+		}
 		if role == "" || len(role) > 120 {
 			return nil, errors.New("role must be 1–120 bytes")
 		}
 		old := g.Agents[agent]
 		g.Agents[agent] = Agent{role, now()}
 		if old.Role != role {
-			g.add(agent, "role", role, strings.Title(agent)+" chose: "+role)
+			summary := strings.Title(agent) + " chose " + role
+			if assigned != "" {
+				summary = strings.Title(agent) + " joined as " + role
+			}
+			g.add(agent, "role", role, summary)
 		}
 		return M{"goal_id": g.ID, "role": role, "next": "bridge_sync after=0"}, s.save()
 	}
@@ -307,7 +315,7 @@ func (s *Store) syncGoal(ctx context.Context, agent string, a M) (any, error) {
 				msgs = append(msgs, M{"seq": m.Seq, "from": m.Agent, "kind": m.Kind, "body": m.Body})
 			}
 			// Serialize while locked to return a detached snapshot.
-			out := M{"goal_id": g.ID, "status": g.Status, "cursor": end, "has_more": end < len(g.Messages), "messages": msgs, "summary": g.Summary, "summary_version": g.SummaryVersion, "roles": g.Agents, "tasks": g.Tasks, "artifacts": g.Artifacts, "actions_remaining": g.Limit - g.Actions, "access": g.Mode, "mcp_servers": g.MCPServers, "confirmations": g.Votes, "solo_agent": g.soloCompletionAgent()}
+			out := M{"goal_id": g.ID, "status": g.Status, "cursor": end, "has_more": end < len(g.Messages), "messages": msgs, "summary": g.Summary, "summary_version": g.SummaryVersion, "roles": g.Agents, "assigned_roles": g.AssignedRoles, "tasks": g.Tasks, "artifacts": g.Artifacts, "actions_remaining": g.Limit - g.Actions, "access": g.Mode, "mcp_servers": g.MCPServers, "confirmations": g.Votes, "solo_agent": g.soloCompletionAgent()}
 			if after == 0 {
 				out["original_goal"] = g.Prompt
 				out["workspace"] = g.Root

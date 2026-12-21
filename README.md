@@ -1,82 +1,55 @@
 # L-Bridge 0.5.0
 
-Give Claude and Codex one brief, a project folder and a task board. Keep working in your desktop chats or run both coding agents from L-Bridge. Select a part of the work and tell them what to change.
+Ask Claude and ChatGPT one question. Let one draft and the other review, compare independent answers, or work with a local model. When you’re ready to edit files, take the brief into an Advanced project and choose what the agents can access.
 
-**[GitHub releases](https://github.com/bytexv/L-Bridge/releases)** · [Choose a package](#open-the-workspace) · [Upgrading from v0.4.2](docs/GUIDE.md#recovery-and-updates) · [Privacy](PRIVACY.md)
+**[Website and interactive demo](https://bytexv.github.io/L-Bridge/)** · [Download for Windows x64](https://github.com/bytexv/L-Bridge/releases/download/v0.5.0/L-Bridge.exe) · [Download for Mac](https://github.com/bytexv/L-Bridge/releases/download/v0.5.0/L-Bridge.dmg) · [SHA-256](https://github.com/bytexv/L-Bridge/releases/download/v0.5.0/SHA256SUMS.txt) · [Release notes](https://github.com/bytexv/L-Bridge/releases/tag/v0.5.0)
 
-This guide covers v0.5.0. Check the version on the release page before downloading. If that version is absent, the public downloads are for earlier builds. L-Bridge is independent of Anthropic and OpenAI.
+![Easy mode in L-Bridge. A shared prompt with model, effort, speed, dictation, roles and Cue controls.](docs/preview-dark.png)
 
-> **Already using L-Bridge?** This version reuses your v0.4.2 profile. Finish active work, quit connected apps and stop the old bridge. Back up your profile and project files before opening the new app. Preview profiles stay separate. If Codex still uses `L-Bridge RC`, [open that same profile and reconnect](docs/GUIDE.md#keep-a-preview-workspace).
+## Get started
 
-## New in 0.5.0
+1. **Install once.** Save `L-Bridge.exe` somewhere permanent on Windows x64 with [WebView2](https://developer.microsoft.com/microsoft-edge/webview2/). On macOS 13 or later, open `L-Bridge.dmg`, drag L-Bridge to Applications and eject the image. One Mac app supports Intel and Apple silicon.
+2. **Choose an agent.** In Easy, choose **Connect agents** for Claude Code or Codex. Install and sign in to the CLI you want to use. Or choose **2 models → Local** for a trusted local server. A desktop app connection gives the host access to project tools. It doesn’t supply an account to Easy.
+3. **Ask.** Type, dictate in English or add a text file. Check which models will receive the prompt and press Enter. Shift+Enter inserts a line break. Pick Chat for a question, Work for a deliverable or Code for programming help.
+4. **Review.** Check each reply, copy a passage, or open **Cue** to select text and describe a change. To work in a folder, choose **Use a project** in Work or Code. Review the brief and permissions before starting a team.
 
-- **Desktop windows** open directly on Mac and Windows. Connect Claude Desktop, Codex or both with a review step. You choose when to send your goal.
-- **Speak to Change (SPC)** keeps a floating view of your goal and recent work. Select a passage, point to a detail in a screenshot or choose a supported window. Type or dictate a direction and review it before sending.
-- **Dictate** uses an offline English speech model. Start and finish with a click. Escape discards the recording.
-- **Models & usage** gives Claude and ChatGPT separate model choices for managed runs, plan readings when available and reported token totals. Desktop chats keep their own model controls.
-- **System, Light and Dark** are at the top of the sidebar and in Settings.
+**Upgrading?** Back up your stopped profile and project files first. Stable opens the v0.4.2 profile. To keep an RC workspace, [reuse or copy its profile, then reconnect the host](docs/GUIDE.md#keep-a-preview-workspace). Older plugins can contain a different copy of L-Bridge.
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/preview-dark.png">
-  <img alt="L-Bridge comparing Claude and ChatGPT usage with synthetic test data" src="docs/preview.png">
-</picture>
+Compare your download with the published checksum. The EXE is unsigned. The Mac app has an ad-hoc signature and has not been notarized. Operating systems may block launch. Keep your security controls enabled. See [installation and recovery](docs/GUIDE.md#upgrading) or [build from reviewed source](TESTING.md#build-from-a-reviewed-commit).
 
-*Example with simulated usage. [How plan limits and token counts work](docs/GUIDE.md#models-and-usage).*
+## How a team answers
 
-[Connection guide](docs/GUIDE.md#desktop-apps) · [Set up plan readings](docs/GUIDE.md#models-and-usage) · [Use voice and screen selections](docs/GUIDE.md#speak-to-change)
-
-## Connect your apps
-
-1. Keep the app in a permanent folder. Open it and choose **Connect my apps**.
-2. Check the selected apps, then choose **Connect & open**. If the apps are already running, the button says **Connect**. Quit and reopen them after saving your work.
-
-![Connect my apps with Claude Desktop and Codex selected](docs/connect.png)
-
-Open a local chat and enable L-Bridge if asked. The status changes when the app requests the tools. As soon as one app responds, choose **Copy goal message** in a live goal. Paste it into each chat you want to use, review it and send it. You can close the L-Bridge window while the connection stays available. No terminal, manual configuration or provider key is needed for this setup.
-
-**Connections** shows which settings were saved and which adapters recently responded. Choose **Remove** there to disconnect a host. [Setup, recovery and manual options](docs/GUIDE.md#desktop-apps).
-
-## Open the workspace
-
-Choose one package. Compare its SHA-256 with the matching line in `SHA256SUMS.txt` before opening it. The illustrated `L-Bridge-Quick-Start.pdf` covers setup and voice controls. [Verification steps](docs/GUIDE.md#verify-a-download)
-
-| Platform | Entry point |
+| Control | What it does |
 | --- | --- |
-| Mac | Extract `L-Bridge-macOS-universal.zip` for Intel or Apple silicon on macOS 13.0+. On Apple silicon, choose `L-Bridge-Offline-macOS-arm64.zip` for a built-in Qwen3 reviewer on macOS 13.3+. Move `L-Bridge.app` to Applications and double-click it. The app has an ad-hoc signature for local testing. It has no Developer ID signature or notarization. |
-| Windows x64 | Extract `L-Bridge-Windows.zip` and open `L-Bridge.exe`. The same portable EXE works on its own with the [Microsoft WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/). The EXE is unsigned. See [Windows checks](TESTING.md#windows-and-updater-validation) for tested paths and manual steps. |
-| Other builds | Use `L-Bridge-Source.zip` and Go 1.26.12. Linux can use a browser, CLI runs and manual host setup. The Linux picker and session-key dialog require Zenity. |
+| Models | Choose one or two different providers. **Only** keeps one. **Check models** asks installed tools which choices they support. |
+| Work together | The first agent drafts. The second sees that draft and checks it against your request. Swap their order anytime. |
+| Compare | Both get the prompt and answer independently. Each sees only its own recent history. |
+| Roles | Agents name their own specialties, or you assign them. Add up to two text-only helpers per cloud agent for the next send. Confirm the number of requests first. |
+| Effort and speed | Uniform pairs supported effort levels. Individual lets you pick separately. Fast is opt-in for one send where supported and may cost extra. |
+| Usage | See tokens, token share, chat prompts and project runs over time. The top right shows each plan percentage and the rounded average when both are available. A dash means unavailable. |
+| Cue | Follow replies in a compact window. Select a passage and type or dictate a focused edit. In an Advanced project, you can also select project text or approve a screen crop. |
 
-The Mac app and Windows EXE open their own windows using system web views. The service stays available when the window closes. Use `--browser` only if you want the browser interface. Choose **Settings → Stop local bridge** to quit. To test with a separate profile, use `--data-dir` with a new, empty directory. [Upgrade and rollback guide](docs/GUIDE.md#recovery-and-updates)
+Easy uses text-only requests. Each cloud request uses the selected provider’s account or billing. Local choices include Ollama, LM Studio and llama.cpp. Check your server’s forwarding and logging settings. Mixed local and cloud prompts require confirmation. [Model setup, usage and privacy](docs/GUIDE.md#easy-mode)
 
-**System** in the sidebar or **Settings → Appearance** follows your device by default. Choose **Light** or **Dark** to keep one theme, adjust the text size or reduce motion. Changes apply immediately and stay with this profile.
+## Follow usage
 
-## Try a goal
+Open **Usage** in Easy or Advanced. Pick an agent and time period. Choose **Tokens**, **Share %** or **Activity**, then point to a day or use the arrow keys on the graph. Search the breakdown to reopen a chat or project. [What gets counted](docs/GUIDE.md#usage-graphs)
 
-1. **Write the brief.** Type a name and instructions. Open text or drop a UTF-8 document into the instructions area. One file at a time, up to 32,000 bytes for the full draft. Check the text for private information.
-2. **Pick the folder.** Leave it blank for a new folder, use Browse, or paste or drop an absolute folder path. Folder drops can omit the original location.
-3. **Set access.** New goals allow reading and writing files. Choose Read only for an inspection. Files + commands allows programs and enabled tools to run as your OS user. Web research and Auto switch start off.
-4. **Create the goal.** This saves the brief. Nothing starts until you choose a workflow. Use **View sample** on the first screen to explore a scripted example without any accounts.
+![Usage in dark mode with sample chats, projects, reported tokens and plan percentages.](docs/usage.png)
 
-## Choose how to work
+## Work on a project
 
-| Workflow | What you do |
-| --- | --- |
-| Desktop handoff | Choose **Connect my apps** and approve your selection. Open either app or both. Review, paste and send the starter in each supported local chat. The host controls its own turns and approvals. |
-| Managed CLI run | In **Team & tools**, install and sign in to Claude Code and Codex, then check connections. **Start Team** launches separate CLI processes. Watch their activity, give direction and stop or continue from the workspace. Provider usage may be billed. |
-| Local review | In a live goal, choose **Ask local model**. Choose Built in on the offline Mac edition or use a trusted Ollama, LM Studio or llama.cpp server. Review the text and click **Ask model**. The answer goes to a private preview. **Add to draft** lets you edit before sending. |
+![Advanced project showing the two agent roles, task progress and shared activity for a sample goal](docs/preview.png)
 
-Keys are optional. In **Team & tools → Provider API keys**, select session use or an OS vault, approve the installed runner and enter the key in the masked system dialog. **Use CLI sign-in** drops session access. **Remove key** also deletes the saved copy. [Setup and removal](docs/GUIDE.md#provider-keys) · [Data and access](PRIVACY.md)
+Select **Advanced** for folders, permissions, tasks, artifacts, desktop connections and managed runs. You can switch back to Easy at the top left. The app remembers your mode. New profiles open in dark Easy Chat. Choose Light or System from Settings.
 
-## Speak to Change
+- **Desktop clients** · Choose **Connect my apps**, review the proposed entries, then confirm. Restart the selected hosts if needed. Copy the goal starter into the intended chat and send it yourself. Claude Desktop and Codex control their own sessions and approvals. [Host setup](docs/GUIDE.md#desktop-apps)
+- **Managed runs** · Check signed-in CLIs in **Team & tools**. Choose a project and select **Start Team** when ready. Set roles, review the folder and keep permissions narrow. Commands and external tools can have access beyond the project. [Managed runs](docs/GUIDE.md#managed-runs)
+- **Local models** · Ask a loaded model for an independent review. You decide whether to share its result with the team. An optional developer build can include Qwen3 on Apple silicon. [Local review](docs/GUIDE.md#local-model-review)
+- **Projects and history** · In Easy, open **Chats and projects** to delete a record. Project files stay on disk. Recovery backups and exports can retain copies. Stop the service through **Advanced → Settings → Stop local bridge** when finished. Closing a window leaves the service available to desktop clients.
 
-Choose **SPC · Speak to Change** on a live goal. **Work** follows new agent messages and project artifacts. Select an excerpt to pause the preview at that spot. **Screen** lets you open a screenshot or use the system picker where supported. Only the crop you confirm is shared. **Send** adds a direction to the goal. An active team receives it at the next sync or round. [Controls and privacy](docs/GUIDE.md#speak-to-change).
+Linux users can build from source and use the local browser interface. Desktop windows target Mac and Windows. The public site runs illustrative examples only. Live work stays in the installed application and its chosen tools.
 
-<img width="360" src="docs/spc.png" alt="Speak to Change with the Pay now button selected in a sample checkout">
+[Guide](docs/GUIDE.md) · [Build and test](TESTING.md) · [Changes](CHANGELOG.md) · [Terms](TERMS.md) · [Privacy](PRIVACY.md) · [Third-party notices](web/notices.txt)
 
-For a spoken prompt, choose **Dictate**, speak in English and choose **Finish**. Review the draft before sending. Escape discards a recording. Speech recognition runs on your device.
-
-## Follow the work
-
-Use **⌘ K** or **Ctrl K** to jump to a goal. Use the arrow keys, Home and End on the Conversation, Task board and Artifacts tabs. **⌘ Enter** or **Ctrl Enter** sends a direction. Review the shared summary, file hashes and task evidence before accepting a result.
-
-[Connection and recovery guide](docs/GUIDE.md) · [Verification and build instructions](TESTING.md) · [Changes](CHANGELOG.md)
+L-Bridge is independent of Anthropic and OpenAI. Availability, authentication, prices and limits depend on the provider and installed software. Check important answers and proposed changes before using them.

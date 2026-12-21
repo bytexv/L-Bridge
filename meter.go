@@ -80,6 +80,9 @@ type meterLink struct{ session, path, digest, command string }
 
 func (rt *Runtime) forgetMeter(agent string) {
 	delete(rt.meters, agent)
+	delete(rt.planHistory, agent)
+	delete(rt.easy.catalog, agent)
+	rt.easy.revision++
 	if agent != "claude" {
 		return
 	}
@@ -198,10 +201,7 @@ func (rt *Runtime) claudeMeter(a M) (any, error) {
 		if !ok {
 			return nil, errors.New("no valid plan readings")
 		}
-		if rt.meters == nil {
-			rt.meters = make(map[string]meterSnapshot)
-		}
-		rt.meters["claude"] = plan.snapshot()
+		rt.updatePlan("claude", plan.snapshot())
 		return M{"ok": true}, nil
 	case "disconnect":
 		rt.forgetMeter("claude")

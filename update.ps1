@@ -62,7 +62,7 @@ try {
     }
     $stopped = $true
   }
-  foreach ($path in @($statePath, ($statePath+'.bak'))) {
+  foreach ($path in @($statePath, ($statePath+'.bak'), (Join-Path $dataDir 'easy.json'), (Join-Path $dataDir 'appearance.json'))) {
     $stateCopies[$path] = $null
     if (Test-Path -LiteralPath $path) {
       $copy = $path+'.before-'+[guid]::NewGuid().ToString()
@@ -101,6 +101,7 @@ try {
   }
   Write-Host ('Updated to '+$next+'. Your saved goals are ready. Use Continue task when ready.') -ForegroundColor Green
   Write-Host ('Previous executable: '+$backup)
+  foreach ($copy in $stateCopies.Values) { if ($copy) { Remove-Item -LiteralPath $copy -Force -ErrorAction SilentlyContinue } }
 } catch {
   Write-Host $_ -ForegroundColor Red
   if ($backup -and (Test-Path -LiteralPath $backup)) {

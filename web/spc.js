@@ -52,7 +52,7 @@ const steering = (() => {
   function layout(g) {
     return `<div class="shell spc-shell"><main class="main spc-window" id="content" tabindex="-1">
       <header class="spc-header"><span class="spc-mark">${icon('scope', 22)}</span>
-        <div><div class="spc-caption">SPC <span>Speak to Change</span></div>
+        <div><div class="spc-caption">Cue <span>Speak to Change</span></div>
         <h1 title="${esc(g.title)}">${esc(g.title)}</h1></div>
         <button type="button" class="btn small" id="spc-stop" hidden>Stop Team</button>
         <button type="button" class="spc-close" id="spc-close" ${isDesktopWindow && floatingGoal ? 'hidden' : ''} aria-label="${floatingGoal ? 'Close Speak to Change' : 'Return to workspace'}">${icon('close', 19)}</button>
@@ -763,7 +763,7 @@ const steering = (() => {
     if (mounted !== g.id) {
       reset();
       mounted = g.id;
-      document.title = 'SPC · Speak to Change';
+      document.title = 'Cue · Speak to Change';
       $('#app').innerHTML = layout(g);
       wire();
     }

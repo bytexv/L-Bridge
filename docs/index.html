@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; connect-src 'none'; object-src 'none'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#050506">
+  <meta name="description" content="Give Claude, ChatGPT and local models a shared desktop workspace. Try a two-agent handoff and download L-Bridge for Windows or Mac.">
+  <meta property="og:title" content="L-Bridge — One prompt. Two perspectives.">
+  <meta property="og:description" content="Ask, compare and build with Claude, ChatGPT and local models on your desktop.">
+  <meta property="og:image" content="https://bytexv.github.io/L-Bridge/preview-dark.png">
+  <meta property="og:type" content="website">
+  <link rel="icon" type="image/svg+xml" href="icon.svg">
+  <link rel="stylesheet" href="site.css">
+  <script src="site.js" defer></script>
+  <title>L-Bridge — One prompt. Two perspectives.</title>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<svg class="defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <symbol id="logo" viewBox="0 0 40 40">
+    <path d="M2 29h36M9 8v25M31 8v25M2 24q4-1 7-14 11 25 22 0 3 13 7 14" stroke-width="2.5"/>
+    <path d="M15 21v8m5-6v6m5-8v8" stroke-width="1.45"/>
+  </symbol>
+  <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6"/></symbol>
+  <symbol id="external" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
+  <symbol id="win" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M1 1h10v10H1zm12 0h10v10H13zM1 13h10v10H1zm12 0h10v10H13z"/></symbol>
+  <symbol id="mac" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M17.02 12.68c-.03-2.9 2.38-4.32 2.49-4.39-1.36-2-3.47-2.27-4.22-2.3-1.79-.19-3.5 1.07-4.4 1.07-.91 0-2.3-1.05-3.79-1.02-1.96.03-3.77 1.14-4.78 2.9-2.04 3.54-.52 8.8 1.47 11.67.98 1.4 2.14 2.98 3.67 2.92 1.47-.06 2.02-.95 3.8-.95 1.77 0 2.27.95 3.82.92 1.58-.03 2.58-1.43 3.54-2.84 1.12-1.62 1.58-3.19 1.6-3.27-.03-.01-3.16-1.2-3.2-4.71zM14.65 4.1c.81-.99 1.36-2.36 1.21-3.72-1.17.05-2.58.78-3.42 1.77-.75.85-1.41 2.25-1.22 3.57 1.3.1 2.62-.66 3.43-1.62z"/></symbol>
+  <symbol id="download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></symbol>
+  <symbol id="up" viewBox="0 0 24 24"><path d="M12 19V5m-6 6 6-6 6 6"/></symbol>
+  <symbol id="claude" viewBox="0 0 24 24"><path stroke-linecap="square" stroke-width="2.6" d="M11 2l2 20M2 13l20-2M6 4l12 16M4 18 20 6M3 8l18 8M8 21 16 3"/></symbol>
+  <symbol id="gpt" viewBox="0 0 24 24">
+    <path id="loop" d="M8 14.3V7a5.1 5.1 0 0 1 9.6-2.2L12 8"/>
+    <use href="#loop" transform="rotate(60 12 12)"/><use href="#loop" transform="rotate(120 12 12)"/>
+    <use href="#loop" transform="rotate(180 12 12)"/><use href="#loop" transform="rotate(240 12 12)"/>
+    <use href="#loop" transform="rotate(300 12 12)"/>
+  </symbol>
+</svg>
+<header id="top" class="wrap">
+  <a class="brand" href="#top"><svg aria-hidden="true"><use href="#logo"/></svg>L-Bridge</a>
+  <nav aria-label="Main"><a href="#demo">Interactive demo</a><a href="#features">Features</a><a href="#faq">FAQ</a></nav>
+  <a class="repo" href="https://github.com/bytexv/L-Bridge">GitHub<svg aria-hidden="true"><use href="#external"/></svg></a>
+  <a class="small-button" href="#download">Download<svg aria-hidden="true"><use href="#download"/></svg></a>
+</header>
+<main id="main">
+  <section id="overview" aria-labelledby="headline">
+    <div class="field" aria-hidden="true"><canvas id="bridge"></canvas></div>
+    <div class="lead wrap">
+      <a class="version" href="https://github.com/bytexv/L-Bridge/releases/tag/v0.5.0"><i></i>Explore L-Bridge 0.5.0<svg aria-hidden="true"><use href="#arrow"/></svg></a>
+      <h1 id="headline">One prompt.<br><span>Two perspectives.</span></h1>
+      <p>Put Claude and ChatGPT to work together.<br>Compare replies or add a local model.</p>
+      <div class="buttons" id="download">
+        <a class="platform windows" href="https://github.com/bytexv/L-Bridge/releases/download/v0.5.0/L-Bridge.exe"><svg aria-hidden="true"><use href="#win"/></svg>Download for Windows</a>
+        <a class="platform mac" href="https://github.com/bytexv/L-Bridge/releases/download/v0.5.0/L-Bridge.dmg"><svg aria-hidden="true"><use href="#mac"/></svg>Download for Mac</a>
+      </div>
+      <div class="download-info"><a href="#install">Install guide</a><span>·</span><a href="https://github.com/bytexv/L-Bridge/releases/download/v0.5.0/SHA256SUMS.txt">Checksums</a></div>
+    </div>
+    <button id="motion" aria-label="Pause animation" title="Pause animation" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg></button>
+  </section>
+  <section id="demo" aria-labelledby="demo-title" class="wrap scene">
+    <div class="section-title">
+      <p class="kicker">Interactive demo</p>
+      <h2 id="demo-title">See the handoff.</h2>
+      <p>Choose an example and see how a second pass changes the answer.</p>
+    </div>
+    <div class="product" id="product" hidden>
+      <div class="bar">
+        <div class="brand"><svg aria-hidden="true"><use href="#logo"/></svg>L-Bridge</div>
+        <div class="switch" role="group" aria-label="Example">
+          <button data-example="chat" aria-pressed="true">Chat</button>
+          <button data-example="work" aria-pressed="false">Work</button>
+          <button data-example="code" aria-pressed="false">Code</button>
+        </div>
+        <span class="caption">Sample replies</span>
+      </div>
+      <div class="surface">
+        <div class="question">
+          <div class="duo" aria-hidden="true">
+            <svg><use href="#claude"/></svg><svg class="wave" viewBox="0 0 72 30"><path d="M1 15C20 15 20 1 36 15S54 15 71 15M1 15C20 15 20 29 36 15S54 15 71 15"/></svg><svg><use href="#gpt"/></svg>
+          </div>
+          <h3 id="task">Who should answer?</h3>
+        </div>
+        <div class="composer">
+          <p id="sample"></p>
+          <div class="tools">
+            <div class="switch" role="group" aria-label="Collaboration style">
+              <button data-style="together" aria-pressed="true">Work together</button>
+              <button data-style="compare" aria-pressed="false">Compare</button>
+            </div>
+            <button id="play">Run example <svg aria-hidden="true"><use href="#up"/></svg></button>
+          </div>
+        </div>
+        <div id="route">Claude drafts &nbsp; → &nbsp; ChatGPT reviews</div>
+        <div id="answers" hidden>
+          <article><h4><svg aria-hidden="true"><use href="#claude"/></svg>Claude <span></span></h4><p></p></article>
+          <article><h4><svg aria-hidden="true"><use href="#gpt"/></svg>ChatGPT <span></span></h4><p></p></article>
+        </div>
+        <div class="sr" role="status" id="announcement"></div>
+      </div>
+    </div>
+    <noscript><img class="shot" src="preview-dark.png" alt="L-Bridge desktop app with the dual model selector"></noscript>
+    <p class="footnote">This preview uses written examples. It makes no model requests.</p>
+  </section>
+  <section id="features" class="wrap scene" aria-labelledby="features-heading">
+    <div class="section-title">
+      <p class="kicker">Inside the app</p>
+      <h2 id="features-heading">From a question to a project.</h2>
+    </div>
+    <div class="gallery">
+      <div class="feature-list">
+        <details name="feature" open>
+          <summary>Choose your team.</summary>
+          <p>Pair two models or ask one. Let the agents choose roles or assign your own. Set one thinking level or tune each model. Fast appears where supported.</p>
+          <a href="team.png">View team settings <svg aria-hidden="true"><use href="#external"/></svg></a>
+        </details>
+        <details name="feature">
+          <summary>Speak a change with Cue.</summary>
+          <p>Open a small companion window, select a passage and dictate an edit. English speech recognition runs on your device. You review the text before sending.</p>
+          <a href="cue.png">View Cue <svg aria-hidden="true"><use href="#external"/></svg></a>
+        </details>
+        <details name="feature">
+          <summary>Bring your own model.</summary>
+          <p>Use Ollama, LM Studio or llama.cpp on this computer. Stay local with a local model, or confirm what you want to share with a cloud agent.</p>
+          <a href="local.png">View local models <svg aria-hidden="true"><use href="#external"/></svg></a>
+        </details>
+        <details name="feature">
+          <summary>See where tokens go.</summary>
+          <p>Graph tokens, share and activity by agent. Compare plan readings, then find the chats, projects and subagents behind the numbers. This example uses sample data.</p>
+          <a href="usage.png">View usage <svg aria-hidden="true"><use href="#external"/></svg></a>
+        </details>
+        <details name="feature">
+          <summary>Give agents a workspace.</summary>
+          <p>Move a draft to Advanced. Choose a folder, set permissions and watch the work. Connect desktop clients through MCP or start a managed CLI run.</p>
+          <a href="preview.png">View Advanced <svg aria-hidden="true"><use href="#external"/></svg></a>
+        </details>
+      </div>
+      <figure><img id="feature" loading="lazy" width="1200" height="800" src="team.png" alt="Choose your team in L-Bridge"></figure>
+    </div>
+  </section>
+  <section id="faq" class="wrap scene" aria-labelledby="faq-title">
+    <div class="section-title"><p class="kicker">Getting started</p><h2 id="faq-title">Questions?</h2></div>
+    <div class="questions">
+      <details id="install">
+        <summary>How do I install L-Bridge?</summary>
+        <p><strong>Windows x64</strong> · Save L-Bridge.exe in a folder you’ll keep, then double-click it. The desktop window needs <a href="https://developer.microsoft.com/microsoft-edge/webview2/">Microsoft WebView2</a>.</p>
+        <p><strong>Mac</strong> · On macOS 13 or later, open L-Bridge.dmg, drag L-Bridge into Applications, and eject the disk image. The same download runs on Apple silicon and Intel.</p>
+        <p>The Windows app is unsigned. The Mac app is ad-hoc signed and hasn’t been notarized. Your system may block launch. Check the <a href="https://github.com/bytexv/L-Bridge/releases/download/v0.5.0/SHA256SUMS.txt">SHA-256 checksums</a> and follow your device’s security policy.</p>
+      </details>
+      <details>
+        <summary>Do I need two subscriptions?</summary>
+        <p>No. Choose one agent or a local model. For cloud replies inside L-Bridge, install the relevant CLI, Claude Code or Codex, then use Connect agents. Your provider handles authentication, model access, limits and charges.</p>
+        <p>Each selected cloud agent and each optional subagent makes a separate request. The app shows reported tokens and plan usage where available.</p>
+      </details>
+      <details>
+        <summary>Can I use my desktop apps?</summary>
+        <p>Open Advanced and choose Connect. Supported clients can join your project through the Model Context Protocol. Send the goal from the host app you want to use. L-Bridge manages direct replies through the CLIs and local model servers.</p>
+      </details>
+      <details>
+        <summary>What leaves my device?</summary>
+        <p>This site’s examples stay in the page. In the desktop app, the agents you select receive your prompt and relevant context. Work together passes the first draft to the reviewer. Compare keeps the answers separate. Chat history is saved in your local profile.</p>
+        <p>For sensitive work, choose a trusted local server and an on-device model. Review your tools, provider policies and project access before sending. <a href="https://github.com/bytexv/L-Bridge/blob/main/PRIVACY.md">Read the privacy guide</a>.</p>
+      </details>
+      <details>
+        <summary>Can I keep my existing projects?</summary>
+        <p>Back up your profile first. If you used a release candidate, follow the <a href="https://github.com/bytexv/L-Bridge/blob/main/docs/GUIDE.md#upgrading">upgrade guide</a> to reuse the same data folder or copy it to the stable profile. Reconnect your desktop clients to the same app and folder.</p>
+      </details>
+    </div>
+  </section>
+  <section class="closing wrap" aria-label="Get L-Bridge">
+    <svg aria-hidden="true"><use href="#logo"/></svg>
+    <h2>Bring your agents together.</h2>
+    <a class="platform" href="#download">Get L-Bridge <svg aria-hidden="true"><use href="#up"/></svg></a>
+  </section>
+</main>
+<footer class="wrap">
+  <a href="#top" class="brand"><svg aria-hidden="true"><use href="#logo"/></svg>L-Bridge</a>
+  <nav aria-label="Resources">
+    <a href="https://github.com/bytexv/L-Bridge/blob/main/docs/GUIDE.md">Guide</a>
+    <a href="https://github.com/bytexv/L-Bridge/releases">Releases</a>
+    <a href="https://github.com/bytexv/L-Bridge/blob/main/TERMS.md">Terms</a>
+    <a href="https://github.com/bytexv/L-Bridge/blob/main/PRIVACY.md">Privacy</a>
+    <a href="https://github.com/bytexv/L-Bridge/issues">Support</a>
+  </nav>
+  <p>L-Bridge is an independent project. Claude, ChatGPT and Codex belong to their respective providers.</p>
+</footer>
+</body>
+</html>

@@ -25,7 +25,7 @@ import (
 	"time"
 )
 
-//go:embed web/*
+//go:embed web/* TERMS.md PRIVACY.md
 var web embed.FS
 
 // Set by the isolated release builders.
@@ -81,7 +81,7 @@ func openBrowser(url string) error {
 	return nil
 }
 func main() {
-	flag.StringVar(&spcGoal, "spc", "", "Open Speak to Change for an existing local goal")
+	flag.StringVar(&spcGoal, "spc", "", "Open Speak to Change for a local goal or chat")
 	meterSession := flag.String("claude-meter", "", "Read Claude Code status-line limits from stdin")
 	showVersion := flag.Bool("version", false, "Print version and build commit")
 	licenses := flag.Bool("licenses", false, "Print desktop component license notices")
@@ -312,6 +312,7 @@ type App struct {
 	setupMu     sync.Mutex
 	windowLoads atomic.Uint64
 	spcWindows  sync.Map
+	focusDrafts sync.Map
 	requests    sync.RWMutex
 	draining    atomic.Bool
 	s           *Store
@@ -428,8 +429,11 @@ func (app *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		app.s.mu.Unlock()
 		page := string(index)
 		if prefs.valid() {
+			if prefs.Mode == "advanced" {
+				page = strings.Replace(page, `data-mode="easy"`, `data-mode="advanced"`, 1)
+			}
 			page = strings.NewReplacer(
-				`data-appearance="system"`, `data-appearance="`+prefs.Theme+`"`,
+				`data-appearance="dark"`, `data-appearance="`+prefs.Theme+`"`,
 				`data-text-size="standard"`, `data-text-size="`+prefs.TextSize+`"`,
 				`data-reduce-motion="false"`, `data-reduce-motion="`+strconv.FormatBool(prefs.ReduceMotion)+`"`,
 			).Replace(page)
@@ -506,6 +510,15 @@ func (app *App) ui(r *http.Request, a M) (any, error) {
 			return nil, err
 		}
 	}
+	if r.URL.Path == "/api/delete-project" && r.Method == "POST" {
+		return app.deleteProject(a)
+	}
+	if strings.HasPrefix(r.URL.Path, "/api/easy/") {
+		if r.Method != http.MethodPost {
+			return nil, errors.New("POST required")
+		}
+		return app.easyAPI(r.Context(), strings.TrimPrefix(r.URL.Path, "/api/easy/"), a)
+	}
 	if strings.HasPrefix(r.URL.Path, "/api/team/") || strings.HasPrefix(r.URL.Path, "/api/runner/") || strings.HasPrefix(r.URL.Path, "/api/mcp/") {
 		if r.Method != "POST" {
 			return nil, errors.New("POST required")
@@ -526,6 +539,7 @@ func (app *App) ui(r *http.Request, a M) (any, error) {
 		}
 		cutoff := time.Now().Unix() - 25
 		b, _ := json.Marshal(M{
+			"easy_revision": s.runtime.easy.revision, "easy_active": s.runtime.easy.active,
 			"account_usage":  s.runtime.meters,
 			"claude_meter":   s.runtime.claudeLink.session != "",
 			"desktop_recent": M{"claude": app.claudeSeen.Load() > cutoff, "chatgpt": app.codexSeen.Load() > cutoff},
@@ -539,13 +553,20 @@ func (app *App) ui(r *http.Request, a M) (any, error) {
 		if r.Method != "POST" {
 			break
 		}
-		g, err := s.create(str(a, "title"), str(a, "prompt"), str(a, "root"), str(a, "mode"), num(a, "limit", 120))
+		roles, err := assignedRoles(a, []string{"claude", "chatgpt"})
 		if err != nil {
 			return nil, err
 		}
-		g.WebAccess = a["web_access"] == true
-		g.AutoSwitch = a["auto_switch"] == true
-		return M{"id": g.ID}, s.save()
+		for _, role := range roles {
+			if app.protected(role) {
+				return nil, errors.New("remove credentials from project roles")
+			}
+		}
+		g, err := s.createProject(str(a, "title"), str(a, "prompt"), str(a, "root"), str(a, "mode"), num(a, "limit", 120), roles, a)
+		if err != nil {
+			return nil, err
+		}
+		return M{"id": g.ID}, nil
 	case "/api/demo":
 		if r.Method != "POST" {
 			break

@@ -197,7 +197,7 @@ function modelSummary(g, a) {
 function modelsPage() {
   const busy = state.goals.some((g) => g.team?.status === 'running');
   const g = current();
-  return `<div class="page-heading"><div><h1>Models &amp; usage</h1>
+  return `<div class="page-heading"><div><h1>Models &amp; limits</h1>
     <p class="subtext">Choose the models for Start Team. Desktop chats use the model you pick in each app.</p></div>
     <div class="actions"><button class="btn" type="button" data-reset-models>Reload saved</button>
     <button class="btn dark" type="submit" form="model-settings" id="save-models" ${busy ? 'disabled' : ''}>Save models ${icon('check')}</button></div></div>

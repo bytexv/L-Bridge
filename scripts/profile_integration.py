@@ -126,12 +126,14 @@ def exercise(home, browser, args):
         goal, = state["goals"]
         assert goal["id"] == gid and goal["title"] == TITLE and goal["mode"] == "read"
         assert goal["messages"][-1]["body"] == MESSAGE and goal["limit"] == 137
-        assert Path(goal["root"]).samefile(workspace) and state["appearance"] == PREFS
+        assert Path(goal["root"]).samefile(workspace) and all(state["appearance"][k] == v for k,v in PREFS.items())
         assert not state["busy"]
         page = browser.new_page(viewport={"width": 1280, "height": 900})
         try:
             page.add_init_script("sessionStorage.setItem('lbridge-token'," + json.dumps(ep["token"]) + ")")
             page.goto(ep["url"])
+            if page.locator("#easy-input").count():
+                page.locator("[data-interface=advanced]").click()
             expect(page.locator(".goal-link .title")).to_have_text(TITLE)
             expect(page.locator(".feed")).to_contain_text(MESSAGE)
             expect(page.locator(".side-bottom small")).to_have_text("L-Bridge 0.5.0")

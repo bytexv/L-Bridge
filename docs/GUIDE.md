@@ -1,12 +1,58 @@
 # Using L-Bridge
 
+[Get L-Bridge](https://bytexv.github.io/L-Bridge/) · [Downloads and checksums](https://github.com/bytexv/L-Bridge/releases/tag/v0.5.0) · [Upgrading](#upgrading) · [Keep an RC profile](#keep-a-preview-workspace)
+
 ## First launch
 
-Extract the package and keep the app in a stable location. Open **L-Bridge.app** on Mac or **L-Bridge.exe** on Windows x64. The Universal Mac app targets Intel and Apple silicon on macOS 13.0 or later. The offline edition needs Apple silicon and macOS 13.3 or later for its model runtime. Windows uses Microsoft WebView2. Closing the window leaves the bridge available for your apps. Open L-Bridge again to return to the same workspace. Use **Settings → Stop local bridge** when you want to quit.
+Save `L-Bridge.exe` on Windows x64 in a folder you plan to keep. Windows uses Microsoft WebView2. On macOS 13 or later, open `L-Bridge.dmg`, drag L-Bridge into Applications and eject the image. The same app supports Apple silicon and Intel. Check the [download](#verify-a-download) first.
 
-The first screen is an editable goal. **View sample** creates a read-only example. To work on your own project, use the plus beside Goals or **New goal**. Start with a test folder. If you already use L-Bridge, read [Recovery and updates](#recovery-and-updates) before opening a newer build.
+Open L-Bridge. A fresh profile starts in **Easy → Chat** with a dark theme. Closing the window leaves the bridge available for desktop clients. Use **Advanced → Settings → Stop local bridge** to quit the service. Open the app again to return. A browser view is available with `--browser`. Keep its private launch link to yourself.
 
-Use **Guide** in the top bar and pick a topic to jump straight to models, usage, dictation or Speak to Change. The same walkthrough is available in **Settings → Learning & help**.
+## Easy mode
+
+1. Choose **Connect agents**. Install and sign in to the relevant [Claude Code](https://code.claude.com/docs/en/setup) or [Codex](https://developers.openai.com/codex/cli/) command-line app. Choose **Check sign-in**. For a local-only chat, open **2 models → Local**, choose your server and select **Find models**. [Local setup](#other-local-models)
+2. Pick **Chat** for a question, **Work** for a draft or plan, or **Code** to discuss code. Use the model button to search. Choose **Only** for a single agent. A checkmark removes one of two selected agents. The provider’s default is available without a model check. **Check models** asks the installed tools for their supported options. This can contact your provider without sending the draft.
+3. Type a prompt, click **Dictate** or select **+ → Open text**. You can drop one UTF-8 document directly into the composer. Review what you’re about to share. Press Enter to send. Shift+Enter inserts a line break. Stop cancels remaining work, including pending reviews. A provider may already have processed a request.
+4. Read the draft and the checked answer side by side or stacked in a narrow window. If the first agent cannot answer, the second can respond independently. Each agent sees up to eight recent exchanges from its own history in this chat. The same local model must be selected for its history. Long context or drafts can be shortened.
+5. Use **Cue** to follow a chat and request a focused change. Select text in an answer in the Cue window. The passage appears above the input. Type or dictate what should change, inspect the selected text and send. Remove the selection to ask a general question. Use **Follow latest** to resume following. Opening Cue never sends a prompt.
+
+### Roles and subagents
+
+Select the line under the prompt to choose **Work together** or **Compare answers**. The first option sends a draft to the other agent for review. Choose **Swap roles** to reverse the order. Compare keeps the answers separate.
+
+Open **Roles**. **Agents choose** asks each agent to name its specialty as it answers. A reviewer can see the drafter’s reported role. If a model omits a role, L-Bridge shows the answer without inventing a title. **I’ll assign** lets you set each specialty yourself. The assigned role is a text instruction. It grants no tool permissions.
+
+**Subagents** are optional, extra L-Bridge requests. Choose one to check assumptions and two to add an edge-case check. Each receives only this prompt and returns brief notes to its own primary agent. Helpers use that agent’s requested model and effort at standard speed. Each provider can have up to two helpers for one send. The confirmation shows the total request count before any work starts. Expand the helper row for notes, progress, failures and token counts. Additional requests can increase costs. The counters cover helpers launched here. Private activity inside an external app is unavailable.
+
+### Thinking, speed and usage
+
+- **Uniform** pairs matching levels the selected tools report. Quick uses low, Balanced uses medium, Deep uses high, Extra deep uses extra high, and Maximum uses max. A model without effort controls uses its own settings. Choose **Individual** for different levels or options unique to one model. Auto uses the provider default.
+- **1×** opens speed controls. Check models, choose a compatible model and opt into Fast separately for each agent. Fast can use extra credits. It clears after one send and does not carry to Cue. Access depends on the installed CLI, organization, account and provider. A requested speed or model is never a guarantee.
+- **Top right** shows used plan percentages, with the shortest matching window preferred. The average uses unrounded readings with equal weight, rounded to the nearest whole percent. For example, 24.6% and 51.4% give 38%. Open Usage to see periods, timestamps, L-Bridge subagents and reported input/output tokens. If readings cover different periods, both periods appear. A missing or expired reading, or API billing in place of a subscription, leaves the average blank. [Set up plan readings](#models-and-usage)
+
+### Usage graphs
+
+Open **Usage** beside Code or in the Advanced sidebar. Choose **All agents**, **Claude**, **ChatGPT** or **Local**. The last 7, 30 or 90 days include today. **All time** includes the records you still have in this profile.
+
+- **Tokens** adds reported input and output, including L-Bridge subagents. It counts cache tokens once. A dash means the client supplied no count. Partial reporting leaves unavailable counts out of the total.
+- **Share %** shows each agent’s share of the reported tokens in that time interval. With one agent selected, the graph still compares that agent to all providers. In the table, **Share** compares each record to the token total at the top. Filtering the list by title or type leaves the comparison total unchanged.
+- **Activity** counts a prompt once even when both agents answer. Each managed project attempt counts once. Local project reviews include the latest 100 completed reviews per project in this session. Chats and projects count when created or used during the selected period. Filtering by agent requires a matching entry.
+- **Plan usage** shows each provider’s current reading separately from your date and agent filters. Small trend lines appear after two or more readings in a limit window. They start fresh when the bridge service restarts. The rounded average is a quick comparison. Each provider enforces its own plan.
+
+Point to a bar or select it with the arrow keys. Home and End jump to either end. Dates use your computer’s local time and the start of each request. Longer periods group several days per bar. Search the breakdown or sort by token count. Open any title to return to the original work. Demo goals, deleted records and private desktop conversations are excluded. The totals describe retained L-Bridge activity and may differ from a provider’s bill.
+
+### Settings, history and deletion
+
+The gear opens **Easy settings**. Choose your theme, text size and motion preferences, a starting task, whether to compare by default, the Enter key behavior and token visibility. If Enter adds a line, use Command+Enter or Ctrl+Enter to send.
+
+Open **Chats and projects** to search saved titles, resume a conversation or delete a record. Confirm the exact title. Deleting a project removes the L-Bridge record and in-memory crops for that goal. Its actual folder, private backups and external exports remain. Deleting a chat removes its local history. Provider retention is separate. Easy history is limited to 200 conversations, 100 prompts per conversation and 16 MiB for the profile. Copy important answers before deleting a chat.
+
+## Advanced projects
+
+Switch to **Advanced** for goals, project files, desktop clients and approved tool access. A new goal can use agent-chosen roles or assignments you type for Claude and ChatGPT. **View sample** opens a read-only example. **Use a project** from Work or Code and **Project** under a reply copy text into an editable, read-only goal proposal. Review it before creating. Creation alone starts no agent.
+
+Use **Guide** in the top bar to look up models, usage, dictation and Cue. See **Settings → Learning & help** for the walkthrough.
+
 
 ### Appearance
 
@@ -15,7 +61,7 @@ Choose **System**, **Light** or **Dark** just below the L-Bridge logo. The same 
 - **System** follows the light or dark preference reported by your device. A change takes effect while the app is open. Choose **Light** or **Dark** to override it.
 - **Text size** offers Standard, Large and Extra large. Adjust this independently from the window size.
 - **Reduce motion** turns off transitions. If your device already requests less motion, L-Bridge honors it automatically.
-- **Reset appearance** restores System, Standard text and the device motion preference. It leaves goals, accounts and permissions alone.
+- **Reset appearance** restores Dark, Standard text and the device motion preference. It leaves goals, accounts and permissions alone.
 
 Use Tab to reach the theme choices and the arrow keys to switch. Edits take effect immediately. Other windows using this profile pick them up on refresh. If a change cannot be saved, L-Bridge restores the last saved choice and shows a message.
 
@@ -65,13 +111,13 @@ In **Team & tools**, install [Claude Code](https://code.claude.com/docs/en/setup
 
 Choose **Sign in** for each installed CLI, complete the provider's own flow, then **Check connections**. macOS delegates browser sign-in to the CLI. Windows opens a setup window. Terminal login is also available with `claude auth login` or `codex login`. Desktop sign-in may be independent. The check runs each CLI's version and sign-in status commands. It does not validate an API key, account quota, model access or billing.
 
-If an executable is missing, expand **Advanced agent settings**, enter a trusted full executable path and save. Finder may have a smaller search path than Terminal. Choose optional models separately in **Models & usage**. Save runner changes before checking or granting key access.
+If an executable is missing, expand **Advanced agent settings**, enter a trusted full executable path and save. Finder may have a smaller search path than Terminal. Choose optional models separately in **Models & limits**. Save runner changes before checking or granting key access.
 
 **Start Team** starts new Claude Code and Codex processes. Each turn gets the goal, summary, tasks and recent directions. Runners use scoped bridge tools and temporary working folders. The bridge enforces the selected goal's permissions. Desktop chat controls remain separate. You can **Stop Team**, add a direction and **Continue task** later. If a provider fails, inspect the latest runner activity and the connection before continuing. Saved state survives restart. Interrupted work does not restart automatically.
 
 ### Models and usage
 
-Open **Models & usage**. Pick **Claude** and **ChatGPT** separately, then **Save models**. The next managed run uses those choices with Claude Code and Codex. **Runner default** removes that override. Choose **Custom model ID** for a model your provider supports, including dated versions. Available models depend on the CLI, account and plan. Stop a managed team before changing choices. If another window saved first, **Reload saved** and review both selections.
+Open **Models & limits**. Pick **Claude** and **ChatGPT** separately, then **Save models**. The next managed run uses those choices with Claude Code and Codex. **Runner default** removes that override. Choose **Custom model ID** for a model your provider supports, including dated versions. Available models depend on the CLI, account and plan. Stop a managed team before changing choices. If another window saved first, **Reload saved** and review both selections.
 
 Open a provider's model control on the goal to jump to its settings. The models in the official desktop apps are selected in those apps. A desktop starter cannot change them. Local review has its own picker.
 
@@ -95,7 +141,7 @@ No Claude or Codex account is required. Create a live goal, then choose **Ask lo
 
 ### Offline Mac edition
 
-In **L-Bridge-Offline-macOS-arm64.zip**, select **Built in · This Mac**. Edit the text and choose **Ask model**. This runs Qwen3 0.6B locally for one short review. The question can contain up to 6,500 UTF-8 bytes. The model is small, so check its suggestions carefully. It cannot inspect files, use tools, send messages or run the project.
+The compact Mac download supports local servers. For an embedded model, [build the optional offline edition](../TESTING.md#build-from-a-reviewed-commit) on Apple silicon with macOS 13.3 or later. In a project, select **Built in · This Mac**. Edit the text and choose **Ask model**. This runs Qwen3 0.6B locally for one short review. The question can contain up to 6,500 UTF-8 bytes. The model is small, so check its suggestions carefully. It cannot inspect files, use tools, send messages or run the project.
 
 L-Bridge verifies the bundled files before each request. The model loads on demand, uses a private Unix socket and stops after the answer, cancellation or normal shutdown. There is no extra TCP listener. If verification fails, reopen a trusted copy of the offline app. No fallback provider receives your text. The standard Mac and Windows downloads contain no weights. Stop the local bridge in Settings before switching Mac editions because they share the candidate profile.
 
@@ -119,13 +165,13 @@ Inspect the preview. **Add to draft** appends it to the current goal's unsent di
 
 ## Dictation
 
-Choose **Dictate** under the instructions, conversation, local review or SPC prompt. Allow microphone access when asked. Speak in English while **Listening** is shown. Choose **Finish** to insert the transcript at the cursor or replace selected text. If you typed during capture, it appends to your new draft. Check names, code and punctuation before sending. Capture stops at 90 seconds.
+Choose **Dictate** under the instructions, conversation, local review or Cue prompt. Allow microphone access when asked. Speak in English while **Listening** is shown. Choose **Finish** to insert the transcript at the cursor or replace selected text. If you typed during capture, it appends to your new draft. Check names, code and punctuation before sending. Capture stops at 90 seconds.
 
 **Cancel** or Escape discards the recording. On a denied request, check microphone privacy settings or type. Moving to another app page, hiding the document or closing the window stops capture. Audio is processed locally using bundled Vosk speech recognition. No speech account is needed.
 
 ## Speak to Change
 
-1. Open a live goal. Click **SPC · Speak to Change**. The compact desktop window stays in front while you work. In browser mode a popup or an in-window view appears. Use the close control to return. Closing SPC leaves your existing goal and team running.
+1. Open a live goal. Click **Cue · Speak to Change**. The compact desktop window stays in front while you work. In browser mode a popup or an in-window view appears. Use the close control to return. Closing SPC leaves your existing goal and team running.
 2. **Work** follows recent agent messages and artifacts. The activity line continues updating as you read. Pick a message, task, summary or goal from the list, or choose **Files** to open UTF-8 text inside the goal folder. File previews are limited to 512 KiB. Hidden paths and symbolic links are excluded. Select a passage with the mouse or Shift and the arrow keys. The label shows the source and line. Attaching a selection pauses automatic following. Choose **Follow latest** to return.
 3. For a visual change, open **Screen**. Open or paste a PNG, JPEG or WebP screenshot up to 16 MB. Where available, **Share a window** uses the system picker. The native Mac picker requires macOS 14 or later. Windows support depends on WebView2. Only the local preview updates. No screen audio is requested. Click or drag to freeze and mark a detail. With keyboard focus on the image, use arrows to move the box, Shift with arrows to resize it and Enter to attach it. Escape stops a live preview. Close the preview to discard it.
 4. Check any attached text and crop. Use the adjacent remove buttons to clear them. Type or dictate a direction. To include an image, confirm the exact crop displayed. Select **Send** or press ⌘ Enter or Ctrl Enter. If a file changed, **Refresh** and reselect the passage. Your draft remains available.
@@ -145,7 +191,9 @@ Use **Team & tools → Add MCP server** for a trusted local stdio server. For Ro
 
 Agents use one shared connection and take an exclusive lease while editing. Receipts let the other agent review results. If an edit is interrupted, inspect the external app, stop the team and use **Reviewed · reconnect** only after checking the outcome. A connection retry must never repeat an uncertain edit.
 
-## Recovery and updates
+## Upgrading
+
+### Recovery and updates
 
 Version 0.5.0 uses the **same stable profile as v0.4.2**. Find it under **Settings → Local data**. Defaults are `%APPDATA%\L-Bridge` on Windows, `~/Library/Application Support/L-Bridge` on Mac and `$XDG_CONFIG_HOME/L-Bridge` or `~/.config/L-Bridge` on Linux. `LBRIDGE_HOME` and `--data-dir` can select another folder.
 
@@ -153,15 +201,15 @@ The default service listens on loopback port 48471. It can choose a free port wh
 
 ### Verify a download
 
-Use the **same release** for the app and `SHA256SUMS.txt`. Match the exact file name and all 64 characters. For the standalone Windows EXE, run `Get-FileHash -Algorithm SHA256 .\L-Bridge.exe` in PowerShell. On Mac, use `shasum -a 256 L-Bridge-macOS-universal.zip`, replacing the file name if you chose the offline edition. For a complete download set, `shasum -a 256 -c SHA256SUMS.txt` checks all the files.
+Use the **same release** for the app and `SHA256SUMS.txt`. Match the exact file name and all 64 characters. For the standalone Windows EXE, run `Get-FileHash -Algorithm SHA256 .\L-Bridge.exe` in PowerShell. On Mac, use `shasum -a 256 L-Bridge.dmg`. For a complete download set, `shasum -a 256 -c SHA256SUMS.txt` checks all the files.
 
-A matching checksum verifies the bytes against the selected manifest. It does not identify a trusted publisher. The EXE is unsigned. The Mac apps are ad-hoc signed and have no Developer ID or notarization. Keep system protections enabled. If your system blocks the download, use a reviewed local build or wait for a signed distribution.
+A checksum verifies the bytes against the selected manifest. Check the source of the download separately. The EXE is unsigned. The Mac app is ad-hoc signed and lacks Developer ID signing and notarization. Keep system protections enabled. If your system blocks the download, use a reviewed local build or wait for a signed distribution.
 
 ### Upgrade from v0.4.2
 
 1. Finish active work. Record the **Local data** path. Quit connected apps and stop the old bridge using Settings or `Stop L-Bridge.cmd`. Closing its window or browser tab leaves the service running.
 2. Save a private copy of the entire stopped profile, the previous program and any workspaces outside the profile. A profile contains absolute paths. Trying a copied profile can still change your original projects. Use a new test folder for experiments.
-3. After verifying the download, keep the new program in a permanent folder. On Windows, open `L-Bridge.exe`. On Mac, extract the archive and move `L-Bridge.app` into Applications. Install only one Mac edition at that location. Both use the same profile.
+3. After verifying the download, keep the new program in a permanent folder. On Windows, open `L-Bridge.exe`. On Mac, open `L-Bridge.dmg`, drag L-Bridge to Applications and eject the image.
 4. Check a saved goal, its project path and access choices before continuing. If you moved the program, check **Connections** and update any old host registrations. Replace any separately installed plugin copies as well. Each plugin has its own executable.
 5. Keep the backup until you have verified your projects. Interrupted teams require review before you choose **Continue task**.
 
@@ -194,9 +242,9 @@ test -f "$profile_dir/state.json" && "/Applications/L-Bridge.app/Contents/MacOS/
 
 ### Windows update helper
 
-`Update L-Bridge.cmd` and the update button check the newest stable GitHub release. They update the standalone EXE only. Close connected apps before updating to release their file handles. The helper in **v0.4.2** checks the GitHub SHA-256 digest for `L-Bridge.exe` and keeps the prior executable and a `state.before-update.json` copy if main state exists. It does **not** automatically restore that snapshot.
+In Advanced, the **Settings** update button checks the newest stable GitHub release. It updates the standalone EXE only. Close connected apps before updating to release their file handles. The helper in **v0.4.2** checks the GitHub SHA-256 digest for `L-Bridge.exe` and keeps the prior executable and a `state.before-update.json` copy if main state exists. It does **not** automatically restore that snapshot.
 
-The **0.5.0 helper** also requires GitHub’s digest for `SHA256SUMS.txt` and one matching EXE line. It checks the running installation, refuses active work and verifies the replacement service before opening a window. A failed readiness check triggers a recovery attempt for both the program and state. Keep any files marked `.previous-`, `.before-` or `.failed-` until recovery is complete. If ownership changes or a file is locked, read the update window and use manual recovery.
+The **0.5.0 helper** also requires GitHub’s digest for `SHA256SUMS.txt` and one matching EXE line. It checks the running installation, refuses active work and verifies the replacement service before opening a window. A failed readiness check triggers a recovery attempt for the program, project snapshots, chat history and display preferences. Keep any files marked `.previous-`, `.before-` or `.failed-` until recovery is complete. If ownership changes or a file is locked, read the update window and use manual recovery.
 
 ### Roll back safely
 

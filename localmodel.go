@@ -176,6 +176,40 @@ func (app *App) localModel(r *http.Request, a M) (any, error) {
 	if !allowed {
 		return nil, errors.New("select a live goal before requesting a review")
 	}
+	started := now()
+	result, err := client.answer(ctx, provider, model, prompt, "You are a local reviewer. Reply concisely in plain text. Give actionable feedback on the provided material only. You have no tools or files. Do not claim to execute actions.")
+	if err != nil {
+		return nil, err
+	}
+	if rt.providers.containsKey(result.text) || containsValue(result.text, app.endpoint.Token) {
+		return nil, errors.New("no shareable answer. Try a different model or shorter question")
+	}
+	in, out, ok := result.counts()
+	rt.countReview(g.ID, started, usageItem{Provider: provider, Reported: ok, Input: in, Output: out})
+	return M{"reply": clip(result.text, 7500), "truncated": len(result.text) > 7500 || result.truncated}, nil
+}
+
+type localAnswer struct {
+	text      string
+	truncated bool
+	usage     *struct {
+		Input  *int `json:"prompt_tokens"`
+		Output *int `json:"completion_tokens"`
+	}
+}
+
+func (r *localAnswer) counts() (int, int, bool) {
+	u := r.usage
+	if u == nil || u.Input == nil || u.Output == nil || *u.Input < 0 || *u.Output < 0 || *u.Input > 100000000 || *u.Output > 100000000 {
+		return 0, 0, false
+	}
+	return *u.Input, *u.Output, true
+}
+
+// Both workflows validate the listing and use the same tool-free text endpoint.
+// The caller supplies exactly the context described by the chosen workflow.
+func (client *modelClient) answer(ctx context.Context, provider, model, prompt, instruction string) (*localAnswer, error) {
+	var err error
 	if provider == "ollama" {
 		// A local tag can also be an embedding model. Check the selected
 		// model without sending the question or fetching every model manifest.
@@ -191,13 +225,15 @@ func (app *App) localModel(r *http.Request, a M) (any, error) {
 			return nil, errors.New("choose a locally installed Ollama chat model that supports text generation")
 		}
 	}
-	// The editable prompt is the whole task payload. Never append file paths,
-	// transcripts, tool schemas, hidden history or account details.
 	body := M{"model": model, "stream": false, "temperature": 0, "max_tokens": 1024, "messages": []M{
-		{"role": "system", "content": "You are a local reviewer. Reply concisely in plain text. Give actionable feedback on the provided material only. You have no tools or files. Do not claim to execute actions."},
+		{"role": "system", "content": instruction},
 		{"role": "user", "content": prompt},
 	}}
 	var result struct {
+		Usage *struct {
+			Input  *int `json:"prompt_tokens"`
+			Output *int `json:"completion_tokens"`
+		}
 		Choices []struct {
 			Message struct{ Content string }
 			Finish  string `json:"finish_reason"`
@@ -221,8 +257,8 @@ func (app *App) localModel(r *http.Request, a M) (any, error) {
 	if _, final, found := strings.Cut(content, "</think>"); found {
 		content = strings.TrimSpace(final)
 	}
-	if content == "" || strings.Contains(content, "<think>") || rt.providers.containsKey(content) || containsValue(content, app.endpoint.Token) {
+	if content == "" || strings.Contains(content, "<think>") {
 		return nil, errors.New("no shareable answer. Try a different model or shorter question")
 	}
-	return M{"reply": clip(content, 7500), "truncated": len(content) > 7500 || result.Choices[0].Finish == "length"}, nil
+	return &localAnswer{content, result.Choices[0].Finish == "length", result.Usage}, nil
 }

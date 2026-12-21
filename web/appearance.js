@@ -7,7 +7,7 @@ const appearance = (() => {
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const choices = { system: 'System', light: 'Light', dark: 'Dark' };
   const sizes = { standard: 'Standard', large: 'Large', larger: 'Extra large' };
-  const defaults = { theme: 'system', text_size: 'standard', reduce_motion: false };
+  const defaults = { theme: 'dark', text_size: 'standard', reduce_motion: false };
   let saved = {
     theme: root.dataset.appearance,
     text_size: root.dataset.textSize,
@@ -148,6 +148,7 @@ const appearance = (() => {
     if (target.closest('#reset-appearance')) update(defaults);
   });
   return {
+    get failed() { return failed; },
     get revision() {
       return revision;
     },
@@ -159,6 +160,7 @@ const appearance = (() => {
         apply();
       }
     },
+    update,
     shortcuts,
     panel,
   };

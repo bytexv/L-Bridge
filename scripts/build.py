@@ -12,6 +12,9 @@ offline.go offline_test.go scripts/offline.json docs/GUIDE.md docs/banner.svg do
 scripts/build.py scripts/build_mac.py scripts/resources.go scripts/verify_release.py scripts/connection_integration.py scripts/input_test.js
 scripts/integration.py scripts/restart_integration.py scripts/profile_integration.py scripts/team_integration.py
 scripts/update_test.ps1 scripts/gui_smoke.py scripts/entry_smoke.py scripts/picker_smoke.py scripts/cli_smoke.py scripts/build_test.py
+docs/.nojekyll docs/index.html docs/site.css docs/site.js docs/icon.svg docs/team.png docs/cue.png docs/local.png docs/usage.png
+scripts/compact.py scripts/site_smoke.py scripts/usage_smoke.py
+TERMS.md roles.go report.go report_test.go web/usage.js web/usage.css easy.go easy_catalog.go easy_test.go web/easy.css web/easy.js scripts/easy_smoke.py
 web/app.js web/appearance.js web/connections.js web/fonts.css web/help.js web/icon.svg
 web/index.html web/inputs.js web/localmodel.js web/style.css web/team.js
 window.go window_darwin.go window_darwin.m window_other.go window_windows.go
@@ -251,12 +254,15 @@ def build(ROOT, OUT, commit, stamp):
         shutil.copy2(ROOT / "README.md", release / "README.md")
         shutil.copy2(ROOT / "TESTING.md", release / "TESTING.md")
         shutil.copy2(ROOT / "PRIVACY.md", release / "PRIVACY.md")
+        shutil.copy2(ROOT / "TERMS.md", release / "TERMS.md")
         shutil.copytree(ROOT / "docs", release / "docs")
         profile = "L-Bridge RC" if "-rc." in APP_VERSION else "L-Bridge"
         start_text = f"""L-BRIDGE {APP_VERSION} / DESKTOP
 
 Keep L-Bridge.exe in a permanent folder. Double-click for its own desktop window.
-Choose Connect my apps, review the selection and click Connect & open.
+Start in Easy > Chat. Choose Connect agents for CLI sign-in or select Local
+in the model list. Set roles, thinking effort and speed before sending.
+For desktop apps, go to Advanced > Connect my apps. Confirm Connect & open.
 If an app was already running, save your work, quit it fully, then reopen it.
 Enable L-Bridge if asked and start a local chat. No API key is needed for setup.
 Use Connections to check responses, remove an entry or see manual instructions.
@@ -267,14 +273,14 @@ See docs/GUIDE.md for recovery. Update installed plugins separately. Each
 includes its own copy of the executable. If Codex still uses L-Bridge RC,
 open the stable app with the same --data-dir and reconnect from that window.
 
-Choose System, Light or Dark in the sidebar or Settings. Models & usage
+Choose System, Light or Dark in the sidebar or Settings. Models & limits
 lets you select each managed model and check reported limits and tokens.
 Dictate works offline in English. Review the draft before sending.
-Open SPC - Speak to Change on a goal to watch work, select text or mark
+Open Cue - Speak to Change on a goal to watch work, select text or mark
 a screenshot. Sharing a crop requires confirmation. See docs/GUIDE.md.
 
 Create a goal
-1. Choose New goal. Type your instructions, choose Open text or drop one UTF-8
+1. In Advanced, choose New goal. Type your instructions, choose Open text or drop one UTF-8
    file up to 32,000 bytes. Review the draft for private information.
 2. Use Browse or paste a full folder path if the drop leaves out its location.
 3. Check the goal's permissions before creating it. Choose how to continue.

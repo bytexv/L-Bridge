@@ -146,6 +146,7 @@ def exercise(pw, options, root):
         page = ctx.new_page()
         page.set_default_timeout(7000)
         page.goto(ep["url"] + "/#token=" + ep["token"])
+        page.locator("[data-interface=advanced]").click()
         expect(page.locator("#prompt")).to_be_visible()
         page.wait_for_function("document.querySelector('#service-status')?.innerText.includes('running')")
         assert "#" not in page.url
@@ -165,7 +166,9 @@ def check_studio(page, api, workspace, capture, options):
     page.locator(".quick-guide").click()
     topic = page.locator("#guide-topic")
     expect(topic).to_be_focused()
-    topic.select_option(label="Models & usage")
+    topic.select_option(label="Usage graphs")
+    expect(page.locator(".guide-body")).to_contain_text("token share")
+    topic.select_option(label="Models & limits")
     expect(page.locator(".guide-takeaway")).to_contain_text("Refresh from Codex")
     page.locator("#guide-next").click()
     expect(page.locator(".guide-body")).to_contain_text("Dictate")

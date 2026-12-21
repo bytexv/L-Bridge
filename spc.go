@@ -21,8 +21,9 @@ import (
 // The floating client attaches to the same running profile. It cannot create,
 // restart, upgrade or silently choose a different bridge.
 func openSteeringWindow(dir string) error {
-	if _, err := hex.DecodeString(spcGoal); len(spcGoal) != 12 || err != nil {
-		return errors.New("choose a goal in L-Bridge first")
+	key := strings.TrimPrefix(spcGoal, "ask-")
+	if _, err := hex.DecodeString(key); err != nil || (key == spcGoal && len(key) != 12) || (key != spcGoal && len(key) != 32) {
+		return errors.New("choose a chat or project in L-Bridge first")
 	}
 	e, err := loadEndpoint(dir)
 	if err != nil {

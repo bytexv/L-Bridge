@@ -332,8 +332,8 @@ func TestAppearanceProfileAndInitialPaint(t *testing.T) {
 	}
 	unchanged := s.changed
 	original := request("GET", "/", "", false, 200)
-	if !strings.Contains(original, `data-appearance="system"`) || !strings.Contains(original, `content="light dark"`) {
-		t.Fatal("missing system appearance before launch")
+	if !strings.Contains(original, `data-appearance="dark"`) || !strings.Contains(original, `content="dark"`) {
+		t.Fatal("missing dark appearance before launch")
 	}
 	request("POST", "/api/appearance", `{"theme":"dark"}`, false, 401)
 	request("GET", "/api/appearance", "", true, 400)
@@ -373,7 +373,7 @@ func TestAppearanceProfileAndInitialPaint(t *testing.T) {
 	if b := request("HEAD", "/", "", false, 200); b != "" {
 		t.Fatal("HEAD returned a body")
 	}
-	request("POST", "/api/appearance", `{"theme":"system","text_size":"standard","reduce_motion":false}`, true, 200)
+	request("POST", "/api/appearance", `{"theme":"dark","text_size":"standard","reduce_motion":false}`, true, 200)
 	if got := request("GET", "/", "", false, 200); got != original {
 		t.Fatal("reset did not restore all display defaults")
 	}
@@ -391,7 +391,7 @@ func TestAppearanceCorruptionAndSaveFailure(t *testing.T) {
 			t.Fatal(err)
 		}
 		s, err := newStore(dir)
-		if err != nil || s.appearance != (Appearance{Theme: "system", TextSize: "standard"}) {
+		if err != nil || s.appearance != (Appearance{Theme: "dark", TextSize: "standard"}) {
 			t.Fatal("invalid settings must not prevent a clean launch", err)
 		}
 	}
@@ -405,7 +405,7 @@ func TestAppearanceCorruptionAndSaveFailure(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = s.updateAppearance(M{"theme": "dark"}); err == nil || s.appearance.Theme != "system" {
+	if _, err = s.updateAppearance(M{"theme": "light"}); err == nil || s.appearance.Theme != "dark" {
 		t.Fatal("unsaved choice was accepted")
 	}
 }

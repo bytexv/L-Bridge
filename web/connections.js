@@ -174,6 +174,6 @@ function connections() {
       <p>${g && !g.demo ? 'Paste this starter into each connected chat, review it and send it yourself. Each app controls its own turns and approvals.' : 'Create a goal or select one in the sidebar. The demo cannot accept work.'}</p>
       ${g && !g.demo ? `<details><summary>Review starter</summary><p>${esc(starter())}</p></details><button class="btn dark" data-action="prompt">${icon('copy')}Copy host starter</button>` : '<button class="btn dark" data-action="new">Create goal</button>'}
     </section>
-    ${state.platform === 'windows' ? '<section class="settings-block"><h3>Using Windows plugins instead?</h3><p>Install L-Bridge-Claude-Windows.mcpb in Claude Desktop or use the bundled OpenAI local plugin source if your account supports it. Use one setup per host. Replace both plugins when upgrading and fully restart both hosts.</p></section>' : ''}
+    ${state.platform === 'windows' ? '<section class="settings-block"><h3>Moving from a Windows plugin?</h3><p>Older plugins include a separate EXE. Keep a backup, remove the old connection in its host and use Connect my apps with this EXE. Fully quit and reopen the host. Use one connection per host.</p></section>' : ''}
     <section class="settings-block"><h3>Need L-Bridge to start the work?</h3><p>Start Team runs local command-line agents. Your desktop chats stay separate. Both workflows can send task context to model providers.</p><button class="btn" data-page="runners">Set up CLI runs →</button></section>`;
 }

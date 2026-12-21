@@ -48,9 +48,10 @@ const avatar = (a, cls = '') =>
 const name = (a) => ({ claude: 'Claude', chatgpt: 'Codex', you: 'You', system: 'L-Bridge' })[a] || a;
 const isDesktopWindow = typeof window.__lbridgeBootstrap === 'string';
 const floatingGoal=window.__lbridgeSPC || new URLSearchParams(location.hash.slice(1)).get('spc') || history.state?.spc || '';
+const easyFocus=/^ask-[0-9a-f]{32}$/.test(floatingGoal)?floatingGoal:'';
 let spcGoal=/^[0-9a-f]{12}$/.test(floatingGoal)?floatingGoal:'';
 delete window.__lbridgeSPC;
-if(spcGoal && window.opener)window.opener=null;
+if((spcGoal||easyFocus) && window.opener)window.opener=null;
 let token = window.__lbridgeBootstrap ||
   new URLSearchParams(location.hash.slice(1)).get('token') ||
   sessionStorage.getItem('lbridge-token') ||
@@ -58,14 +59,14 @@ let token = window.__lbridgeBootstrap ||
 delete window.__lbridgeBootstrap;
 if (token && !isDesktopWindow) {
   sessionStorage.setItem('lbridge-token', token);
-  history.replaceState(spcGoal?{spc:spcGoal}:null, '', location.pathname);
+  history.replaceState(floatingGoal?{spc:floatingGoal}:null, '', location.pathname);
 }
 let lastRequestError = '';
 let desktopReady = false;
 let sending = false;
 let state = { goals: [] },
   selected = spcGoal || localStorage.getItem('lbridge-selected') || '',
-  page = 'bridge',
+  page = !easyFocus && document.documentElement.dataset.mode === 'advanced' ? 'bridge' : 'easy',
   tab = 'conversation',
   raw = false,
   signature = '',
@@ -124,7 +125,7 @@ async function api(path, data, cancel) {
       : e.name === 'AbortError'
         ? 'Connection timed out. Saved progress is retained. Check the result before repeating an edit.'
         : e.message;
-    if (data !== undefined && !path.startsWith('spc/') && !['runner/models', 'runner/usage', 'runner/claude-meter', 'workspace-input', 'local-app', 'runner/setup', 'appearance', 'desktop-setup', 'desktop-window'].includes(path))
+    if (data !== undefined && !path.startsWith('spc/') && !path.startsWith('easy/') && !['delete-project', 'runner/models', 'runner/usage', 'runner/claude-meter', 'workspace-input', 'local-app', 'runner/setup', 'appearance', 'desktop-setup', 'desktop-window'].includes(path))
       lastRequestError = msg;
     throw Object.assign(Error(msg), { status: e.status });
   } finally {
@@ -261,7 +262,7 @@ function agentCard(g, a) {
   const runner = g.team?.agents[a];
   return `<div class="agent">${avatar(a)}<div class="agent-info">
     <h3>${a==='chatgpt'?'ChatGPT · Codex':name(a)}</h3>
-    <p>${esc(g.agents[a]?.role || 'No role assigned')}</p>
+    <p>${esc(g.agents[a]?.role || g.assigned_roles?.[a] || 'Agents choose their roles')}</p>
     <div class="agent-status"><span class="dot ${['Recently active', 'Running from L-Bridge'].includes(status) ? 'active' : ''}"></span>${esc(status)}</div>
     ${modelSummary(g,a)}
     ${runner?.message && g.team?.status === 'running' ? `<p class="turn-summary">${esc(runner.message)}</p>` : ''}
@@ -338,13 +339,16 @@ document.addEventListener('keydown', (event) => {
 function render(poll = false) {
   if(spcGoal){steering.render(current());return;}
   if (!poll) rememberEditor();
+  if (page !== 'usage' && !$('.easy-mode') && $('#usage-root')) usageUI.leave();
+  if (page === 'easy') { easyUI.render(); return; }
+  easyUI.leave();
   const oldCompose = $('#compose');
   const detailOpen = $('.run-details')?.open;
   const feed = $('.feed'),
     scroll = feed?.scrollTop || 0,
     atBottom = feed ? feed.scrollHeight - feed.scrollTop - feed.clientHeight < 35 : true;
   const g = current();
-  const layout = `<div class="shell"><aside class="sidebar"><div class="brand"><img src="/icon.svg" alt="" width="26" height="26">L-Bridge${state.version?.includes('-rc.') ? '<small>RC</small>' : ''}</div>${appearance.shortcuts()}<nav class="nav" aria-label="Main navigation"><button data-page="bridge" class="${page === 'bridge' ? 'active' : ''}">${icon('grid')}Workspace</button><button data-page="connections" class="${page === 'connections' ? 'active' : ''}">${icon('plug')}Connections</button><button data-page="runners" class="${page === 'runners' ? 'active' : ''}">${icon('bolt')}Team & tools</button><button data-page="models" class="${page === 'models' ? 'active' : ''}">${icon('model')}Models &amp; usage</button><button data-page="settings" class="${page === 'settings' ? 'active' : ''}">${icon('settings')}Settings</button></nav><div class="side-label">Goals<button data-action="new" aria-label="New goal">+</button></div><div class="goal-links">${
+  const layout = `<div class="shell"><aside class="sidebar"><div class="brand"><img src="/icon.svg" alt="" width="26" height="26">L-Bridge${state.version?.includes('-rc.') ? '<small>RC</small>' : ''}</div>${easyUI.switcher(false)}${appearance.shortcuts()}<nav class="nav" aria-label="Main navigation"><button data-page="bridge" class="${page === 'bridge' ? 'active' : ''}">${icon('grid')}Workspace</button><button data-page="connections" class="${page === 'connections' ? 'active' : ''}">${icon('plug')}Connections</button><button data-page="runners" class="${page === 'runners' ? 'active' : ''}">${icon('bolt')}Team & tools</button><button data-page="models" class="${page === 'models' ? 'active' : ''}">${icon('model')}Models &amp; limits</button><button data-page="usage" class="${page === 'usage' ? 'active' : ''}">${icon('signal')}Usage</button><button data-page="settings" class="${page === 'settings' ? 'active' : ''}">${icon('settings')}Settings</button></nav><div class="side-label">Goals<button data-action="new" aria-label="New goal">+</button></div><div class="goal-links">${
     [...state.goals]
       .reverse()
       .map(
@@ -352,7 +356,7 @@ function render(poll = false) {
           `<button class="goal-link ${selected === x.id ? 'active' : ''}" data-goal="${esc(x.id)}"><span class="dot ${esc(x.status)}"></span><span class="title">${esc(x.title)}</span></button>`,
       )
       .join('') || '<p class="empty-goals">No goals yet.</p>'
-  }</div><div class="side-bottom"><span class="dot active"></span> <span id="service-status">${state.version ? 'Local service running' : 'Connecting…'}</span><small>L-Bridge ${esc(state.version || '')}</small></div></aside><main class="main"><header class="topbar"><div class="breadcrumbs"><b>${page === 'connections' ? 'Connections' : page === 'runners' ? 'Team & tools' : page === 'settings' ? 'Settings' : page === 'models' ? 'Models & usage' : 'Workspace'}</b></div><div class="top-right"><button class="search" data-action="jump">${icon('search', 13)}Jump to a goal <span class="key">${navigator.platform.includes('Mac') ? '⌘' : 'Ctrl'} K</span></button>${helpEnabled ? '<button class="quick-guide" data-action="guide"><span aria-hidden="true">?</span> Guide</button>' : ''}${page === 'bridge' && !g ? '' : `<button class="btn" data-action="new">${icon('plus')} New goal</button>`}</div></header><div class="content" id="content" tabindex="-1">${lastRequestError ? `<div class="error-banner" role="alert">${esc(lastRequestError)}</div>` : ''}${page === 'bridge' ? (g ? goalPage(g) : welcome()) : page === 'connections' ? connections() : page === 'runners' ? runners() : page === 'models' ? modelsPage() : settings(g)}</div></main></div>`;
+  }</div><div class="side-bottom"><span class="dot active"></span> <span id="service-status">${state.version ? 'Local service running' : 'Connecting…'}</span><small>L-Bridge ${esc(state.version || '')}</small></div></aside><main class="main"><header class="topbar"><div class="breadcrumbs"><b>${page === 'connections' ? 'Connections' : page === 'runners' ? 'Team & tools' : page === 'settings' ? 'Settings' : page === 'usage' ? 'Usage' : page === 'models' ? 'Models & limits' : 'Workspace'}</b></div><div class="top-right">${easyUI.usageBadge()}<button class="search" data-action="jump">${icon('search', 13)}Jump to a goal <span class="key">${navigator.platform.includes('Mac') ? '⌘' : 'Ctrl'} K</span></button>${helpEnabled ? '<button class="quick-guide" data-action="guide"><span aria-hidden="true">?</span> Guide</button>' : ''}${page === 'bridge' && !g ? '' : `<button class="btn" data-action="new">${icon('plus')} New goal</button>`}</div></header><div class="content" id="content" tabindex="-1">${lastRequestError ? `<div class="error-banner" role="alert">${esc(lastRequestError)}</div>` : ''}${page === 'bridge' ? (g ? goalPage(g) : welcome()) : page === 'connections' ? connections() : page === 'runners' ? runners() : page === 'usage' ? '<div id="usage-root" data-preserve></div>' : page === 'models' ? modelsPage() : settings(g)}</div></main></div>`;
   const app = $('#app');
   const template = document.createElement('template');
   template.innerHTML = layout;
@@ -367,6 +371,7 @@ function render(poll = false) {
     if (candidate && JSON.stringify(candidate.dataset) === JSON.stringify(focused.dataset))
       candidate.focus({ preventScroll: true });
   }
+  if (page === 'usage') usageUI.refresh();
   syncModelControls();
   wireEditor($('.first-run #new-form'));
   mountDesktopSetup($('#desktop-setup'));
@@ -393,6 +398,19 @@ function wireEditor(form) {
     }
     pendingGoal = null;
   }
+  const mode=form.elements.role_mode;
+  if(mode){
+    mode.onchange=()=>{
+      const custom=mode.value==='assigned';
+      form.querySelector('.goal-roles').hidden=!custom;
+      for(const name of ['role_claude','role_chatgpt']){
+        const field=form.elements[name];
+        field.disabled=!custom;
+        field.required=custom;
+      }
+    };
+    mode.onchange();
+  }
 }
 function welcome() {
   return `<section class="first-run">
@@ -417,7 +435,7 @@ function welcome() {
 }
 
 function goalPage(g) {
-  return `${g.demo ? '<div class="demo-banner"><span>Sample goal · No models are connected.</span><button data-action="new">New goal</button></div>' : ''}<div class="page-heading"><div>${g.demo ? '' : `<div class="status-line"><span class="dot ${esc(g.status)}"></span> ${esc(status(g))}</div>`}<h1>${esc(g.title)}</h1><p class="subtext">${esc(g.prompt.length > 145 ? g.prompt.slice(0, 145) + '…' : g.prompt)}</p>${g.prompt.length > 145 ? `<details class="full-goal"><summary>Read full instructions</summary><p>${esc(g.prompt)}</p></details>` : ''}</div><div class="actions">${g.demo ? '' : `<button type="button" class="btn spc-open" data-open-spc>${icon('scope',17)}SPC · Speak to Change</button><button type="button" class="btn" data-action="local-model">Ask local model</button>`}<button class="btn" data-action="export">${icon('export')}Export</button>${g.status === 'completed' ? '<span class="note">Add a direction to reopen this goal.</span>' : !g.demo ? `<button class="btn team-start" data-action="${g.team?.status === 'running' ? 'team-stop' : g.team ? 'team-continue' : 'team-start'}">${icon(g.team?.status === 'running' ? 'pause' : 'play')}${g.team?.status === 'running' ? 'Stop Team' : g.team ? 'Continue task' : 'Start Team'}</button>${helpIcon('start')}${g.team?.status === 'running' ? '' : `<button class="btn" data-action="${g.status === 'active' ? 'pause' : 'resume'}">${icon(g.status === 'active' ? 'pause' : 'play')}${g.status === 'active' ? 'Pause' : 'Resume'}</button>`}` : ''}</div></div>${bridge(g)}${teamPanel(g)}<div class="body-grid"><section class="panel"><div class="panel-top"><div class="tabs" role="tablist" aria-label="Goal views">${[
+  return `${g.demo ? '<div class="demo-banner"><span>Sample goal · No models are connected.</span><button data-action="new">New goal</button></div>' : ''}<div class="page-heading"><div>${g.demo ? '' : `<div class="status-line"><span class="dot ${esc(g.status)}"></span> ${esc(status(g))}</div>`}<h1>${esc(g.title)}</h1><p class="subtext">${esc(g.prompt.length > 145 ? g.prompt.slice(0, 145) + '…' : g.prompt)}</p>${g.prompt.length > 145 ? `<details class="full-goal"><summary>Read full instructions</summary><p>${esc(g.prompt)}</p></details>` : ''}</div><div class="actions">${g.demo ? '' : `<button type="button" class="btn spc-open" data-open-spc>${icon('scope',17)}Cue · Speak to Change</button><button type="button" class="btn" data-action="local-model">Ask local model</button>`}<button class="btn" data-action="export">${icon('export')}Export</button>${g.status === 'completed' ? '<span class="note">Add a direction to reopen this goal.</span>' : !g.demo ? `<button class="btn team-start" data-action="${g.team?.status === 'running' ? 'team-stop' : g.team ? 'team-continue' : 'team-start'}">${icon(g.team?.status === 'running' ? 'pause' : 'play')}${g.team?.status === 'running' ? 'Stop Team' : g.team ? 'Continue task' : 'Start Team'}</button>${helpIcon('start')}${g.team?.status === 'running' ? '' : `<button class="btn" data-action="${g.status === 'active' ? 'pause' : 'resume'}">${icon(g.status === 'active' ? 'pause' : 'play')}${g.status === 'active' ? 'Pause' : 'Resume'}</button>`}` : ''}</div></div>${bridge(g)}${teamPanel(g)}<div class="body-grid"><section class="panel"><div class="panel-top"><div class="tabs" role="tablist" aria-label="Goal views">${[
     ['conversation', 'Conversation'],
     ['tasks', 'Task board'],
     ['artifacts', 'Artifacts'],
@@ -458,7 +476,7 @@ function artifacts(g) {
   return `<div class="artifact-list">${g.artifacts.length ? g.artifacts.map((a) => `<article class="artifact">${icon('file', 24)}<div><b>${esc(a.path)}</b><small>${formatBytes(a.bytes)} · ${esc(name(a.agent))} · ${esc(a.hash.slice(0, 12))}</small></div></article>`).join('') : `<div class="empty">${icon('folder', 35)}<h3>No artifacts yet</h3><p>Files saved with L-Bridge appear here with their author and version hash. Files made through host tools stay in the workspace.</p><button class="btn small" data-action="folder">Open workspace ${icon('arrow', 12)}</button></div>`}</div>`;
 }
 function settings(g) {
-  return `<div class="page-heading"><div><h1>Settings</h1><p class="subtext">Pick System, Light or Dark. Appearance changes save immediately.</p></div></div>${appearance.panel()}${learningSettings()}${g && !g.demo ? `<form class="settings-block" id="settings-form"><h3>${esc(g.title)}</h3><div class="settings-row"><span>Workspace access ${helpIcon('access')}</span><select name="mode" aria-label="Workspace access"><option value="read" ${g.mode === 'read' ? 'selected' : ''}>Read only</option><option value="files" ${g.mode === 'files' ? 'selected' : ''}>Read + write files</option><option value="commands" ${g.mode === 'commands' ? 'selected' : ''}>Files + commands</option></select></div><div class="settings-row"><span>Action allowance ${helpIcon('allowance')}</span><input type="number" name="limit" min="10" max="10000" value="${g.limit}" aria-label="Action allowance"></div><label class="help-setting"><span><b>Web research ${helpIcon('web')}</b><small>Enable live search and page fetching for this goal. Queries go to providers and websites. Changing this stops the current team; press Continue task.</small></span><input type="checkbox" name="web_access" ${g.web_access ? 'checked' : ''} aria-label="Web research"></label><label class="help-setting"><span><b>Auto switch ${helpIcon('auto-switch')}</b><small>In Start Team, if one runner fails, let the other take over this goal and unfinished tasks. Completion may have no second-agent review. Changing this stops the current team.</small></span><input type="checkbox" name="auto_switch" ${g.auto_switch ? 'checked' : ''} aria-label="Auto switch"></label><p>File tools stay within the selected workspace. Commands run with your operating-system user’s permissions; the workspace is their starting directory, not a sandbox.</p><button class="btn dark">Save workspace settings</button></form>` : '<div class="hint">Create or select a live goal to adjust its workspace access and allowance.</div>'}<section class="settings-block"><h3>Usage and limits</h3><button class="text-link" data-page="models">Choose models and view provider usage ${icon('arrow',13)}</button><p>Agents sync new messages using a cursor, exchange compact work in any language, and refer to files by path and hash. Readable summaries keep you in the loop. There’s no automatic model call to summarize the chat.</p><p>Provider limits and token counts are shown separately from the workspace action allowance. The default allowance is 120 bridge work actions per goal.</p></section><section class="settings-block"><h3>Updates</h3><p>${state.platform === 'windows' ? 'Back up your local data, stop active work and quit connected apps. This updates the Windows EXE. Update any bundled desktop plugins separately.</p><button class="btn" data-action="update-app">Check &amp; install update</button>' : 'Back up your local data and stop the bridge before replacing the app. Use Downloads and release notes to check for a new version.</p>'}<p><a href="https://github.com/bytexv/L-Bridge/releases" target="_blank" rel="noopener">Downloads and release notes ↗</a></p></section><section class="settings-block"><h3>Local data</h3><div class="folder">${esc(state.data_dir || 'Local application data')}</div><p>Goals and transcripts are stored here. Each goal may use its own folder for files. Model credentials are kept separate from goal data.</p><button class="btn" data-action="shutdown">Stop local bridge</button><p class="note"><b>Closing this window leaves L-Bridge running.</b> Use Stop local bridge to exit. ${state.platform === 'windows' ? 'If upgrading, use Restart L-Bridge.cmd from the new release folder.' : 'Reopen the application to restart it.'}</p></section>`;
+  return `<div class="page-heading"><div><h1>Settings</h1><p class="subtext">Pick System, Light or Dark. Appearance changes save immediately.</p></div></div>${appearance.panel()}${easyUI.preferencesLinks(g)}${learningSettings()}${g && !g.demo ? `<form class="settings-block" id="settings-form"><h3>${esc(g.title)}</h3><div class="settings-row"><span>Workspace access ${helpIcon('access')}</span><select name="mode" aria-label="Workspace access"><option value="read" ${g.mode === 'read' ? 'selected' : ''}>Read only</option><option value="files" ${g.mode === 'files' ? 'selected' : ''}>Read + write files</option><option value="commands" ${g.mode === 'commands' ? 'selected' : ''}>Files + commands</option></select></div><div class="settings-row"><span>Action allowance ${helpIcon('allowance')}</span><input type="number" name="limit" min="10" max="10000" value="${g.limit}" aria-label="Action allowance"></div><label class="help-setting"><span><b>Web research ${helpIcon('web')}</b><small>Enable live search and page fetching for this goal. Queries go to providers and websites. Changing this stops the current team; press Continue task.</small></span><input type="checkbox" name="web_access" ${g.web_access ? 'checked' : ''} aria-label="Web research"></label><label class="help-setting"><span><b>Auto switch ${helpIcon('auto-switch')}</b><small>In Start Team, if one runner fails, let the other take over this goal and unfinished tasks. Completion may have no second-agent review. Changing this stops the current team.</small></span><input type="checkbox" name="auto_switch" ${g.auto_switch ? 'checked' : ''} aria-label="Auto switch"></label><p>File tools stay within the selected workspace. Commands run with your operating-system user’s permissions; the workspace is their starting directory, not a sandbox.</p><button class="btn dark">Save workspace settings</button></form>` : '<div class="hint">Create or select a live goal to adjust its workspace access and allowance.</div>'}<section class="settings-block"><h3>Usage and limits</h3><button class="text-link" data-page="models">Choose models and view provider usage ${icon('arrow',13)}</button><p>Agents sync new messages using a cursor, exchange compact work in any language, and refer to files by path and hash. Readable summaries keep you in the loop. There’s no automatic model call to summarize the chat.</p><p>Provider limits and token counts are shown separately from the workspace action allowance. The default allowance is 120 bridge work actions per goal.</p></section><section class="settings-block"><h3>Updates</h3><p>${state.platform === 'windows' ? 'Back up your local data, stop active work and quit connected apps. This updates the Windows EXE. Reconnect desktop clients if you move the app.</p><button class="btn" data-action="update-app">Check &amp; install update</button>' : 'Back up your local data and stop the bridge before replacing the app. Use Downloads and release notes to check for a new version.</p>'}<p><a href="https://github.com/bytexv/L-Bridge/releases" target="_blank" rel="noopener">Downloads and release notes ↗</a></p></section><section class="settings-block"><h3>Local data</h3><div class="folder">${esc(state.data_dir || 'Local application data')}</div><p>Goals and transcripts are stored here. Each goal may use its own folder for files. Model credentials are kept separate from goal data.</p><button class="btn" data-action="shutdown">Stop local bridge</button><p class="note"><b>Closing this window leaves L-Bridge running.</b> Use Stop local bridge to exit. ${state.platform === 'windows' ? 'Open L-Bridge.exe again to restart it.' : 'Reopen the application to restart it.'}</p></section>`;
 }
 function showModal(html) {
   dictation.cancel();
@@ -491,6 +509,12 @@ function editor(inline) {
     <div class="field"><label for="limit">Action allowance ${helpIcon('allowance')}</label>
       <input id="limit" name="limit" type="number" value="120" min="10" max="10000" required><small>Pause at this many bridge actions.</small></div>
   </div>
+  <div class="field"><label for="role-mode">Team roles</label>
+   <select id="role-mode" name="role_mode"><option value="auto">Agents choose their roles</option><option value="assigned">I’ll assign roles</option></select></div>
+  <div class="goal-roles" hidden><div class="field-row">
+   <div class="field"><label for="role-claude">Claude’s role</label><input id="role-claude" name="role_claude" maxlength="120" placeholder="e.g. Designer" disabled></div>
+   <div class="field"><label for="role-chatgpt">ChatGPT’s role</label><input id="role-chatgpt" name="role_chatgpt" maxlength="120" placeholder="e.g. Engineer" disabled></div>
+  </div></div>
   <label class="help-setting"><span><b>Web research ${helpIcon('web')}</b><small>Allow live search. Providers and sites receive queries.</small></span><input type="checkbox" name="web_access" aria-label="Web research"></label>
   <label class="help-setting"><span><b>Auto switch ${helpIcon('auto-switch')}</b><small>Let one runner finish alone if the other fails. No peer review.</small></span><input type="checkbox" name="auto_switch" aria-label="Auto switch"></label>
   <div class="modal-actions">${inline ? '<span class="note">Creating a goal doesn’t start a run.</span>' : '<button type="button" class="btn" data-action="close">Cancel</button>'}<button class="btn dark">Create goal</button></div></form>`;
@@ -516,6 +540,7 @@ document.addEventListener('click', async (e) => {
   if (!b) return;
   try {
     if (b.dataset.page) {
+      if (modal.open) modal.close();
       lastRequestError = '';
       $('#toast').classList.remove('show');
       page = b.dataset.page;
@@ -544,7 +569,7 @@ document.addEventListener('click', async (e) => {
     const a = b.dataset.action,
       g = current();
     if (['team-start','team-continue'].includes(a) && modelEdits)
-      throw Error('Save or reload your choices under Models & usage before starting.');
+      throw Error('Save or reload your choices under Models & limits before starting.');
     switch (a) {
       case 'team-continue':
         await api('team/continue', { goal_id: g.id });
@@ -688,7 +713,7 @@ document.addEventListener('submit', async (e) => {
 document.addEventListener('keydown', (e) => {
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
     e.preventDefault();
-    if (!modal.open && !spcGoal) jump();
+    if (!modal.open && !spcGoal) { if (page === 'easy') easyUI.history(); else jump(); }
   }
   if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && e.target.id === 'compose') {
     e.preventDefault();
@@ -713,7 +738,7 @@ window.addEventListener('hashchange', () => {
   if (next) {
     token = next;
     sessionStorage.setItem('lbridge-token', token);
-    history.replaceState(spcGoal?{spc:spcGoal}:null, '', location.pathname);
+    history.replaceState(floatingGoal?{spc:floatingGoal}:null, '', location.pathname);
     refresh(true);
   }
 });
@@ -721,4 +746,4 @@ render();
 refresh();
 setInterval(() => {
   if (!document.hidden) refresh();
-}, spcGoal?1250:2500);
+}, (spcGoal||easyFocus)?1250:2500);

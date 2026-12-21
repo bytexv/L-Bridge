@@ -9,7 +9,7 @@ Use Go 1.26.12, Python 3.11 or later, Node 22 and PowerShell 7. Windows PowerShe
 ```sh
 go vet ./...
 go test -race -count=1 ./...
-for file in web/*.js; do node --check "$file" || exit 1; done
+for file in web/*.js docs/site.js scripts/voice-worker.js; do node --check "$file" || exit 1; done
 node --test scripts/input_test.js
 python3 scripts/build_test.py
 pwsh -NoProfile -File scripts/update_test.ps1
@@ -33,11 +33,19 @@ A plain source checkout can run Go tests without a speech download. For a develo
 With the packaged executable, Playwright, Chrome and its WebKit browser installed, exercise both views on macOS.
 
 ```sh
+python3 scripts/easy_smoke.py "$binary" --browser chrome --screenshots /tmp/bridge-easy
+python3 scripts/easy_smoke.py "$binary" --browser webkit
+python3 scripts/usage_smoke.py "$binary" --browser chrome --screenshots /tmp/bridge-usage
+python3 scripts/usage_smoke.py "$binary" --browser webkit
+python3 scripts/site_smoke.py --browser chrome --screenshots /tmp/bridge-site
+python3 scripts/site_smoke.py --browser webkit
 python3 scripts/studio_smoke.py "$binary" --browser chrome --screenshots /tmp/bridge-studio
 python3 scripts/studio_smoke.py "$binary" --browser webkit
 ```
 
 Use `--axe /path/to/axe.min.js` for accessibility checks. Add `--audio clip.f32` for a synthetic 16 kHz mono little-endian float32 recording containing the English words “button” and “page”. The harness replaces the audio device with an in-memory stream. No hardware capture is required. It exercises the two model controls, distinct provider readings, cancellation, temporary Claude meter, text scopes, stale files, image review, revocation and narrow layouts. Use the official CLI smoke separately to check actual argument handling with synthetic loopback responses.
+
+The Easy test uses disposable model programs to exercise effort, speed, self-selected and assigned roles, bounded helpers, retries, Cue, draft retention, cancellation and deletion. Add `--local-fixtures` with ports 11434, 1234 and 8080 free to test the three local servers without sending credentials. Use `--builtin` separately on the optional offline build. Usage seeds multi-day chat and project history, duplicate attempts and test plan readings. It checks totals, share, time ranges, search focus across updates, keyboard navigation, large data lists, both themes and resizing. The website test uses an isolated project path. Pass `--live` after deployment to verify the public copy and its links. All four scripts accept `--axe /path/to/axe.min.js`.
 
 For manual acceptance, use a test microphone and a non-sensitive sample window. Deny, cancel and retry both permission prompts. Check that closing a preview stops capture, the microphone ends after Finish, no transcript is sent automatically and only the selected crop is offered to the team. Compare account windows after a refresh with the provider's signed-in dashboard. Run the previous and new builds through `scripts/restart_integration.py` on disposable profiles only.
 
@@ -77,6 +85,8 @@ The source ZIP is an allowlisted snapshot without Git metadata. To run the relea
 ```sh
 python3 scripts/build.py /path/to/new-windows-output
 python3 scripts/build_mac.py /path/to/new-mac-output --universal
+python3 scripts/compact.py /path/to/downloads --windows /path/to/new-windows-output --mac /path/to/new-mac-output
+python3 scripts/compact.py /path/to/downloads
 ```
 
 Both package builders verify the exact Vosk Browser and English model SHA-256 values in `scripts/speech.py`. For offline packaging set `LBRIDGE_SPEECH_ASSETS` to a directory with the two original archives named `vosk-browser-0.0.8.tgz` and `vosk-model-small-en-us-0.15.zip`. Release apps contain the generated resources. The source ZIP contains the reproducible recipe.
@@ -87,11 +97,13 @@ For the optional offline edition, place the exact files listed in `scripts/offli
 
 Verify each SHA-256 manifest from its own directory. On Mac, use `shasum -a 256 -c SHA256SUMS.txt`. Inspect the extracted signature with `codesign --verify --deep --strict 'L-Bridge.app'`. Run `xcrun vtool -show-build 'L-Bridge.app/Contents/MacOS/L-Bridge'` to check the minimum OS target. Expect 13.0 for the standard package and 13.3 for the offline package. The builder also checks every bundled model runtime binary. The Mac executable prints its semantic version and source commit with `--version`. The dashboard and authenticated health endpoint also report the build.
 
-For a complete local stable set, place just the eight intended downloads and `SHA256SUMS.txt` in a fresh directory. Run `python3 scripts/verify_release.py DIRECTORY` from the exact source commit. The checker runs offline. It rejects extra files and links, verifies the sorted two-space SHA-256 manifest and checks the source, executable identity, plugin versions, Mac metadata and nested executable copies. The Windows builder’s internal manifest also lists command helpers. They ship inside the Windows ZIP. Generate the combined download manifest from the eight final files after staging both Mac variants and the illustrated PDF.
+The public stable inventory is `L-Bridge.exe`, `L-Bridge.dmg` and `SHA256SUMS.txt`. The Mac-only `compact.py` check requires the same clean source commit. It verifies the sorted two-space manifest, Windows build ID and disk image, mounts the image read-only and checks the app, application link, exact bundle inventory, build metadata, ad-hoc signatures and both deployment targets. Packaging also compares the Mac executable with the original Universal app and checks the standalone Windows copy against the build kit. The kit ZIPs, plugins and optional offline package are developer outputs. The older `verify_release.py` command checks the separate eight-file developer layout.
+
+After publishing, download each asset without credentials. Compare SHA-256 values with the checked staging directory and GitHub’s asset digests, rerun `compact.py` on the downloads and check the latest stable endpoint.
 
 ## Windows and updater validation
 
-The updater fixture substitutes the network and process boundaries and performs file operations in temporary directories. It tests stable version selection, digest and manifest errors, occupied or busy installations, authenticated stop, ownership changes, healthy replacement, a second digest check before launch and restoration of both program and state. The rollback fixtures include an absent state file or backup, and a different process taking ownership. No update is downloaded into a real installation.
+The updater fixture substitutes the network and process boundaries and performs file operations in temporary directories. It tests stable version selection, digest and manifest errors, occupied or busy installations, authenticated stop, ownership changes, healthy replacement, a second digest check before launch and restoration of the program, project state, backup, chat history and display preferences. The rollback fixtures include an absent state file or backup, and a different process taking ownership. No update is downloaded into a real installation.
 
 The Windows job builds from committed source and runs both the standalone EXE and the identical copy from the ZIP. To repeat this on Windows x64 with Chrome and Playwright installed, run `python scripts/build.py release` in a clean checkout with no previous release directory, then `python scripts/entry_smoke.py release/L-Bridge.exe`. Compare the printed SHA-256 with your local file before relying on the result for a particular build.
 

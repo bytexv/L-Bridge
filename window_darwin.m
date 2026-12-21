@@ -184,7 +184,7 @@ void LBOpen(const char *url, const char *script, int floating) {
         window.contentMinSize = NSMakeSize(580,420);
         host.window = window;
         if (floating) {
-            window.title = @"SPC · Speak to Change";
+            window.title = @"Cue · Speak to Change";
             window.contentMinSize = NSMakeSize(340,400);
             window.level = NSFloatingWindowLevel;
             window.collectionBehavior = NSWindowCollectionBehaviorMoveToActiveSpace | NSWindowCollectionBehaviorFullScreenAuxiliary;
