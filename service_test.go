@@ -88,7 +88,7 @@ func TestRestartCurrentServiceAndNeverDowngradeNewer(t *testing.T) {
 	if err != nil || found || stops.Load() != 1 {
 		t.Fatal("restart failed", err)
 	}
-	dir, _, stops = runningService(t, "0.5.1")
+	dir, _, stops = runningService(t, "0.6.1")
 	_, found, err = existingService(dir, true, func(string) bool { t.Fatal("newer version requested downgrade"); return false })
 	if err != nil || !found || stops.Load() != 0 {
 		t.Fatal("newer service was stopped", err)
