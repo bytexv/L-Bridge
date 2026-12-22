@@ -59,23 +59,40 @@ if claude:
 else:assert 'features.shell_tool=false' in sys.argv and 'read-only' in sys.argv
 with (here/(name+'.jsonl')).open('a',encoding='utf-8') as f:
     f.write(json.dumps({'helper':helper,'args':sys.argv[1:],'data':data})+'\n')
-if 'HOLD' in task:time.sleep(30)
+if 'HOLD' in task or ('Invite our neighbors' in task and data.get('collaboration_step')=='start'):
+    send(type='assistant',message={'content':[
+        {'type':'thinking','thinking':'Hidden fixture thought'},
+        {'type':'text','text':'Collecting examples <em>now</em>.'},
+        {'type':'tool_use','input':'private tool fixture'}]})
+    time.sleep(30 if 'HOLD' in task else 2.7)
+if 'FAIL COMBINE' in task and data.get('collaboration_step')=='combine':raise SystemExit(2)
 if 'FAIL FIRST' in task and claude:raise SystemExit(2)
 time.sleep(.09)
-role='Writer' if claude else 'Editor'
+role='Writer' if claude else ('Activity planner' if data.get('collaboration_step')=='build' else 'Editor')
 result='ROLE: '+role+'\n' if 'ROLE:' in rule else ''
 if helper:
     result='Check the meeting point.' if claude else 'Include the starting time.'
 elif 'selected passage' in task:
-    result+='Meet at the library steps on Saturday at 8 AM.'
+    result+={'start':'Meet at the library steps on Saturday at 8 AM.',
+             'build':'Bring a phone for a close-up photo challenge, rain or shine.',
+             'combine':'Meet at the library steps on Saturday at 8 AM. Bring a phone for a close-up photo challenge, rain or shine.'}[data['collaboration_step']]
 elif 'unsafe sample' in task:
     result+='<img src=x onerror="window.injected=true"> **test**\n\n```html\n<script>bad()</script>\n```'
+elif data.get('collaboration_step')=='combine':
+    assert data['peer_work'] and data['your_work']
+    result+='Join us for a Saturday photo walk! Meet at the library steps at 8 AM, rain or shine. Bring your phone and capture an everyday detail that looks unusual up close.'
+elif data.get('collaboration_step')=='start':
+    result+='Join us for a Saturday photo walk! Meet at the library steps at 8 AM, rain or shine.\n\nHandoff: Add a photo challenge that works on a phone.'
+elif data.get('collaboration_step')=='build':
+    result+='Try a close-up challenge. Bring your phone and capture an everyday detail that looks unusual up close.'
 elif 'peer_draft' in data:
     result+='**See the neighborhood in a new light.**\n\nMeet us on the library steps this Saturday at 8 AM for a photo walk, rain or shine. A phone is all you need.'
 elif claude:
     result+='Join us for a Saturday photo walk! Meet at the library steps at 8 AM, rain or shine. Bring your camera or phone.'
 else:
     result+='Saturday photo walk\n8 AM · Library steps · Rain or shine\n\nBring a phone or camera and join us.'
+if 'COPY PART' in task and data.get('collaboration_step')=='build':
+    result='ROLE: Second agent\n**' + data['peer_work'] + '**'
 if claude:
     send(type='system',subtype='init',model='claude-opus')
     send(type='rate_limit_event',rate_limit_info={'rateLimitType':'five_hour','status':'allowed','utilization':.246,'resetsAt':now+1800})
@@ -161,7 +178,7 @@ def drive(pw, opt, root, api, ep, workspace):
     browser = (
         pw.webkit.launch()
         if opt.browser == "webkit"
-        else pw.chromium.launch(channel="chrome")
+        else pw.chromium.launch(channel="chrome" if opt.browser == "chrome" else None)
     )
     ctx = browser.new_context(
         viewport={"width": 1320, "height": 890}, color_scheme="light", locale="en-US"
@@ -238,6 +255,12 @@ def drive(pw, opt, root, api, ep, workspace):
     expect(el("[data-kind=chat]")).to_have_attribute("aria-pressed", "true")
     expect(el(".e-average b")).to_have_text("—")
     expect(box).to_be_focused()
+    expect(el(".e-scope")).to_have_text("Text only")
+    expect(el("#e-route")).to_contain_text("Work together · 3 requests")
+    click("#e-route")
+    expect(el("[data-style=together]")).to_have_attribute("aria-pressed", "true")
+    expect(el("[data-style=crosscheck]")).to_be_visible()
+    click(".e-done")
     capture(page, "preview-dark")
     for width, height in [
         (320, 568),
@@ -391,32 +414,32 @@ def drive(pw, opt, root, api, ep, workspace):
     click(".e-roles")
     click("[data-roles=assigned]")
     el("[data-role-for=claude]").fill("Writer")
-    el("[data-role-for=chatgpt]").fill("Editor")
+    el("[data-role-for=chatgpt]").fill("Activity planner")
     el("[data-helpers=claude]").select_option("2")
     el("[data-helpers=chatgpt]").select_option("1")
-    expect(el("#team-total")).to_have_text("3 subagents · 5 requests")
+    expect(el("#team-total")).to_have_text("3 subagents · 6 requests")
     capture(page, "team")
     click(".e-done")
     prompt = "Write a launch note for our Saturday photo walk at 8 AM. Meet at the library steps, rain or shine. Phones welcome."
     box.fill(prompt)
     box.press("Enter")
-    expect(el("#e-share")).to_contain_text("5 requests")
+    expect(el("#e-share")).to_contain_text("6 requests")
     esc()
     assert not records(runner, "claude")
     expect(box).to_have_value(prompt)
     click("#easy-send")
     click("#e-share")
-    turn = answer()
+    turn = answer(3)
     assert len(turn["subagents"]) == 3 and all(
         h["status"] == "done" and h["started"] for h in turn["subagents"]
     ), turn
     c, g = records(runner, "claude"), records(runner, "chatgpt")
-    assert len(c) == 3 and len(g) == 2
+    assert len(c) == 4 and len(g) == 2
     assert all(
-        x["helper"] and set(x["data"]) == {"user_request"} for x in c[:-1] + g[:-1]
+        x["helper"] and set(x["data"]) == {"user_request"} for x in c[:2] + g[:-1]
     )
     assert (
-        all('"fastMode":false' in str(x["args"]) for x in c[:-1])
+        all('"fastMode":false' in str(x["args"]) for x in c[:2])
         and 'service_tier="fast"' not in g[0]["args"]
     )
     assert (
@@ -433,23 +456,38 @@ def drive(pw, opt, root, api, ep, workspace):
     )
     assert (
         c[-1]["data"]["assigned_role"] == "Writer"
-        and g[-1]["data"]["assigned_role"] == "Editor"
+        and g[-1]["data"]["assigned_role"] == "Activity planner"
     )
-    assert g[-1]["data"]["peer_draft"] == turn["replies"][0]["text"]
+    assert [r["data"]["collaboration_step"] for r in [c[-2], g[-1], c[-1]]] == ["start", "build", "combine"]
+    assert "peer_work" not in c[-2]["data"]
+    assert g[-1]["data"]["peer_work"] == turn["replies"][0]["text"]
+    assert c[-1]["data"]["peer_work"] == turn["replies"][1]["text"]
+    assert c[-1]["data"]["your_work"] == turn["replies"][0]["text"]
+    assert turn["style"] == "together" and turn["result"]["status"] == "done"
+    expect(el(".e-combined .e-answer")).to_contain_text("Bring your phone")
+    expect(el(".e-track [data-state=done]")).to_have_count(3)
+    click(".e-track button[data-index='1']")
+    expect(el(".e-contributions")).to_have_attribute("open", "")
+    expect(el(".e-contributions .e-reply").last).to_be_focused()
+    click(".e-contributions summary")
+    click(".e-combined [data-easy=use-reply]")
+    expect(el("#prompt")).to_have_value(turn["result"]["text"])
+    expect(el("#new-form [name=mode]")).to_have_value("read")
+    esc()
     expect(el(".e-roles")).to_have_text("My roles")
     expect(el(".e-speed")).to_have_text("1×")
     expect(el(".e-helper-results summary")).to_contain_text("3 of 3 subagents")
     click(".e-usage-badge")
     click("[data-easy=refresh-usage]")
     expect(el(".e-average b")).to_have_text("38%", timeout=9000)
-    expect(el(".e-usage").nth(0)).to_contain_text("399 tokens")
+    expect(el(".e-usage").nth(0)).to_contain_text("532 tokens")
     expect(el(".e-usage").nth(1)).to_contain_text("454 tokens")
     capture(page, "usage")
     click(".e-done")
     capture(page, "work")
     box.fill("Don't lose this draft 日本")
     click(".kind-switch [data-easy=report]")
-    expect(el("#u-tokens")).to_have_text("853")
+    expect(el("#u-tokens")).to_have_text("986")
     expect(el("#u-avg")).to_have_text("38%")
     expect(el("#u-chats")).to_have_text("1")
     expect(el("#u-helpers")).to_have_text("3")
@@ -463,10 +501,10 @@ def drive(pw, opt, root, api, ep, workspace):
     el(".u-bar").last.press("ArrowLeft")
     expect(el(".u-bar").nth(5)).to_be_focused()
     page.keyboard.press("End")
-    expect(el("#u-day-note")).to_contain_text("Claude 399")
+    expect(el("#u-day-note")).to_contain_text("Claude 532")
     expect(el("#u-day-note")).to_contain_text("ChatGPT 454")
     el("#u-agent").select_option("claude")
-    expect(el("#u-tokens")).to_have_text("399")
+    expect(el("#u-tokens")).to_have_text("532")
     expect(el("#u-helpers")).to_have_text("2")
     el("#u-agent").select_option("chatgpt")
     expect(el("#u-tokens")).to_have_text("454")
@@ -502,6 +540,47 @@ def drive(pw, opt, root, api, ep, workspace):
         "PASS chosen models, uniform and independent effort, one-shot speed, roles, 3 bounded helpers, handoff, plan average, token totals"
     )
     drive_more(page, api, runner, workspace, capture, opt, current, answer, send)
+    # A new Cue window can create a chat while its opener has a separate draft.
+    click("[data-kind=work]")
+    draft = "Keep this unsent text in the main window."
+    box.fill(draft)
+    with page.expect_popup() as opening:
+        click(".e-focus")
+    cue = opening.value
+    expect(cue.locator("#easy-input")).to_have_value(draft)
+    cue.locator("#easy-input").fill("Invite our neighbors to the Saturday photo walk. Include a creative challenge.")
+    cue.locator("#easy-send").click()
+    expect(cue.locator(".e-track li").first).to_contain_text("Collecting examples")
+    expect(cue.locator(".e-combined .e-answer")).to_be_visible(timeout=15000)
+    cue.close()
+    expect(box).to_have_value(draft)
+    expect(el(".e-turn")).to_have_count(0)
+    expect(el("#e-cue-result")).to_contain_text("View Cue result", timeout=10000)
+    expect(el("#e-cue-result")).to_contain_text("Invite our neighbors")
+    click("[data-easy=cue-result]")
+    expect(el(".e-combined .e-reply")).to_be_focused()
+    assert "Collecting examples" not in str(records(runner, "chatgpt")[-1])
+    assert "Collecting examples" not in str(records(runner, "claude")[-1])
+    capture(page, "cue-result")
+    before = len(records(runner, "claude"))
+    send("COPY PART in the second step.")
+    expect(el(".e-turn").last.locator(".e-partial")).to_contain_text("No third request")
+    expect(el(".e-turn").last.locator(".e-answer")).to_have_count(2)
+    assert len(records(runner, "claude")) == before + 1
+    assert current()["replies"][1]["status"] == "repeated"
+    send("FAIL COMBINE but preserve both contributions.")
+    failed = el(".e-turn").last
+    expect(failed.locator(".e-partial")).to_contain_text("No shared answer")
+    expect(failed.locator(".e-incomplete .e-answer")).to_have_count(2)
+    expect(failed.locator(".e-combined")).to_have_count(0)
+    expect(failed.locator(".e-partial [data-easy=agents]")).to_be_visible()
+    assert current()["result"]["status"] == "error"
+    click("[data-easy=cue-result]")
+    expect(el(".e-combined .e-reply").first).to_be_focused()
+    click(".easy-head [data-easy=new]")
+    expect(box).to_have_value(draft)
+    box.fill("")
+    print("PASS visible progress only, fresh Cue chat locator, original draft, incomplete combination and exact result focus")
     if opt.local_fixtures:
         exercise_local(page, api, runner, capture)
     assert not errors, errors
@@ -518,7 +597,7 @@ def drive(pw, opt, root, api, ep, workspace):
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("entry", type=Path)
-    p.add_argument("--browser", choices=("chrome", "webkit"), default="chrome")
+    p.add_argument("--browser", choices=("chrome", "chromium", "webkit"), default="chrome")
     p.add_argument("--audio", type=Path)
     p.add_argument("--voice", action="store_true")
     p.add_argument("--axe", type=Path)
@@ -551,7 +630,7 @@ def drive_more(page, api, runner, workspace, capture, opt, current, answer, send
 
     # Preserve an active selection in Cue without attaching ordinary copy selections.
     def select_words(p):
-        p.locator(".e-answer p").first.evaluate("""node=>{
+        p.locator(".e-combined .e-answer p").first.evaluate("""node=>{
             const r=new Range();r.setStart(node.firstChild,0);r.setEnd(node.firstChild,11);
             const sel=getSelection();sel.removeAllRanges();sel.addRange(r);
             node.dispatchEvent(new MouseEvent('pointerup',{bubbles:true}));
@@ -569,7 +648,7 @@ def drive_more(page, api, runner, workspace, capture, opt, current, answer, send
     c = cue.locator
     expect(c("#easy-input")).to_have_value("Move the time to the front.")
     expect(c(".e-follow")).to_be_visible()
-    expect(c(".e-answer")).to_have_count(2)
+    expect(c(".e-answer")).to_have_count(3)
     cue.wait_for_function("""()=>{const l=document.getElementById('easy-log');
           return l && l.scrollHeight-l.clientHeight-l.scrollTop < 3}""")
     cue.set_viewport_size({"width": 384, "height": 530})
@@ -585,26 +664,30 @@ def drive_more(page, api, runner, workspace, capture, opt, current, answer, send
     c("#easy-log").evaluate("e=>{e.dispatchEvent(new WheelEvent('wheel',{deltaY:-120}));e.scrollTop=0}")
     expect(c(".e-follow")).to_have_attribute("aria-pressed", "false")
     assert "Move" not in cue.url and "token" not in cue.url
-    assert len(records(runner, "claude")) == 3
+    assert len(records(runner, "claude")) == 4
     select_words(cue)
     expect(c("#e-pinned")).to_contain_text("Join us for")
     expect(c(".e-follow")).to_have_attribute("aria-pressed", "false")
     capture(cue, "cue")
     if opt.voice:
         verify_voice(cue, opt, capture, "cue")
-    assert len(records(runner, "claude")) == 3
+    assert len(records(runner, "claude")) == 4
     c("#easy-input").fill("Start with the meeting point.")
     c("#easy-send").click()
-    expect(c(".e-answer")).to_have_count(4, timeout=15000)
+    expect(c(".e-answer")).to_have_count(6, timeout=15000)
     cue.wait_for_function("""()=>{const l=document.getElementById('easy-log');
           return l.scrollHeight-l.clientHeight-l.scrollTop < 3}""")
-    expect(el(".e-answer")).to_have_count(4, timeout=10000)
+    expect(el(".e-answer")).to_have_count(6, timeout=10000)
     expect(box).to_have_value("Move the time to the front.")
     assert (
         "Join us for" in current()["prompt"]
         and "selected passage" in current()["prompt"]
     )
+    assert current()["from_cue"]
     cue.close()
+    click("[data-easy=cue-result]")
+    expect(el(".e-combined .e-reply").last).to_be_focused()
+    expect(box).to_have_value("Move the time to the front.")
     box.fill("")
     print(
         "PASS Cue popup, follow and pause, one-time draft, only selected words pinned, explicit send, both windows updated"
@@ -624,11 +707,13 @@ def drive_more(page, api, runner, workspace, capture, opt, current, answer, send
         data = records(runner, p)[-1]["data"]
         assert "peer_draft" not in data and len(data["recent_exchanges"]) == 2
     click("#e-route")
-    click("[data-style=together]")
+    click("[data-style=crosscheck]")
     click(".e-done")
     send("Please check the draft.")
     turn = answer()
+    assert turn["style"] == "crosscheck" and "result" not in turn
     assert records(runner, "chatgpt")[-1]["data"]["peer_role"] == "Writer"
+    assert records(runner, "chatgpt")[-1]["data"]["peer_draft"] == turn["replies"][0]["text"]
     assert not turn.get("subagents")
     send("FAIL FIRST and keep going")
     turn = answer(1)
@@ -645,6 +730,12 @@ def drive_more(page, api, runner, workspace, capture, opt, current, answer, send
     before = len(records(runner, "chatgpt"))
     send("HOLD this turn")
     expect(el(".e-stop")).to_be_visible()
+    expect(el(".e-live-work")).to_contain_text("Collecting examples <em>now</em>")
+    expect(el(".e-live-work em")).to_have_count(0)
+    assert "Hidden fixture thought" not in el(".e-turn").last.text_content()
+    assert "private tool fixture" not in el(".e-turn").last.text_content()
+    assert "progress" not in api("easy/sync", {})
+    page.wait_for_function("""()=>Number.parseInt(document.querySelector('.e-turn:last-child time[data-start]')?.textContent, 10) >= 1""")
     box.fill("Keep my unsent follow-up.")
     box.evaluate("t=>t.setSelectionRange(5,7)")
     page.wait_for_timeout(2000)
@@ -655,6 +746,8 @@ def drive_more(page, api, runner, workspace, capture, opt, current, answer, send
     expect(el("#easy-send")).to_be_visible()
     assert len(records(runner, "chatgpt")) == before
     assert all(r["status"] == "stopped" for r in current()["replies"])
+    expect(el(".e-live-work")).to_have_count(0)
+    assert "Collecting examples" not in (runner.parent.parent / "Sample profile" / "easy.json").read_text()
     expect(box).to_have_value("Keep my unsent follow-up.")
     print(
         "PASS independent answers, self-selected roles, fallback label, escaped output, Stop, no extra reviewer, selection and draft preservation"
@@ -880,10 +973,10 @@ def exercise_local(page, api, runner, capture):
         assert len(calls) == 3 and len(records(runner, "claude")) == before[0]
         click("#easy-send")
         click("#e-share")
-        expect(el(".e-turn").last.locator(".e-answer")).to_have_count(2)
+        expect(el(".e-turn").last.locator(".e-answer")).to_have_count(3)
         remote = records(runner, "claude")[-1]["data"]
         assert "recent_exchanges" not in remote and "Local note" not in str(remote)
-        assert len(calls) == 4 and len(records(runner, "claude")) == before[0] + 1
+        assert len(calls) == 5 and len(records(runner, "claude")) == before[0] + 1
         assert not missing_auth
         print(
             "PASS real loopback HTTP for all three local servers with fixture replies, no auth, no implicit cloud usage, cancel and approve cross-provider sharing"

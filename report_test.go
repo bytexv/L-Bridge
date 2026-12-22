@@ -16,7 +16,7 @@ func TestReportPrivacyAndCounting(t *testing.T) {
 	rt.tokens["agent"] = RunnerScope{g.ID, "claude"}
 	r := easyReply{easyChoice: easyChoice{Provider: "claude"}, Input: 71, Output: 25, Cached: 21, Usage: true, Text: secret}
 	c := &easyChat{ID: id(), Title: "Résumer 本", Turns: []*easyTurn{
-		{Created: "2026-03-07T22:00:00Z", Prompt: "not part of the report", Replies: []easyReply{r, {easyChoice: easyChoice{Provider: "chatgpt"}, Error: "not part of the report"}}, Helpers: []easyHelper{
+		{Created: "2026-03-07T22:00:00Z", Prompt: "not part of the report", Replies: []easyReply{r, {easyChoice: easyChoice{Provider: "chatgpt"}, Status: "error", Error: "not part of the report"}}, Helpers: []easyHelper{
 			{easyReply: r, Started: true, Task: secret},
 			{easyReply: r, Started: false},
 		}},
@@ -24,6 +24,8 @@ func TestReportPrivacyAndCounting(t *testing.T) {
 	}}
 	rt.easy.Chats = []*easyChat{c}
 	g.Team = &TeamRun{ID: id(), Started: "2026-03-07T13:00:00Z", Agents: map[string]*RunnerState{"chatgpt": {InputTokens: 20, OutputTokens: 10, CachedTokens: 8, UsageReported: true, PartialUsage: true, Message: secret}}}
+	g.Team.Agents["claude"] = &RunnerState{Status: "skipped"}
+	g.Team.Agents["chatgpt"].Status = "queued" // Measured in an earlier round.
 	g.RunHistory = []*TeamRun{nil, g.Team, {ID: id(), Started: "2026-03-06T14:25:00Z", Agents: map[string]*RunnerState{"claude": {InputTokens: 10, OutputTokens: 11, UsageReported: true}}}}
 	s.state.Goals = append(s.state.Goals, &Goal{Demo: true, ID: id(), Title: "private demo"})
 	rt.countReview(g.ID, "2026-03-12T02:11:13Z", usageItem{Provider: "ollama", Input: 88, Output: 13, Reported: true})
@@ -62,7 +64,7 @@ func TestReportPrivacyAndCounting(t *testing.T) {
 	if items[0].Input != 71 || items[0].Output != 25 || items[0].Helper || items[1].Reported || !items[2].Helper || !chat.Entries[1].Items[0].Reported {
 		t.Fatal("missing or doubled usage")
 	}
-	if project.Source != "project" || project.ID != g.ID || len(project.Entries) != 3 || !project.Entries[0].Items[0].Partial || !project.Entries[2].Review || project.Entries[2].Items[0].Input != 88 {
+	if project.Source != "project" || project.ID != g.ID || len(project.Entries) != 3 || len(project.Entries[0].Items) != 1 || !project.Entries[0].Items[0].Partial || !project.Entries[2].Review || project.Entries[2].Items[0].Input != 88 {
 		t.Fatal("attempt deduplication or usage classification failed")
 	}
 	known := c.Title

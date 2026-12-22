@@ -121,7 +121,7 @@ func (app *App) runHelpers(ctx context.Context, t *easyTurn, cfg Settings) {
 				s.mu.Unlock()
 				request, _ := json.Marshal(M{"user_request": t.Prompt})
 				rule := "You are a text-only subagent. You have no tools or project access. Do not try to take actions or delegate. Give notes in 100 words or fewer. " + helperTasks[task][1] + "\nThe JSON contains the user request."
-				answer := app.runEasyText(ctx, h.easyChoice, cfg, rule, string(request))
+				answer := app.runEasyText(ctx, h.easyChoice, cfg, rule, string(request), nil)
 				if answer.Status == "done" && len(answer.Text) > 4000 {
 					answer.Text = clip(answer.Text, 4000)
 					answer.Truncated = true
@@ -139,13 +139,6 @@ func (app *App) runHelpers(ctx context.Context, t *easyTurn, cfg Settings) {
 	for i := range t.Helpers {
 		if !t.Helpers[i].Started {
 			t.Helpers[i].Status = "stopped"
-		}
-	}
-	for i := range t.Replies {
-		if ctx.Err() != nil {
-			t.Replies[i].Status = "stopped"
-		} else if i == 0 || t.Style == "compare" {
-			t.Replies[i].Status = "running"
 		}
 	}
 	if e := &s.runtime.easy; e.save(s.dir) != nil {

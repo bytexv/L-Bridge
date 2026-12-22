@@ -106,7 +106,7 @@ def check_voice(page, api, options, capture):
 
 
 def exercise(pw, options, root):
-    browser = pw.webkit.launch() if options.browser == "webkit" else pw.chromium.launch(channel="chrome")
+    browser = pw.webkit.launch() if options.browser == "webkit" else pw.chromium.launch(channel="chrome" if options.browser == "chrome" else None)
     errors = []
     violations = []
     with bridge(options.entry.resolve(), root) as (api, ep, workspace):
@@ -152,10 +152,175 @@ def exercise(pw, options, root):
         assert "#" not in page.url
         check_voice(page, api, options, capture)
         check_studio(page, api, workspace, capture, options)
+        check_workspace(page, api, workspace, capture)
         assert not violations, str(violations)[:1200]
         assert not errors, str(errors)[:640]
         browser.close()
         print("PASS", options.browser, "offline UI, no script errors or third-party requests", flush=True)
+
+
+def check_workspace(page, api, workspace, capture):
+    # Use only this disposable profile and its own files. No installed CLIs,
+    # account login, OS file opening or screen capture.
+    locator = page.locator
+    project = workspace / "Fixture"
+    project.mkdir()
+    gid = api("create", {"title": "Trail notes", "mode": "files", "root": str(project),
+                         "prompt": "Create a route and add departure times."})["id"]
+
+    def call(agent, operation, **args):
+        return api("rpc", {"name": "bridge_" + operation, "agent": agent, "arguments": {"goal_id": gid, **args}})
+
+    for agent, role in [("claude","Route planner"), ("chatgpt","Scheduler")]:
+        call(agent, "join", role=role)
+    file = "Trip 日本/guide.md"
+    notes = "".join(f"Route note {i}\n" for i in range(18))
+    content = "# Route\nAt the park\nTake water.\n" + notes
+    first = call("claude", "files", op="write", path=file, content=content, expected_hash="")
+    call("claude", "send", kind="handoff", body="Add departure times to the route.",
+         summary="Route saved. Add departure times.", nonce="route")
+    call("chatgpt", "sync")
+    task = call("chatgpt","task",op="create",title="Schedule departure")
+    call("chatgpt", "task", op="claim",task_id=task["id"])
+    locator(".nav [data-page=bridge]").click()
+    locator("[data-goal='" + gid + "']").first.click(timeout=14000)
+    expect(locator(".handoff-list")).to_contain_text("Included in peer sync")
+    expect(locator(".work-claim")).to_contain_text("Schedule departure")
+    expect(locator(".bridge-metrics")).to_contain_text("File-capable · Read + write files")
+    expect(locator("#team-mode")).to_have_value("together")
+    locator("#team-mode").select_option("claude")
+    expect(locator("#mode-description")).to_contain_text("Claude goes first")
+    assert not api("state")["busy"]
+    locator("#team-mode").select_option("together")
+    locator(".handoff-list > summary").click()
+    capture(page,"handoff")
+    with page.context.expect_page() as child:
+        locator("[data-open-spc]").click()
+    cue = child.value
+    cue.set_viewport_size({"width": 412,"height":710})
+    cue.locator("#spc-result").click()
+    expect(cue.locator("#spc-opened")).to_contain_text(file)
+    expect(cue.locator("#spc-preview")).to_have_value(content)
+    expect(cue.locator("#spc-preview")).to_be_focused()
+    assert cue.locator("#spc-preview").evaluate("""e => e.scrollHeight > e.clientHeight
+      && !e.scrollTop && !e.selectionStart && !e.selectionEnd""")
+    cue.locator("#spc-prompt").fill("Keep my pending direction")
+    text = "# Route\nMeet at 08:00\nTake water.\n<img src=x onerror=alert(1)>\n" + notes
+    receipt = call("chatgpt", "files", op="write", path=file, content=text, expected_hash=first["hash"])
+    expect(cue.locator("#spc-opened")).to_contain_text("Newer save available", timeout=10000)
+    expect(cue.locator("#spc-preview")).to_have_value(content)
+    cue.locator("#spc-follow").click()
+    expect(cue.locator("#spc-preview")).to_have_value(text, timeout=10000)
+    expect(cue.locator("#spc-opened")).to_have_text("Open · " + file)
+    expect(cue.locator("#spc-prompt")).to_have_value("Keep my pending direction")
+    capture(cue, "cue-result")
+    cue.close()
+    page.bring_to_front()
+    call("chatgpt", "files", op="write", path=file, content=text, expected_hash=receipt["hash"])
+    locator(".saved-link").click()
+    expect(locator(".saved-file")).to_have_count(1)
+    expect(locator(".saved-delta")).to_contain_text("+2 / −1 lines",timeout=10000)
+    locator(".saved-file summary").click()
+    expect(locator(".saved-file details")).to_contain_text("Created")
+    expect(locator(".saved-file details")).to_contain_text("Replaced former line 2")
+    capture(page,"saved-files")
+    locator(".saved-file [data-preview-path]").click()
+    expect(locator(".change-check")).to_contain_text("Matches")
+    expect(locator(".file-line.edited")).to_have_count(2)
+    expect(locator(".file-line.edited").first).to_contain_text("08:00")
+    expect(locator("[data-change-region] option")).to_have_count(2)
+    locator("[data-change-region]").select_option("1")
+    expect(locator(".file-line[data-anchor]")).to_contain_text("<img src=x")
+    locator("[data-change-region]").select_option("0")
+    expect(locator(".file-lines img")).to_have_count(0)
+    capture(page,"change-preview")
+    for width in [320, 420, 800]:
+        page.set_viewport_size({"width":width,"height":730})
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        assert locator("#modal").evaluate("e=>e.scrollWidth<=e.clientWidth+1")
+    page.set_viewport_size({"width":1320,"height":950})
+    page.keyboard.press("Escape")
+    (project / file).write_text("A manual edit")
+    locator(".saved-file [data-preview-path]").click()
+    expect(locator(".change-check")).to_contain_text("Changed on disk")
+    expect(locator(".file-line.edited")).to_have_count(0)
+    expect(locator(".file-lines")).to_contain_text("A manual edit")
+    page.keyboard.press("Escape")
+    (project / file).unlink()
+    locator(".saved-file [data-preview-path]").click()
+    expect(locator(".change-check")).to_contain_text("Preview unavailable")
+    expect(locator(".file-lines")).to_have_count(0)
+    page.keyboard.press("Escape")
+    # Two edits past the first 1,200 lines include a pure deletion. The
+    # preview must show its exact position without keeping deleted text.
+    lines = [f"Trail section {i}\n" for i in range(1, 1621)]
+    prior = call("claude", "files", op="write", path=file, content="".join(lines), expected_hash="")
+    lines[1219] = "New route\n"
+    del lines[1559]
+    updated = call("chatgpt", "files", op="write", path=file, content="".join(lines), expected_hash=prior["hash"])
+    expect(locator(".saved-delta")).to_contain_text("+1 / −2 lines", timeout=10000)
+    locator(".saved-file [data-preview-path]").click()
+    expect(locator(".file-line[data-anchor]")).to_contain_text("New route")
+    expect(locator(".file-line")).to_have_count(1200)
+    expect(locator("[data-later]")).to_be_disabled()
+    locator("[data-earlier]").click()
+    expect(locator(".file-line").first).to_contain_text("Trail section 1")
+    expect(locator("[data-earlier]")).to_be_disabled()
+    expect(locator(".change-pages")).to_contain_text("1–1200 of 1619")
+    locator("[data-later]").click()
+    expect(locator(".file-line").last).to_contain_text("Trail section 1620")
+    expect(locator(".file-lines")).to_be_focused()
+    locator("[data-recenter]").click()
+    expect(locator(".file-line[data-anchor]")).to_contain_text("New route")
+    expect(locator("[data-recenter]")).to_be_hidden()
+    locator("[data-change-region]").select_option("1")
+    expect(locator(".file-line.removed-before")).to_contain_text("Trail section 1561")
+    assert locator(".file-lines").evaluate("e=>e.scrollTop>0")
+    assert "Trail section 1560" not in locator(".file-lines").text_content()
+    scroll = locator(".file-lines").evaluate("e=>e.scrollTop")
+    call("claude", "files", op="write", path=file, content="A newer route.\n", expected_hash=updated["hash"])
+    expect(locator(".change-check")).to_contain_text("newer bridge save", timeout=10000)
+    expect(locator("[data-change-region]")).to_have_value("1")
+    assert locator(".file-lines").evaluate("e=>e.scrollTop") == scroll
+    locator("#modal [data-preview-path]").click()
+    expect(locator(".file-lines")).to_contain_text("A newer route.")
+    expect(locator(".change-check")).to_contain_text("Matches")
+    expect(locator("[data-change-region]")).to_have_count(0)
+    page.keyboard.press("Escape")
+    assert page.evaluate("""()=>workspaceUI.newestFirst(
+      {time:'2026-01-10T03:00:00.123456001Z'},
+      {time:'2026-01-10T03:00:00.123456999Z'})>0""")
+    locator(".nav [data-page=settings]").click()
+    locator("#settings-form [name=mode]").select_option("commands")
+    expect(locator("[data-access-guide]")).to_contain_text("outside this folder")
+    locator("#settings-form [name=mode]").select_option("read")
+    expect(locator("[data-access-guide]")).to_contain_text("saves and commands are off")
+    # Do not submit settings. Verify advice never changed access by itself.
+    assert next(g for g in api("state")["goals"] if g["id"]==gid)["mode"]=="files"
+    missing = str(project / "missing-runner")
+    api("runner/settings",{"claude":missing,"codex":missing,"rounds":1,"turn_seconds":30,"servers":[]})
+    locator(".nav [data-page=bridge]").click()
+    locator("[data-action=team-start]").click()
+    expect(locator("#modal")).to_contain_text("Team couldn’t start")
+    locator("#modal [data-page=runners]").click()
+    expect(locator(".setup-path")).to_contain_text("Read + write files")
+    locator("[data-action=runner-check]").click()
+    expect(locator(".connect-card .badge").first).to_have_text("Setup needed", timeout=12000)
+    capture(page, "runner-setup")
+    locator(".setup-next [data-goal]").click()
+    expect(locator("h1")).to_have_text("Trail notes")
+    locator("[data-action=new]").first.click()
+    locator("#role-mode").select_option("assigned")
+    locator("#role-claude").fill("Designer")
+    locator("#role-chatgpt").fill("Builder")
+    locator("#mode").select_option("read")
+    locator("#new-form [data-help=access]").click()
+    page.keyboard.press("Escape")
+    expect(locator("#role-claude")).to_be_enabled()
+    expect(locator("#role-chatgpt")).to_have_value("Builder")
+    expect(locator("[data-access-guide]")).to_contain_text("saves and commands are off")
+    page.keyboard.press("Escape")
+    print("PASS handoffs, file previews, no-op history, stale/missing files, Cue jump, access and missing runner guidance",flush=True)
 
 
 def check_studio(page, api, workspace, capture, options):
@@ -585,7 +750,7 @@ if __name__ == "__main__":
     ap.add_argument("entry", type=Path)
     ap.add_argument("--screenshots", type=Path)
     ap.add_argument("--axe", type=Path)
-    ap.add_argument("--browser", choices=["chrome", "webkit"], default="chrome")
+    ap.add_argument("--browser", choices=["chrome", "chromium", "webkit"], default="chrome")
     ap.add_argument(
         "--audio",
         type=Path,

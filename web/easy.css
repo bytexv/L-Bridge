@@ -1922,6 +1922,15 @@ button.e-usage-badge {
   padding-left: 11px;
   border-left: 2px solid var(--field-line);
 }
+.e-live-work {
+  font-size: .91rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.e-live-work strong { display: block; }
+.e-partial .text-link { margin-left: .6em; }
+time[data-start] { font-variant-numeric: tabular-nums; }
 .e-pending.breathing::before {
   display: inline-block;
   width: 0.5rem;
@@ -2370,4 +2379,121 @@ button.e-focus {
   #e-bridge {
     display: none;
   }
+}
+
+/* Easy is always text only. Keep the route and call count beside Send. */
+.e-scope {
+  font-weight: 600;
+  color: var(--body);
+  border: 1px solid var(--hair);
+  border-radius: 7px;
+  padding: 2px 7px;
+}
+#e-route b { color: var(--ink); font-weight: 600; }
+#e-cue-result { text-align: center; margin-top: 4px; }
+#e-cue-result button {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  gap: 6px;
+  padding: 6px 11px;
+  color: var(--ink);
+  font-size: .8rem;
+  font-weight: 600;
+  white-space: nowrap;
+  background: var(--soft);
+  border-radius: 16px;
+}
+#e-cue-result span {
+  color: var(--muted);
+  font-weight: 400;
+  max-width: min(40vw, 22rem);
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.e-track {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  gap: 9px;
+}
+.e-track button {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  width: 100%;
+  min-height: 100%;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--hair);
+  text-align: left;
+  color: var(--body);
+}
+.e-track button:hover, #e-cue-result button:hover { background: var(--hover); }
+.e-track li[data-state=running] button {
+  background: var(--soft);
+  border-color: var(--body);
+}
+.e-step-top {
+  width: 100%;
+  color: var(--ink);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: .91rem;
+}
+.e-step-top svg { width: 17px; height: 17px; }
+.e-step-top > :last-child { margin-left: auto; }
+.e-track li:last-child:not([data-state=done]) .e-step-top > :last-child { visibility: hidden; }
+.e-step-status, .e-step-work {
+  color: var(--muted);
+  font-size: .78rem;
+  line-height: 1.45;
+}
+.e-step-status { font-weight: 600; }
+.e-step-work {
+  width: 100%;
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+  line-clamp: 2;
+}
+.e-contributions, .e-incomplete {
+  padding-block: 9px;
+  margin: 0;
+  border-bottom: 1px solid var(--hair);
+}
+.e-contributions summary, .e-incomplete summary {
+  color: var(--body);
+  font-size: .83rem;
+  cursor: pointer;
+  padding-block: 4px;
+}
+.e-combined .e-reply, .e-partial { scroll-margin: 18px; }
+.e-located, .e-reply:focus-visible, .e-partial:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 5px;
+  border-radius: 7px;
+}
+.e-partial {
+  padding: 12px;
+  border-radius: 10px;
+  background: var(--soft);
+  color: var(--body);
+  font-size: .91rem;
+}
+@media (max-width: 680px) {
+  .e-under button { padding-inline: 6px; }
+  .e-track { grid-template-columns: minmax(0, 1fr); gap: 5px; }
+  .e-track button { flex-direction: row; align-items: center; flex-wrap: wrap; gap: 4px 12px; padding: 8px 10px; }
+  .e-step-top { width: auto; font-size: .82rem; }
+  .e-step-work { -webkit-line-clamp: 1; line-clamp: 1; }
+  .e-track li[data-state=waiting] .e-step-work,
+  .e-step-top > :last-child { display: none; }
+  .e-step-status { margin-left: auto; }
+  #e-cue-result span { max-width: 30vw; }
 }

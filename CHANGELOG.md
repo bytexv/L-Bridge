@@ -1,3 +1,12 @@
+# L-Bridge 0.6.0
+
+- Work together passes a shared goal from the first contributor to a partner and back for a single answer. Cross-check and Compare are separate options. Easy shows each step and the planned request count.
+- Managed projects default to parallel contributions. Cross-check waits for the selected agent’s work, then launches the other agent to check it. Continuing a project remembers the mode.
+- Advanced shows current work and handoffs, guides runner and workspace setup, and records the lines changed by file saves. Preview checks the current file against the last bridge save.
+- Return directly to a Cue result in Easy or preview the latest saved file in Advanced. Preserve drafts and assigned roles when navigating help.
+- Skip the third request on a repeated contribution. Flag a final answer that matches either part.
+- Keep completed work on interruption. Ignore unchanged file writes and reject writes that omit content.
+
 # L-Bridge 0.5.0
 
 - Start in dark Easy Chat. Switch to Work or Code, use Light or System, and choose your default task and send keys in Settings. Easy and Advanced remember your choice.

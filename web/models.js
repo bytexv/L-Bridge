@@ -115,7 +115,9 @@ function windowLine(a, w) {
   </div>`;
 }
 function tokenRows(a, attempts) {
-  const rows = attempts.map((t) => t?.agents?.[a]).filter(Boolean);
+  const rows = attempts.map((t) => t?.agents?.[a]).filter((r) =>
+    r && (r.usage_reported || r.partial_usage || !['queued', 'skipped', 'unavailable'].includes(r.status)),
+  );
   const measured = rows.filter((r) => r.usage_reported);
   if (!measured.length) return null;
   const sum = (k) => measured.reduce((v, row) => v + (row[k] || 0), 0);

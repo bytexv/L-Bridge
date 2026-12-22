@@ -1,6 +1,6 @@
 # Using L-Bridge
 
-[Get L-Bridge](https://bytexv.github.io/L-Bridge/) · [Downloads and checksums](https://github.com/bytexv/L-Bridge/releases/tag/v0.5.0) · [Upgrading](#upgrading) · [Keep an RC profile](#keep-a-preview-workspace)
+[Get L-Bridge](https://bytexv.github.io/L-Bridge/) · [Downloads and checksums](https://github.com/bytexv/L-Bridge/releases/tag/v0.6.0) · [Upgrading](#upgrading) · [Keep an RC profile](#keep-a-preview-workspace)
 
 ## First launch
 
@@ -10,17 +10,25 @@ Open L-Bridge. A fresh profile starts in **Easy → Chat** with a dark theme. Cl
 
 ## Easy mode
 
+**Chat, Work and Code are text only.** Opening a text file adds its contents to your draft. The agents cannot save changes to that file from Easy. Choose **Use a project** for a folder and review access before creating the project.
+
 1. Choose **Connect agents**. Install and sign in to the relevant [Claude Code](https://code.claude.com/docs/en/setup) or [Codex](https://developers.openai.com/codex/cli/) command-line app. Choose **Check sign-in**. For a local-only chat, open **2 models → Local**, choose your server and select **Find models**. [Local setup](#other-local-models)
 2. Pick **Chat** for a question, **Work** for a draft or plan, or **Code** to discuss code. Use the model button to search. Choose **Only** for a single agent. A checkmark removes one of two selected agents. The provider’s default is available without a model check. **Check models** asks the installed tools for their supported options. This can contact your provider without sending the draft.
-3. Type a prompt, click **Dictate** or select **+ → Open text**. You can drop one UTF-8 document directly into the composer. Review what you’re about to share. Press Enter to send. Shift+Enter inserts a line break. Stop cancels remaining work, including pending reviews. A provider may already have processed a request.
-4. Read the draft and the checked answer side by side or stacked in a narrow window. If the first agent cannot answer, the second can respond independently. Each agent sees up to eight recent exchanges from its own history in this chat. The same local model must be selected for its history. Long context or drafts can be shortened.
-5. Use **Cue** to follow a chat and request a focused change. Select text in an answer in the Cue window. The passage appears above the input. Type or dictate what should change, inspect the selected text and send. Remove the selection to ask a general question. Scrolling back or selecting text pauses automatic scrolling. Choose **Follow latest** to clear the selection and return to the newest reply. Opening Cue never sends a prompt.
+3. Type a prompt, click **Dictate** or select **+ → Open text**. You can drop one UTF-8 document directly into the composer. Review what you’re about to share. Press Enter to send. Shift+Enter inserts a line break. Stop cancels remaining requests, including a pending handoff or final integration. A provider may already have processed a request.
+4. Follow the three stages of a shared answer. Select a stage to inspect the work. Live steps show elapsed time and the latest visible runner message when available. Some tools only return a reply at the end. In-progress previews stay in memory and are excluded from the handoff. Open **Handoffs** for the two contributions, then copy or promote the shared answer below. Each agent sees up to eight recent exchanges from its own history in this chat. The same local model must be selected for its history. Long context or drafts can be shortened.
+5. Use **Cue** to follow a chat and request a focused change. Select text in an answer in the Cue window. The passage appears above the input. Type or dictate what should change, inspect the selected text and send. Remove the selection to ask a general question. Scrolling back or selecting text pauses automatic scrolling. Choose **Follow latest** to clear the selection and return to the newest reply. Opening Cue never sends a prompt. Use **View Cue result** in the main window to jump back to the exact answer, including a chat started in Cue. Other unsent drafts stay in their original window. Sent Cue turns are marked in chat history.
 
 ### Roles and subagents
 
-Select the line under the prompt to choose **Work together** or **Compare answers**. The first option sends a draft to the other agent for review. Choose **Swap roles** to reverse the order. Compare keeps the answers separate.
+Select the collaboration control beneath the prompt. It shows the total number of planned requests, including any optional subagents. Each cloud call can use plan capacity or incur charges. Choose **Swap order** to change who goes first.
 
-Open **Roles**. **Agents choose** asks each agent to name its specialty as it answers. A reviewer can see the drafter’s reported role. If a model omits a role, L-Bridge shows the answer without inventing a title. **I’ll assign** lets you set each specialty yourself. The assigned role is a text instruction. It grants no tool permissions.
+- **Work together** is the default for two agents. In three requests, the first agent starts one part, the second receives that work and adds a complementary part, then the first receives both pieces to produce one shared answer. With a mixed pairing, both agents can receive the other’s current contribution. A failed step leaves the completed work available and skips dependent calls. Long handoffs may be marked as excerpts.
+  If the second agent copies the first contribution, L-Bridge keeps both replies and skips the third request. A final answer that matches an earlier contribution is flagged. This checks for repeated text only. Open the handoffs to judge how well the answer uses each part.
+
+- **Cross-check** uses two requests. One agent drafts a complete answer and the other checks it. If the draft fails, the second answer is labelled independent. Older draft-and-review conversations appear here.
+- **Compare answers** gives each agent its own request and keeps their new replies separate. Two local servers take turns. Select **Only** on a model for a single response.
+
+Open **Roles**. **Agents choose** asks each agent to name its specialty as it answers. The next participant in a handoff can see the reported role. If a model omits a role, L-Bridge shows the answer without inventing a title. **I’ll assign** lets you set each specialty yourself. The assigned role is a text instruction. It grants no tool permissions.
 
 **Subagents** are optional, extra L-Bridge requests. Choose one to check assumptions and two to add an edge-case check. Each receives only this prompt and returns brief notes to its own primary agent. Helpers use that agent’s requested model and effort at standard speed. Each provider can have up to two helpers for one send. The confirmation shows the total request count before any work starts. Expand the helper row for notes, progress, failures and token counts. Additional requests can increase costs. The counters cover helpers launched here. Private activity inside an external app is unavailable.
 
@@ -50,7 +58,7 @@ Open **Chats and projects** to search saved titles, resume a conversation or del
 
 ## Advanced projects
 
-Switch to **Advanced** for goals, project files, desktop clients and approved tool access. A new goal can use agent-chosen roles or assignments you type for Claude and ChatGPT. **View sample** opens a read-only example. **Use a project** from Work or Code and **Project** under a reply copy text into an editable, read-only goal proposal. Review it before creating. Creation alone starts no agent.
+Switch to **Advanced** for goals, project files, desktop clients and approved tool access. A new goal can use agent-chosen roles or assignments you type for Claude and ChatGPT. **View sample** opens a read-only example. **Use a project** from Easy and **Project** under a reply copy text into an editable, read-only goal proposal. Review it before creating. Creation alone starts no agent.
 
 Use **Guide** in the top bar to look up models, usage, dictation and Cue. See **Settings → Learning & help** for the walkthrough.
 
@@ -114,6 +122,12 @@ Choose **Sign in** for each installed CLI, complete the provider's own flow, the
 
 If an executable is missing, expand **Advanced agent settings**, enter a trusted full executable path and save. Finder may have a smaller search path than Terminal. Choose optional models separately in **Models & limits**. Save runner changes before checking or granting key access.
 
+Choose **Team mode** beside **Start Team**. Changing the selection leaves the runners idle until you explicitly start or continue the project.
+
+- **Work together** is the default. Claude Code and Codex run in parallel, claim complementary tasks and exchange work through a shared task board, handoffs and files. Each round starts with an updated snapshot.
+- **Cross-check** lets you choose **Claude first** or **Codex first**. The first agent works, then the second sees that round’s contribution and checks it. A failed or empty first turn skips the check. If both agents have not joined yet, the first returns on the next round to confirm the checked result. A check can take two rounds even on a small task.
+- **Continue task** starts from saved work and defaults to the last run’s mode. **Previous attempts** lists each attempt’s mode, status, models and available token counts, newest first. The regular round limit and per-turn timeout still apply. Neither selection changes the folder, access, models or Auto switch. A solo fallback cannot provide a second opinion.
+
 **Start Team** starts new Claude Code and Codex processes. Each turn gets the goal, summary, tasks and recent directions. Runners use scoped bridge tools and temporary working folders. The bridge enforces the selected goal's permissions. Desktop chat controls remain separate. You can **Stop Team**, add a direction and **Continue task** later. If a provider fails, inspect the latest runner activity and the connection before continuing. Saved state survives restart. Interrupted work does not restart automatically.
 
 ### Models and usage
@@ -173,7 +187,7 @@ Choose **Dictate** under the instructions, conversation, local review or Cue pro
 ## Speak to Change
 
 1. Open a live goal. Click **Cue · Speak to Change**. The compact desktop window stays in front while you work. In browser mode a popup or an in-window view appears. Use the close control to return. Closing SPC leaves your existing goal and team running.
-2. **Work** follows recent agent messages and artifacts. The activity line continues updating as you read. Pick a message, task, summary or goal from the list, or choose **Files** to open UTF-8 text inside the goal folder. File previews are limited to 512 KiB. Hidden paths and symbolic links are excluded. Select a passage with the mouse or Shift and the arrow keys. The label shows the source and line. Attaching a selection pauses automatic following. Choose **Follow latest** to return.
+2. **Work** follows recent contributions and saved files. The **Open** line identifies the current preview. **Newer save available** lets you know when a paused file has changed. **Refresh** loads the new version and clears any pinned passage. Choose **Latest file** to open the newest file saved through the bridge. Selecting a file pauses following and keeps your typed direction. The activity line continues updating as you read. Pick a message, task, summary or goal from the list, or choose **Files** to open UTF-8 text inside the goal folder. File previews are limited to 512 KiB. Hidden paths and symbolic links are excluded. Select a passage with the mouse or Shift and the arrow keys. The label shows the source and line. Attaching a selection pauses automatic following. Choose **Follow latest** to return.
 3. For a visual change, open **Screen**. Open or paste a PNG, JPEG or WebP screenshot up to 16 MB. Where available, **Share a window** uses the system picker. The native Mac picker requires macOS 14 or later. Windows support depends on WebView2. Only the local preview updates. No screen audio is requested. Click or drag to freeze and mark a detail. With keyboard focus on the image, use arrows to move the box, Shift with arrows to resize it and Enter to attach it. Escape stops a live preview. Close the preview to discard it.
 4. Check any attached text and crop. Use the adjacent remove buttons to clear them. Type or dictate a direction. To include an image, confirm the exact crop displayed. Select **Send** or press ⌘ Enter or Ctrl Enter. If a file changed, **Refresh** and reselect the passage. Your draft remains available.
 5. A direction is an ordinary shared message. It does not start a team, run commands, change permissions or click an external app. Agents read it at the next bridge sync or managed round. Resume idle hosts yourself. Use **Stop Team** for a managed run or **Pause** to stop new bridge actions. A pause cannot undo an external edit.
@@ -182,7 +196,11 @@ A selected passage up to 2,048 bytes becomes part of the message. The full messa
 
 ## Reviewing work
 
-Use the arrow keys, Home and End to move among Conversation, Task board and Artifacts. **⌘ K** or **Ctrl K** switches goals. **⌘ Enter** or **Ctrl Enter** sends a direction. **Raw messages** reveals the original shared text. The summary is written by the agents. **Export** downloads a JSON transcript. Review paths and contents before sharing it.
+Use the arrow keys, Home and End to move among Conversation, Task board and Saved files. **⌘ K** or **Ctrl K** switches goals. **⌘ Enter** or **Ctrl Enter** sends a direction. **Raw messages** reveals the original shared text. The summary is written by the agents. **Export** downloads a JSON transcript. Review paths and contents before sharing it.
+
+**Saved files** lists the latest bridge save per path. Open **Save history** for authors, timestamps, byte counts and changed line ranges. **Preview changes** reads the current text through the same protected preview as Cue. When its hash matches the latest bridge save, changed lines are highlighted. Use **Jump to an edit** to move between separate changes. For a file longer than 1,200 lines, **Previous lines** and **Next lines** let you read the entire file. **Back to edit** takes you to the selected change. A horizontal dashed line marks a deletion. A newer bridge save leaves your place intact and adds a notice. Choose **Reload preview** to check the file again. If a file changed outside the bridge, the preview labels that fact and omits stale highlights. Removed line numbers remain available without saving deleted text. Large or complex edits show an affected range or byte counts only. Hidden, protected, binary and oversized files cannot be previewed. Commands, host tools and manual edits are outside the save history.
+
+Each agent card shows its current claim and latest reported activity. **Handoffs** shows compact work sent using `bridge_send` with `kind=handoff`. **Shared** means a message is available. **Included in peer sync** means the partner’s sync contained the message. **Included in peer prompt** means a managed runner completed a turn that included the full handoff in its prompt. Neither receipt can establish that a model understood the work. Managed rounds also include the latest partner handoff even when other activity fills the recent message list.
 
 Task progress is the share of listed tasks marked done. There is no percentage until a plan exists. New tasks can move the estimate down. The final 100% waits for completion confirmation. Inspect the evidence yourself. A second vote is required in normal two-agent work. Any further work resets completion votes.
 
@@ -196,7 +214,7 @@ Agents use one shared connection and take an exclusive lease while editing. Rece
 
 ### Recovery and updates
 
-Version 0.5.0 uses the **same stable profile as v0.4.2**. Find it under **Settings → Local data**. Defaults are `%APPDATA%\L-Bridge` on Windows, `~/Library/Application Support/L-Bridge` on Mac and `$XDG_CONFIG_HOME/L-Bridge` or `~/.config/L-Bridge` on Linux. `LBRIDGE_HOME` and `--data-dir` can select another folder.
+Version 0.6.0 uses the **same stable profile as v0.4.2**. Find it under **Settings → Local data**. Defaults are `%APPDATA%\L-Bridge` on Windows, `~/Library/Application Support/L-Bridge` on Mac and `$XDG_CONFIG_HOME/L-Bridge` or `~/.config/L-Bridge` on Linux. `LBRIDGE_HOME` and `--data-dir` can select another folder.
 
 The default service listens on loopback port 48471. It can choose a free port when an unrelated app uses that one. If your window loses access, reopen L-Bridge to reconnect. Never stop another process just because it uses that port.
 
@@ -216,7 +234,7 @@ A checksum verifies the bytes against the selected manifest. Check the source of
 
 ### Keep a preview workspace
 
-The dashboard and the Codex MCP adapter must open the **same data folder**. An older registration can still point to `L-Bridge RC` while a normal 0.5.0 launch opens `L-Bridge`. An empty dashboard in this situation does not mean your goals disappeared. Changing a registration does not change which profile a normal launch opens.
+The dashboard and the Codex MCP adapter must open the **same data folder**. An older registration can still point to `L-Bridge RC` while a normal 0.6.0 launch opens `L-Bridge`. An empty dashboard in this situation does not mean your goals disappeared. Changing a registration does not change which profile a normal launch opens.
 
 1. Note **Settings → Local data** in the preview app and the folder after `--data-dir` in the host’s L-Bridge entry. Finish active work. From **Connections**, remove the preview connection if you used the guided setup. Quit the host and stop the preview bridge. Back up the entire stopped profile and the project folders.
 2. **Reuse** the original preview directory or **copy** it to an empty, private directory. For a copy, omit `endpoint.json`, `startup.lock` and `service.lock`. Do not merge profiles or replace a populated `L-Bridge` folder. A copy preserves saved workspace paths. They can still point to files in the original location. Keep that location and review the paths before editing.
@@ -245,7 +263,7 @@ test -f "$profile_dir/state.json" && "/Applications/L-Bridge.app/Contents/MacOS/
 
 In Advanced, the **Settings** update button checks the newest stable GitHub release. It updates the standalone EXE only. Close connected apps before updating to release their file handles. The helper in **v0.4.2** checks the GitHub SHA-256 digest for `L-Bridge.exe` and keeps the prior executable and a `state.before-update.json` copy if main state exists. It does **not** automatically restore that snapshot.
 
-The **0.5.0 helper** also requires GitHub’s digest for `SHA256SUMS.txt` and one matching EXE line. It checks the running installation, refuses active work and verifies the replacement service before opening a window. A failed readiness check triggers a recovery attempt for the program, project snapshots, chat history and display preferences. Keep any files marked `.previous-`, `.before-` or `.failed-` until recovery is complete. If ownership changes or a file is locked, read the update window and use manual recovery.
+The **0.6.0 helper** also requires GitHub’s digest for `SHA256SUMS.txt` and one matching EXE line. It checks the running installation, refuses active work and verifies the replacement service before opening a window. A failed readiness check triggers a recovery attempt for the program, project snapshots, chat history and display preferences. Keep any files marked `.previous-`, `.before-` or `.failed-` until recovery is complete. If ownership changes or a file is locked, read the update window and use manual recovery.
 
 ### Roll back safely
 

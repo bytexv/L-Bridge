@@ -33,7 +33,7 @@ const helpTopics = {
   },
   start: {
     title: 'Start both agents here',
-    text: 'Start Team launches installed, signed-in Claude Code and Codex runners on this goal. It creates new working sessions, not turns in existing chat windows. Stop Team cancels those runners. Desktop plugins remain a separate, manually started option.',
+    text: 'Start Team launches new Claude Code and Codex sessions for this goal. Work together runs both in parallel. Cross-check runs the selected agent first, then the other checks its work. Stop Team cancels running and queued turns. You control desktop chats separately.',
   },
   runners: {
     title: 'Connect the installed runners',
@@ -41,7 +41,7 @@ const helpTopics = {
   },
   rounds: {
     title: 'A bounded collaboration loop',
-    text: 'Each round starts both agents with the goal, summary, tasks and recent updates. They do a useful piece of work, then return. The coordinator starts the next round until completion, error, pause, the round limit, or two rounds without progress.',
+    text: 'Each round gives both agents the goal, summary, tasks and recent updates. Cross-check waits for a contribution before launching the second agent. The coordinator starts the next round until completion, error, pause, the round limit, or two rounds without progress.',
   },
   timeout: {
     title: 'Time allowed for one agent turn',
@@ -142,7 +142,7 @@ const guideSteps = [
   {
     tag: 'Review the result',
     title: 'Check the work',
-    text: 'The task board shows ownership and evidence. Artifacts lists files saved through the bridge. Shared tool results appear in the conversation. Both agents must confirm completion.',
+    text: 'The task board shows ownership and evidence. Saved files shows changes written through the bridge. Preview compares the current file with the last save. Shared tool results appear in the conversation. Both agents must confirm completion.',
     action: 'Run the checks in your brief and inspect the result yourself.',
   },
   {
@@ -249,6 +249,10 @@ function restoreGoalForm() {
       else input.value = value;
     }
   }
+  // Restoring values programmatically does not fire change events.
+  const form = modal.querySelector('#new-form');
+  form?.elements.role_mode?.onchange?.();
+  workspaceUI.wireAccess(form);
 }
 document.addEventListener('DOMContentLoaded', () =>
   modal.addEventListener('cancel', (e) => {

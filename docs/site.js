@@ -216,6 +216,11 @@ projectExample();
 const examples = {
   chat: {
     title: 'Who should answer?',
+    team: [
+      ['Science teacher', 'This is called the Moon illusion. The Moon looks bigger near the horizon, but the view through a camera barely changes.'],
+      ['Experiment designer', 'Test it with two photos from the same spot and at the same zoom. Compare the width of the Moon in both pictures.'],
+      ['Combined by Claude', 'That big Moon near the trees is a trick of how we see things. Scientists still debate exactly why it happens. Try taking one photo as the Moon rises and another when it’s high in the sky. Keep your camera in the same spot and use the same zoom. The Moon will look almost the same size in both photos.'],
+    ],
     prompt: 'Why does the Moon look bigger near the horizon? Explain it to a curious ten-year-old.',
     a: [
       'Science teacher',
@@ -232,6 +237,11 @@ const examples = {
   },
   work: {
     title: 'What are we working on?',
+    team: [
+      ['Copywriter', 'Can you spot a photo hiding on a familiar street? Bring your phone and see your neighborhood in a new light.'],
+      ['Organizer', 'Meet at the library steps on Saturday at 8 AM. The walk is on, rain or shine. No special camera needed.'],
+      ['Combined by Claude', 'Can you spot a photo hiding on a familiar street? Join our Saturday photo walk at 8 AM at the library steps, rain or shine. Bring your phone and see the neighborhood in a new light.'],
+    ],
     prompt:
       'Write a launch note for our photo walk. Saturday at 8 AM, rain or shine. Meet at the library steps. Phones welcome.',
     a: [
@@ -249,6 +259,11 @@ const examples = {
   },
   code: {
     title: 'What are we building?',
+    team: [
+      ['Developer', 'Add the numbers with values.reduce((a, b) => a + b, 0), then divide by values.length.'],
+      ['API designer', 'Return null for an empty array so callers can distinguish missing data from an average of zero. Test both cases.'],
+      ['Combined by Claude', 'function mean(values) {\n  if (!values.length) return null\n  return values.reduce((a, b) => a + b, 0) / values.length\n}\n\nmean([]) returns null. mean([-1, 1]) returns 0.'],
+    ],
     prompt:
       'Write a JavaScript function that returns the average of an array of numbers. What should happen with an empty array?',
     a: [
@@ -270,24 +285,28 @@ let example = 'chat',
   played = false;
 function renderDemo() {
   const e = examples[example],
-    pair = style === 'together';
+    pair = style === 'together',
+    review = style === 'crosscheck';
   get('#product').classList.toggle('played', played);
   get('#answers').hidden = !played;
   get('#play').firstChild.textContent = played ? 'Reset example ' : 'Run example ';
   get('#sample').textContent = e.prompt;
   get('#task').textContent = e.title;
-  get('#route').textContent = pair ? 'Claude drafts   →   ChatGPT reviews' : 'Two independent answers';
+  get('#route').textContent = pair
+    ? 'Claude starts → ChatGPT builds → Claude combines'
+    : review ? 'Claude drafts → ChatGPT reviews' : 'Two independent answers';
+  get('#shared-result').hidden = !pair;
   get('#announcement').textContent = played
     ? pair
-      ? 'Draft and reviewed answer shown.'
-      : 'Two independent replies shown.'
+      ? 'Both contributions and one shared answer shown.'
+      : review ? 'Draft and reviewed answer shown.' : 'Two independent replies shown.'
     : 'Example ready.';
   for (const button of all('[data-example]'))
     button.setAttribute('aria-pressed', String(button.dataset.example === example));
   for (const button of all('[data-style]'))
     button.setAttribute('aria-pressed', String(button.dataset.style === style));
   all('#answers article').forEach((article, i) => {
-    const [role, text] = i ? (pair ? e.b : e.other) : e.a;
+    const [role, text] = pair ? e.team[i] : i === 2 ? ['', ''] : i ? (review ? e.b : e.other) : e.a;
     article.querySelector('h4 span').textContent = role;
     article.querySelector('p').textContent = text;
   });
@@ -362,9 +381,13 @@ function bridge() {
     return y + Math.sin(d * 10 + u * 0.8 + band) * k * depth * 0.045;
   }
   function render() {
-    w = wrap.clientWidth;
-    h = wrap.clientHeight;
-    scale = Math.min(2, window.devicePixelRatio || 1, Math.sqrt(5200000 / (w * h)));
+    const width = wrap.clientWidth, height = wrap.clientHeight;
+    if (!width || !height) return;
+    const ratio = Math.min(2, window.devicePixelRatio || 1, Math.sqrt(5200000 / (width * height)));
+    if (width === w && height === h && ratio === scale) return;
+    w = width;
+    h = height;
+    scale = ratio;
     for (const c of [canvas, layer]) {
       c.width = Math.round(w * scale);
       c.height = Math.round(h * scale);
@@ -488,6 +511,9 @@ function bridge() {
     visible = entry.isIntersecting;
     update();
   }).observe(wrap);
+  // Paint the static scene even if the browser defers animation frames
+  // after navigation. The first resize notification can reuse this frame.
+  render();
   let resize = 0;
   new ResizeObserver(() => {
     cancelAnimationFrame(resize);

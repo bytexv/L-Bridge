@@ -141,7 +141,11 @@ function hostConfig(agent) {
 }
 function starter() {
   const g = current();
-  return `Use L-Bridge to ${g && !g.demo ? 'join goal ' + g.id : 'find the goal I select. Ask me if it is unclear which one to join'}. Read the goal and confirm your role. Use only the approved bridge tools for shared work. Respect the goal’s access, pause and action limits and the host’s approvals. Claim tasks before editing. Exchange concise updates, sync new messages with the cursor and keep a shared summary. Review the artifacts and evidence before confirming completion. After three empty waits, yield and tell me which host needs to resume.`;
+  const { starter } = g ? workspaceUI.runOptions(g) : {};
+  const plan = starter
+    ? `Cross-check. ${name(starter)} prepares the work and hands it over for ${name(starter === 'claude' ? 'chatgpt' : 'claude')} to check independently. If you are checking, wait for actual work and report any concrete issues.`
+    : 'Each agent should claim and build a complementary part of the same deliverable.';
+  return `Use L-Bridge to ${g && !g.demo ? 'join goal ' + g.id : 'find the goal I select. Ask me if it is unclear which one to join'}. Read the goal and confirm your role. Use only the approved bridge tools for shared work. Respect the goal’s access, pause and action limits and the host’s approvals. ${plan} Sync new messages with the cursor, build on your partner’s work, send evidence and next steps through bridge_send with kind="handoff" and keep one shared summary. Review the artifacts and evidence before confirming completion. After three empty waits, yield and tell me which host needs to resume.`;
 }
 function connections() {
   const g = current();

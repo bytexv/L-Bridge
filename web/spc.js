@@ -4,6 +4,7 @@
 const steering = (() => {
   let selectedText = null,
     source = null,
+    openedDigest = '',
     followed = '',
     follow = true,
     request = 0,
@@ -34,19 +35,23 @@ const steering = (() => {
     if (g.summary) rows.push({ kind: 'summary', key: '', title: 'Shared summary', time: '' });
     for (const item of g.tasks)
       rows.push({ kind: 'task', key: item.id, title: `Task · ${shorten(item.title)}`, time: '' });
+    const saves = new Map();
     for (const m of g.messages) {
+      if (m.change) saves.set(m.change.path, m.seq);
       if (m.kind === 'goal') continue;
       rows.push({
         kind: 'message',
         key: String(m.seq),
         title: `#${m.seq} ${name(m.agent)} · ${shorten(m.summary || m.body)}`,
         time: m.time,
+        seq: m.seq,
         agent: m.agent,
+        type: m.kind,
       });
     }
     for (const f of g.artifacts)
-      rows.push({ kind: 'file', key: f.path, title: f.path, time: f.time, hash: f.hash });
-    rows.sort((a, b) => (b.time || '').localeCompare(a.time || ''));
+      rows.push({ kind: 'file', key: f.path, title: f.path, time: f.time, hash: f.hash, seq: saves.get(f.path) });
+    rows.sort(workspaceUI.newestFirst);
     return rows;
   }
   function layout(g) {
@@ -72,6 +77,10 @@ const steering = (() => {
         </div>
         <div id="spc-text">
           <div class="spc-files"><select id="spc-source" aria-label="Project text to preview"></select><button class="btn small" type="button" id="spc-files">Files…</button></div>
+          <div class="spc-opened">
+            <span id="spc-opened" role="status">Opening preview…</span>
+            <button type="button" class="text-link" id="spc-result" hidden>Latest file</button>
+          </div>
           <div class="spc-filelist" hidden>
             <div class="spc-breadcrumb"><button type="button" data-spc-parent>Up</button><b></b><button type="button" data-spc-done>Done</button></div>
             <div id="spc-folder" role="group" aria-label="Choose a project file"></div>
@@ -132,15 +141,38 @@ const steering = (() => {
     live.previousElementSibling.className = 'dot ' + g.status;
   }
 
+  // A paused preview and its pinned passage belong to the version that
+  // was opened. Keep both in place when a partner saves the same path.
+  function describeSource(g) {
+    if (!source) return;
+    const file = source.kind === 'file';
+    const receipt = file && g?.artifacts.find((a) => a.path === source.key);
+    const changed = receipt && source.file_hash !== receipt.hash;
+    const status = !changed ? 'Open' : openedDigest === receipt.hash ? 'Changed on disk' : 'Newer save available';
+    const label = status + ' · ' + (file ? source.key : source.label);
+    const opened = $('#spc-opened');
+    text(opened, label);
+    opened.title = label;
+  }
+
   function updateSources(g) {
+    describeSource(g);
     const rows = sourceOptions(g);
     const pick = $('#spc-source');
+    const file = rows.find((r) => r.kind === 'file');
+    const shortcut = $('#spc-result');
+    shortcut.hidden = !file;
+    shortcut.title = file ? 'Preview latest bridge save · ' + file.key : '';
+    shortcut.dataset.file = file?.key || '';
+    // A write also emits an artifact message containing only a path and
+    // a digest. Follow the actual file, not that bookkeeping message.
     const newest =
-      rows.find(
-        (r) => r.kind === 'file' || (r.kind === 'message' && ['claude', 'chatgpt'].includes(r.agent)),
-      ) || rows.find((r) => r.kind === 'goal');
+      rows.find((r) => r.kind === 'file' || (r.kind === 'message' &&
+        ['claude', 'chatgpt'].includes(r.agent) &&
+        ['work', 'handoff', 'review', 'decision', 'question', 'runner_output', 'summary'].includes(r.type)))
+      || rows.find((r) => r.kind === 'goal');
     const next = keyFor(newest.kind, newest.key);
-    const stamp = next + (newest.hash || '');
+    const stamp = next + (newest.hash || '') + (newest.time || '');
     if (watched && !rows.some((r) => keyFor(r.kind, r.key) === watched)) {
       const [kind, key] = JSON.parse(watched);
       rows.unshift({ kind, key, title: key });
@@ -179,11 +211,20 @@ const steering = (() => {
     $('#spc-source').value = choice;
     preview.value = '';
     preview.placeholder = 'Reading preview…';
+    const opened = $('#spc-opened');
+    text(opened, 'Opening preview…');
+    opened.title = '';
     try {
       const result = await api('spc/preview', { goal_id: spcGoal, kind, key });
       if (seq !== request) return;
       source = result;
+      const g = current();
+      openedDigest = kind === 'file' ? g?.artifacts.find((a) => a.path === key)?.hash || '' : '';
+      describeSource(g);
       preview.value = source.text;
+      // Setting a textarea value puts the caret at the end. Focusing it
+      // after Latest file would otherwise scroll straight to the last line.
+      preview.setSelectionRange(0, 0);
       preview.placeholder = 'Nothing here yet.';
       preview.scrollTop = 0;
       preview.setAttribute('aria-label', source.label + ' preview');
@@ -192,6 +233,7 @@ const steering = (() => {
     } catch (error) {
       if (seq !== request) return;
       preview.placeholder = error.message;
+      text(opened, 'Preview unavailable');
       $('#spc-hint').textContent = 'Choose another item or refresh.';
     }
   }
@@ -700,6 +742,17 @@ const steering = (() => {
       load(e.target.value);
     };
     $('#spc-files').onclick = () => showFiles();
+    $('#spc-result').onclick = async (event) => {
+      const file = event.currentTarget.dataset.file;
+      if (!file || busy) return;
+      if (selectedText && !confirm('Remove the pinned passage and open the latest saved file? Your typed direction stays here.')) return;
+      hideFiles();
+      await load(keyFor('file', file));
+      if (source?.kind === 'file' && source.key === file) {
+        $('#spc-preview').focus();
+        $('#spc-preview').scrollIntoView({ block: 'nearest' });
+      }
+    };
     $('[data-spc-done]').onclick = () => {
       hideFiles();
       $('#spc-files').focus();

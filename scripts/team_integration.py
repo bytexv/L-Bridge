@@ -61,8 +61,65 @@ def mock_runner():
     gid = re.search(r'"goal_id":"([a-z0-9]+)"', prompt).group(1)
     c = Client(cfg['command'], cfg['args'], cfg['env']['LBRIDGE_RUN_TOKEN'])
     try:
-        c.call('bridge_join', goal_id=gid, role='Builder' if agent == 'claude' else 'Reviewer')
+        c.call('bridge_join', goal_id=gid, role='Route planner' if agent == 'claude' else 'Scheduler')
         snapshot = c.call('bridge_sync', goal_id=gid)
+        if 'ORDERED_TEST' in prompt:
+            seeded = json.loads(prompt.rsplit('\n', 1)[-1])
+            assert seeded['style'] == 'crosscheck'
+            first = seeded['starter']
+            if agent == first:
+                assert 'You go first' in prompt and 'You go first' in snapshot['instruction']
+                if len(snapshot['roles']) == 1:
+                    value = 'Draft-' + os.urandom(12).hex()
+                    c.call('bridge_send', goal_id=gid, kind='handoff', body=value, summary='Check the new draft.', nonce='draft')
+                    c.call('bridge_summary', goal_id=gid, text=value, expected_version=snapshot['summary_version'])
+                else:
+                    value = snapshot['summary']
+                    assert list(seeded['confirmations'].values())==['Checked '+value]
+                    c.call('bridge_finish', goal_id=gid, evidence='Shared '+value)
+            else:
+                assert 'You go second' in prompt and 'You go second' in snapshot['instruction']
+                value = next(m['body'] for m in seeded['messages'] if m['kind']=='handoff' and m['from']==first)
+                assert value.startswith('Draft-') and value==snapshot['summary']
+                assert not seeded['confirmations']
+                c.call('bridge_finish', goal_id=gid, evidence='Checked '+value)
+            if agent == 'claude':
+                emit({'type':'result','subtype':'success','is_error':False,'result':'Finished this part.'})
+            else:
+                emit({'type':'turn.completed'})
+            return
+        if 'CO_BUILD_TEST' in prompt:
+            # Independent executables communicate exclusively through their
+            # scoped bridge adapters. Neither can predict the partner's text.
+            seeded = json.loads(prompt.rsplit('\n', 1)[-1])
+            other = 'claude' if agent == 'chatgpt' else 'chatgpt'
+            file = agent + '.txt'
+            step = int(re.search(r'round (\d+) of at most', prompt).group(1))
+            def write(text, previous=''):
+                return c.call('bridge_files',goal_id=gid,op='write',path=file,content=text,expected_hash=previous)
+            if step == 1:
+                token = os.urandom(8).hex()
+                receipt = write(agent + ' ' + token + '\n')
+                c.call('bridge_send', goal_id=gid, kind='handoff', body=token, summary='Use the new component in '+file, nonce='part')
+            elif step == 2:
+                def shared(board):
+                    return next(m['body'] for m in board['messages'] if m['kind']=='handoff' and m['from']==other)
+                assert shared(seeded)==shared(snapshot)
+                text = c.call('bridge_files',goal_id=gid,op='read',path=other+'.txt')['content']
+                assert shared(snapshot) in text
+                own = c.call('bridge_files',goal_id=gid,op='read',path=file)
+                write(own['content'] + 'Paired with ' + shared(snapshot) + '\n', own['hash'])
+                c.call('bridge_send', goal_id=gid, kind='handoff', body='Integrated '+other, summary='Integrated both components in '+file, nonce='merge')
+            elif step == 3 and agent=='claude':
+                c.call('bridge_summary',goal_id=gid,text='Each file includes both components.',expected_version=snapshot['summary_version'])
+            elif step == 4:
+                assert snapshot['summary']
+                c.call('bridge_finish',goal_id=gid,evidence='Both components integrated in '+file)
+            if agent=='claude':
+                emit({'type':'result','subtype':'success','is_error':False,'result':'Route work complete.'})
+            else:
+                emit({'type':'turn.completed'})
+            return
         if 'AUTO_SWITCH_TEST' in prompt:
             failure = ('FAIL_CLAUDE' in prompt and agent == 'claude') or ('FAIL_CODEX' in prompt and agent == 'chatgpt') or 'FAIL_BOTH' in prompt
             solo = snapshot.get('solo_agent') == agent
@@ -207,11 +264,53 @@ def integration(exe):
             g=wait(switch,lambda g:g['team']['status']!='running')
             assert g['status']=='completed' and g['team']['solo_agent']=='chatgpt',g
             api('runner/settings',cfg)
+            pair = new_goal('CO_BUILD_TEST exchange components')
+            api('team/start', {'goal_id': pair})
+            g = wait(pair, lambda g: g['team']['status'] != 'running')
+            assert g['status']=='completed' and len(g['artifacts'])==2, g
+            parts=[(pathlib.Path(g['root'])/(a+'.txt')).read_text().splitlines() for a in ('claude','chatgpt')]
+            assert parts[0][0].split()[1] in parts[1][1] and parts[1][0].split()[1] in parts[0][1]
+            handoffs = [m for m in g['messages'] if m['kind']=='handoff']
+            assert len(handoffs)==4 and all(m.get('peer_sync') for m in handoffs), handoffs
+            changes = [m['change'] for m in g['messages'] if 'change' in m]
+            assert [c['action'] for c in changes]==['created','created','updated','updated']
+            assert all(c['lines']==[{'old':2,'new':2,'added':1,'removed':0}] for c in changes[-2:])
+            assert g['team']['style']=='together'
+            for first in ['claude','chatgpt']:
+                second = 'chatgpt' if first == 'claude' else 'claude'
+                check = new_goal('ORDERED_TEST verify the current draft')
+                api('team/start', {'goal_id':check,'style':'crosscheck','starter':first})
+                g = wait(check, lambda goal: goal['team']['status'] != 'running')
+                assert g['team']['status']=='completed' and g['team']['round']==2, g
+                assert g['team']['starter']==first and g['team']['style']=='crosscheck', g
+                assert g['votes']=={first:'Shared '+g['summary'],second:'Checked '+g['summary']}, g
+                draft = next(m for m in g['messages'] if m['kind']=='handoff')
+                assert draft.get('peer_prompt') and draft.get('peer_sync'), draft
+                assert [e['agent'] for e in g['team']['events'] if ' · starting ' in e['text']]==[first,second,first]
+            check = new_goal('NO_WORK_TEST empty first turn')
+            api('team/start', {'goal_id':check,'style':'crosscheck','starter':'chatgpt'})
+            g = wait(check, lambda goal: goal['team']['status'] != 'running')
+            assert g['team']['status']=='waiting' and g['team']['agents']['claude']['status']=='skipped',g
+            assert not any(e['agent']=='claude' for e in g['team']['events'])
+            api('team/continue', {'goal_id':check})
+            g = wait(check, lambda goal: goal['team']['status'] != 'running')
+            assert g['team']['starter']=='chatgpt' and g['team']['style']=='crosscheck'
+            check = new_goal('FAIL_TEST failed first turn')
+            api('team/start', {'goal_id':check,'style':'crosscheck','starter':'claude'})
+            g = wait(check, lambda goal: goal['team']['status'] != 'running')
+            assert g['team']['status']=='error' and g['team']['agents']['chatgpt']['status']=='skipped',g
+            assert not any(e['agent']=='chatgpt' for e in g['team']['events'])
+            check = new_goal('WAIT_TEST cancellation before handoff')
+            api('team/start', {'goal_id':check,'style':'crosscheck','starter':'chatgpt'})
+            wait(check,lambda g:g['team']['agents']['chatgpt']['status']=='running' and g['team']['agents']['claude']['status']=='queued')
+            api('team/stop', {'goal_id':check})
+            g = wait(check, lambda goal: goal['team']['status'] != 'running',8)
+            assert g['team']['status']=='stopped' and not any(e['agent']=='claude' for e in g['team']['events'])
             idle = new_goal('NO_WORK_TEST: detect lack of progress')
             api('team/start', {'goal_id': idle})
             g = wait(idle, lambda g: g['team']['status'] != 'running')
             assert g['team']['status'] == 'waiting' and g['team']['round'] == 2, g
-            print(json.dumps({'result': 'PASS', 'checks': ['two executable runner fixtures', 'scoped stdio adapters', 'live shared MCP transport', 'native image handoff', 'shared artifact', 'automatic next rounds', 'completion handshake', 'reported usage', 'temporary credential cleanup', 'active user direction', 'stop cancels both children', 'provider failure preserves peer work', 'continue after error completes same goal', 'previous error retained', 'no-progress stop after two rounds','auto switch in both directions','inherited task ownership and evidence','solo completion without fake peer votes','both unavailable pauses','survivor failure stops','missing executable fallback']}))
+            print(json.dumps({'result': 'PASS', 'checks': ['two executable runner fixtures', 'bidirectional handoffs with unpredictable inputs', 'saved line changes', 'ordered checks both directions', 'empty draft stops before review', 'preserved mode on continue', 'failed first turn skips review', 'stop cancels queued review', 'scoped stdio adapters', 'live shared MCP transport', 'native image handoff', 'shared artifact', 'automatic next rounds', 'completion handshake', 'reported usage', 'temporary credential cleanup', 'active user direction', 'stop cancels both children', 'provider failure preserves peer work', 'continue after error completes same goal', 'previous error retained', 'no-progress stop after two rounds','auto switch in both directions','inherited task ownership and evidence','solo completion without fake peer votes','both unavailable pauses','survivor failure stops','missing executable fallback']}))
             api('shutdown', {})
             server.wait(timeout=6)
         finally:

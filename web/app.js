@@ -192,6 +192,7 @@ async function refreshState(force) {
       !$('.first-run #prompt')?.value
     )
       selected = state.goals.at(-1).id;
+    workspaceUI.checkPreview();
     const editing = modal.open && !force;
     if ((force || sig !== signature || spcGoal) && !editing) {
       render(!force);
@@ -234,11 +235,14 @@ function agentState(g, a) {
       {
         running: 'Running from L-Bridge',
         starting: 'Starting…',
+        queued: 'Waiting for the first agent',
+        skipped: 'Check skipped',
         unavailable: 'Unavailable',
         error: 'Turn failed',
       }[g.team.agents[a]?.status] || 'Between turns'
     );
   if (g.team?.agents[a]?.status === 'unavailable') return 'Unavailable';
+  if (g.team?.agents[a]?.status === 'skipped' && g.status !== 'completed') return 'Check skipped';
   if (g.team?.status === 'stopped') return 'Run stopped';
   if (g.team?.status === 'error') return 'Run ended';
   if (g.status === 'completed') return 'Completed';
@@ -249,23 +253,24 @@ function bridge(g) {
   return `<section class="bridge" aria-label="Agents and task progress">
       <div class="agent-strip">${agentCard(g, 'claude')}${agentCard(g, 'chatgpt')}${progressPanel(g)}</div>
       <div class="bridge-metrics">
-        <span>${icon('lock')} ${g.mode === 'commands' ? 'Files + commands' : g.mode === 'read' ? 'Read only' : 'Read + write files'}</span>
+        <span title="${esc(workspaceUI.modeSummary(g.mode))}">${icon('lock')} Advanced · ${!g.demo && ['files', 'commands'].includes(g.mode) ? 'File-capable · ' : ''}${esc(workspaceUI.modeName(g))}</span>
+        ${g.demo ? '' : `<button class="text-link saved-link" data-tab="artifacts">${icon('folder')} Saved files · ${g.artifacts.length}</button>`}
         <span>${icon('leaf')} Web research ${g.web_access ? 'on' : 'off'}</span>
 
         <span>${icon('signal')} ${formatBytes(g.bytes_sent)} shared</span>
         ${g.demo ? '' : quickButton() + '<button class="text-link" data-page="settings">Edit access</button>'}
       </div>
+      ${workspaceUI.handoffs(g)}
     </section>`;
 }
 function agentCard(g, a) {
   const status = agentState(g, a);
-  const runner = g.team?.agents[a];
   return `<div class="agent">${avatar(a)}<div class="agent-info">
     <h3>${a==='chatgpt'?'ChatGPT · Codex':name(a)}</h3>
     <p>${esc(g.agents[a]?.role || g.assigned_roles?.[a] || 'Agents choose their roles')}</p>
     <div class="agent-status"><span class="dot ${['Recently active', 'Running from L-Bridge'].includes(status) ? 'active' : ''}"></span>${esc(status)}</div>
     ${modelSummary(g,a)}
-    ${runner?.message && g.team?.status === 'running' ? `<p class="turn-summary">${esc(runner.message)}</p>` : ''}
+    ${workspaceUI.agentWork(g,a)}
     </div></div>`;
 }
 
@@ -374,6 +379,7 @@ function render(poll = false) {
   if (page === 'usage') usageUI.refresh();
   syncModelControls();
   wireEditor($('.first-run #new-form'));
+  workspaceUI.wireAccess($('#settings-form'));
   mountDesktopSetup($('#desktop-setup'));
   if (detailOpen && $('.run-details')) $('.run-details').open = true;
   const next = $('.feed');
@@ -398,6 +404,7 @@ function wireEditor(form) {
     }
     pendingGoal = null;
   }
+  workspaceUI.wireAccess(form);
   const mode=form.elements.role_mode;
   if(mode){
     mode.onchange=()=>{
@@ -424,8 +431,8 @@ function welcome() {
       ${canConnect() ? '<p>Use Claude and Codex with this workspace. No API key needed.</p>' + quickButton() : ''}
       ${desktopPanel(true)}
       <button class="text-link" data-page="connections">All connections ${icon('arrow', 13)}</button>
-      <h2>Managed runs</h2>
-      <p>Use Start Team after creating a goal to run Claude Code and Codex from here.</p>
+      <h2>Advanced · Project files</h2>
+      <p>Choose a folder and access below. To save files, choose Read + write files. Set up Claude Code and Codex, then choose Start Team in the project.</p>
       <button class="text-link" data-page="runners">Set up runners ${icon('arrow', 13)}</button>
       <h2>Local review</h2>
       <p>${state.offline_review ? 'Review a draft with Qwen3 on this Mac. No sign-in or setup required.' : 'Ask a model running in Ollama, LM Studio or llama.cpp for feedback before sharing it.'}</p>
@@ -435,10 +442,10 @@ function welcome() {
 }
 
 function goalPage(g) {
-  return `${g.demo ? '<div class="demo-banner"><span>Sample goal · No models are connected.</span><button data-action="new">New goal</button></div>' : ''}<div class="page-heading"><div>${g.demo ? '' : `<div class="status-line"><span class="dot ${esc(g.status)}"></span> ${esc(status(g))}</div>`}<h1>${esc(g.title)}</h1><p class="subtext">${esc(g.prompt.length > 145 ? g.prompt.slice(0, 145) + '…' : g.prompt)}</p>${g.prompt.length > 145 ? `<details class="full-goal"><summary>Read full instructions</summary><p>${esc(g.prompt)}</p></details>` : ''}</div><div class="actions">${g.demo ? '' : `<button type="button" class="btn spc-open" data-open-spc>${icon('scope',17)}Cue · Speak to Change</button><button type="button" class="btn" data-action="local-model">Ask local model</button>`}<button class="btn" data-action="export">${icon('export')}Export</button>${g.status === 'completed' ? '<span class="note">Add a direction to reopen this goal.</span>' : !g.demo ? `<button class="btn team-start" data-action="${g.team?.status === 'running' ? 'team-stop' : g.team ? 'team-continue' : 'team-start'}">${icon(g.team?.status === 'running' ? 'pause' : 'play')}${g.team?.status === 'running' ? 'Stop Team' : g.team ? 'Continue task' : 'Start Team'}</button>${helpIcon('start')}${g.team?.status === 'running' ? '' : `<button class="btn" data-action="${g.status === 'active' ? 'pause' : 'resume'}">${icon(g.status === 'active' ? 'pause' : 'play')}${g.status === 'active' ? 'Pause' : 'Resume'}</button>`}` : ''}</div></div>${bridge(g)}${teamPanel(g)}<div class="body-grid"><section class="panel"><div class="panel-top"><div class="tabs" role="tablist" aria-label="Goal views">${[
+  return `${g.demo ? '<div class="demo-banner"><span>Sample goal · No models are connected.</span><button data-action="new">New goal</button></div>' : ''}<div class="page-heading"><div>${g.demo ? '' : `<div class="status-line"><span class="dot ${esc(g.status)}"></span> ${esc(status(g))}</div>`}<h1>${esc(g.title)}</h1><p class="subtext">${esc(g.prompt.length > 145 ? g.prompt.slice(0, 145) + '…' : g.prompt)}</p>${g.prompt.length > 145 ? `<details class="full-goal"><summary>Read full instructions</summary><p>${esc(g.prompt)}</p></details>` : ''}</div><div class="actions">${g.demo ? '' : `<button type="button" class="btn spc-open" data-open-spc>${icon('scope',17)}Cue · Speak to Change</button><button type="button" class="btn" data-action="local-model">Ask local model</button>`}<button class="btn" data-action="export">${icon('export')}Export</button>${g.status === 'completed' ? '<span class="note">Add a direction to reopen this goal.</span>' : !g.demo ? `${g.team?.status === 'running' ? '' : `<button class="btn" data-action="${g.status === 'active' ? 'pause' : 'resume'}">${icon(g.status === 'active' ? 'pause' : 'play')}${g.status === 'active' ? 'Pause' : 'Resume'}</button>`}` : ''}</div></div>${workspaceUI.runControls(g)}${bridge(g)}${teamPanel(g)}<div class="body-grid"><section class="panel"><div class="panel-top"><div class="tabs" role="tablist" aria-label="Goal views">${[
     ['conversation', 'Conversation'],
     ['tasks', 'Task board'],
-    ['artifacts', 'Artifacts'],
+    ['artifacts', 'Saved files'],
   ]
     .map(
       ([id, label]) =>
@@ -446,7 +453,7 @@ function goalPage(g) {
     )
     .join(
       '',
-    )}</div>${tab === 'conversation' ? `<button class="switch ${raw ? 'on' : ''}" data-action="raw" role="switch" aria-checked="${raw}" aria-label="Show raw messages"><span>Raw messages</span><i></i></button>` : ''}</div><div id="goal-view" role="tabpanel" tabindex="0" aria-labelledby="tab-${tab}">${tab === 'conversation' ? conversation(g) : tab === 'tasks' ? taskBoard(g) : artifacts(g)}</div></section><aside class="rail"><section class="summary"><h3>SUMMARY ${helpIcon('summary')}</h3><p>${esc(g.summary || 'The team can share decisions, open questions and next steps here.')}</p><small>${g.summary ? `${g.demo ? 'Scripted example' : esc(name(g.summary_by))} · Revision ${g.summary_version}` : 'Written by your agents. Always inspect the work.'}</small></section><section class="rail-card"><h3>Action allowance ${helpIcon('allowance')}<button data-page="settings" aria-label="Edit allowance">${icon('settings', 14)}</button></h3><div class="metric-line"><b>${g.actions} <span class="note">/ ${g.limit}</span></b><span>bridge actions</span></div><div class="mini-progress"><progress value="${Math.min(g.actions, g.limit)}" max="${g.limit}" aria-label="Actions used"></progress></div><p class="note">Pauses at the allowance. Runner token counts appear above when reported. This allowance limits bridge actions, not your bill.</p></section><section class="rail-card"><h3>${icon('folder', 15)} Your workspace</h3><div class="folder">${esc(g.root)}</div><div class="metric-line"><span>${g.mode === 'commands' ? 'Files + commands' : g.mode === 'read' ? 'Read only' : 'Read + write files'}</span><button class="btn small" data-action="folder" aria-label="Open workspace folder">Open ↗</button></div>${!g.demo ? '<button class="btn small" data-action="prompt">' + icon('copy', 12) + 'Copy host starter</button>' : ''}</section></aside></div>`;
+    )}</div>${tab === 'conversation' ? `<button class="switch ${raw ? 'on' : ''}" data-action="raw" role="switch" aria-checked="${raw}" aria-label="Show raw messages"><span>Raw messages</span><i></i></button>` : ''}</div><div id="goal-view" role="tabpanel" tabindex="0" aria-labelledby="tab-${tab}">${tab === 'conversation' ? conversation(g) : tab === 'tasks' ? taskBoard(g) : workspaceUI.files(g)}</div></section><aside class="rail"><section class="summary"><h3>SUMMARY ${helpIcon('summary')}</h3><p>${esc(g.summary || 'The team can share decisions, open questions and next steps here.')}</p><small>${g.summary ? `${g.demo ? 'Scripted example' : esc(name(g.summary_by))} · Revision ${g.summary_version}` : 'Written by your agents. Always inspect the work.'}</small></section><section class="rail-card"><h3>Action allowance ${helpIcon('allowance')}<button data-page="settings" aria-label="Edit allowance">${icon('settings', 14)}</button></h3><div class="metric-line"><b>${g.actions} <span class="note">/ ${g.limit}</span></b><span>bridge actions</span></div><div class="mini-progress"><progress value="${Math.min(g.actions, g.limit)}" max="${g.limit}" aria-label="Actions used"></progress></div><p class="note">Pauses at the allowance. Runner token counts appear above when reported. This allowance limits bridge actions, not your bill.</p></section><section class="rail-card"><h3>${icon('folder', 15)} Your workspace</h3><div class="folder">${esc(g.root)}</div><div class="metric-line"><span>${g.mode === 'commands' ? 'Files + commands' : g.mode === 'read' ? 'Read only' : 'Read + write files'}</span><button class="btn small" data-action="folder" aria-label="Open workspace folder">Open ${icon('arrow',12)}</button></div>${!g.demo ? '<button class="btn small" data-action="prompt">' + icon('copy', 12) + 'Copy host starter</button>' : ''}</section></aside></div>`;
 }
 function conversation(g) {
   const msgs = g.messages;
@@ -472,11 +479,8 @@ function taskBoard(g) {
     )
     .join('')}</div>`;
 }
-function artifacts(g) {
-  return `<div class="artifact-list">${g.artifacts.length ? g.artifacts.map((a) => `<article class="artifact">${icon('file', 24)}<div><b>${esc(a.path)}</b><small>${formatBytes(a.bytes)} · ${esc(name(a.agent))} · ${esc(a.hash.slice(0, 12))}</small></div></article>`).join('') : `<div class="empty">${icon('folder', 35)}<h3>No artifacts yet</h3><p>Files saved with L-Bridge appear here with their author and version hash. Files made through host tools stay in the workspace.</p><button class="btn small" data-action="folder">Open workspace ${icon('arrow', 12)}</button></div>`}</div>`;
-}
 function settings(g) {
-  return `<div class="page-heading"><div><h1>Settings</h1><p class="subtext">Pick System, Light or Dark. Appearance changes save immediately.</p></div></div>${appearance.panel()}${easyUI.preferencesLinks(g)}${learningSettings()}${g && !g.demo ? `<form class="settings-block" id="settings-form"><h3>${esc(g.title)}</h3><div class="settings-row"><span>Workspace access ${helpIcon('access')}</span><select name="mode" aria-label="Workspace access"><option value="read" ${g.mode === 'read' ? 'selected' : ''}>Read only</option><option value="files" ${g.mode === 'files' ? 'selected' : ''}>Read + write files</option><option value="commands" ${g.mode === 'commands' ? 'selected' : ''}>Files + commands</option></select></div><div class="settings-row"><span>Action allowance ${helpIcon('allowance')}</span><input type="number" name="limit" min="10" max="10000" value="${g.limit}" aria-label="Action allowance"></div><label class="help-setting"><span><b>Web research ${helpIcon('web')}</b><small>Enable live search and page fetching for this goal. Queries go to providers and websites. Changing this stops the current team; press Continue task.</small></span><input type="checkbox" name="web_access" ${g.web_access ? 'checked' : ''} aria-label="Web research"></label><label class="help-setting"><span><b>Auto switch ${helpIcon('auto-switch')}</b><small>In Start Team, if one runner fails, let the other take over this goal and unfinished tasks. Completion may have no second-agent review. Changing this stops the current team.</small></span><input type="checkbox" name="auto_switch" ${g.auto_switch ? 'checked' : ''} aria-label="Auto switch"></label><p>File tools stay within the selected workspace. Commands run with your operating-system user’s permissions; the workspace is their starting directory, not a sandbox.</p><button class="btn dark">Save workspace settings</button></form>` : '<div class="hint">Create or select a live goal to adjust its workspace access and allowance.</div>'}<section class="settings-block"><h3>Usage and limits</h3><button class="text-link" data-page="models">Choose models and view provider usage ${icon('arrow',13)}</button><p>Agents sync new messages using a cursor, exchange compact work in any language, and refer to files by path and hash. Readable summaries keep you in the loop. There’s no automatic model call to summarize the chat.</p><p>Provider limits and token counts are shown separately from the workspace action allowance. The default allowance is 120 bridge work actions per goal.</p></section><section class="settings-block"><h3>Updates</h3><p>${state.platform === 'windows' ? 'Back up your local data, stop active work and quit connected apps. This updates the Windows EXE. Reconnect desktop clients if you move the app.</p><button class="btn" data-action="update-app">Check &amp; install update</button>' : 'Back up your local data and stop the bridge before replacing the app. Use Downloads and release notes to check for a new version.</p>'}<p><a href="https://github.com/bytexv/L-Bridge/releases" target="_blank" rel="noopener">Downloads and release notes ↗</a></p></section><section class="settings-block"><h3>Local data</h3><div class="folder">${esc(state.data_dir || 'Local application data')}</div><p>Goals and transcripts are stored here. Each goal may use its own folder for files. Model credentials are kept separate from goal data.</p><button class="btn" data-action="shutdown">Stop local bridge</button><p class="note"><b>Closing this window leaves L-Bridge running.</b> Use Stop local bridge to exit. ${state.platform === 'windows' ? 'Open L-Bridge.exe again to restart it.' : 'Reopen the application to restart it.'}</p></section>`;
+  return `<div class="page-heading"><div><h1>Settings</h1><p class="subtext">Pick System, Light or Dark. Appearance changes save immediately.</p></div></div>${appearance.panel()}${easyUI.preferencesLinks(g)}${learningSettings()}${g && !g.demo ? `<form class="settings-block" id="settings-form"><h3>${esc(g.title)}</h3><div class="settings-row"><span>Workspace access ${helpIcon('access')}</span><select name="mode" aria-label="Workspace access"><option value="read" ${g.mode === 'read' ? 'selected' : ''}>Read only</option><option value="files" ${g.mode === 'files' ? 'selected' : ''}>Read + write files</option><option value="commands" ${g.mode === 'commands' ? 'selected' : ''}>Files + commands</option></select></div><p role="status" data-access-guide></p><div class="settings-row"><span>Action allowance ${helpIcon('allowance')}</span><input type="number" name="limit" min="10" max="10000" value="${g.limit}" aria-label="Action allowance"></div><label class="help-setting"><span><b>Web research ${helpIcon('web')}</b><small>Enable live search and page fetching for this goal. Queries go to providers and websites. Changing this stops the current team; press Continue task.</small></span><input type="checkbox" name="web_access" ${g.web_access ? 'checked' : ''} aria-label="Web research"></label><label class="help-setting"><span><b>Auto switch ${helpIcon('auto-switch')}</b><small>In Start Team, if one runner fails, let the other take over this goal and unfinished tasks. Completion may have no second-agent review. Changing this stops the current team.</small></span><input type="checkbox" name="auto_switch" ${g.auto_switch ? 'checked' : ''} aria-label="Auto switch"></label><p>File tools stay within the selected workspace. Commands run with your operating-system user’s permissions; the workspace is their starting directory, not a sandbox.</p><button class="btn dark">Save workspace settings</button></form>` : '<div class="hint">Create or select a live goal to adjust its workspace access and allowance.</div>'}<section class="settings-block"><h3>Usage and limits</h3><button class="text-link" data-page="models">Choose models and view provider usage ${icon('arrow',13)}</button><p>Agents sync new messages using a cursor, exchange compact work in any language, and refer to files by path and hash. Readable summaries keep you in the loop. There’s no automatic model call to summarize the chat.</p><p>Provider limits and token counts are shown separately from the workspace action allowance. The default allowance is 120 bridge work actions per goal.</p></section><section class="settings-block"><h3>Updates</h3><p>${state.platform === 'windows' ? 'Back up your local data, stop active work and quit connected apps. This updates the Windows EXE. Reconnect desktop clients if you move the app.</p><button class="btn" data-action="update-app">Check &amp; install update</button>' : 'Back up your local data and stop the bridge before replacing the app. Use Downloads and release notes to check for a new version.</p>'}<p><a href="https://github.com/bytexv/L-Bridge/releases" target="_blank" rel="noopener">Downloads and release notes ↗</a></p></section><section class="settings-block"><h3>Local data</h3><div class="folder">${esc(state.data_dir || 'Local application data')}</div><p>Goals and transcripts are stored here. Each goal may use its own folder for files. Model credentials are kept separate from goal data.</p><button class="btn" data-action="shutdown">Stop local bridge</button><p class="note"><b>Closing this window leaves L-Bridge running.</b> Use Stop local bridge to exit. ${state.platform === 'windows' ? 'Open L-Bridge.exe again to restart it.' : 'Reopen the application to restart it.'}</p></section>`;
 }
 function showModal(html) {
   dictation.cancel();
@@ -501,11 +505,11 @@ function editor(inline) {
   <div class="field"><label for="prompt">Instructions ${helpIcon('prompt')}</label>
    <textarea id="prompt" name="prompt" placeholder="Describe the work and how the team should check it." required maxlength="32000"></textarea>${dictation.controls("prompt")}</div>
   <div class="field folder-field"><label for="root">Workspace folder <span class="note">optional</span> ${helpIcon('workspace')}</label>
-    <input id="root" name="root" placeholder="Leave blank for a new local folder"><small>Paste or drop a full folder path. Use Browse for a folder on disk.</small></div>
+    <input id="root" name="root" placeholder="Leave blank for a new local folder"><small>Choose a dedicated folder with only the files you want to share. Leave blank for a new local folder.</small></div>
   <div class="field-row">
     <div class="field"><label for="mode">Agent access ${helpIcon('access')}</label>
       <select id="mode" name="mode"><option value="files">Read + write files</option><option value="commands">Files + commands</option><option value="read">Read only</option></select>
-      <small>Commands use your OS permissions.</small></div>
+      <small role="status" data-access-guide></small></div>
     <div class="field"><label for="limit">Action allowance ${helpIcon('allowance')}</label>
       <input id="limit" name="limit" type="number" value="120" min="10" max="10000" required><small>Pause at this many bridge actions.</small></div>
   </div>
@@ -572,12 +576,12 @@ document.addEventListener('click', async (e) => {
       throw Error('Save or reload your choices under Models & limits before starting.');
     switch (a) {
       case 'team-continue':
-        await api('team/continue', { goal_id: g.id });
+        await workspaceUI.start(g, true);
         await refresh(true);
         toast('Continuing from saved progress');
         break;
       case 'team-start':
-        await api('team/start', { goal_id: g.id });
+        await workspaceUI.start(g, false);
         await refresh(true);
         toast('Managed run started');
         break;
@@ -645,6 +649,11 @@ document.addEventListener('click', async (e) => {
         break;
     }
   } catch (err) {
+    if (['team-start', 'team-continue'].includes(b.dataset.action) && current() &&
+        /runner not found|neither runner|executable|npm|Node\.js/i.test(err.message)) {
+      workspaceUI.startFailure(current(), err.message);
+      return;
+    }
     toast(err.message);
     if (!modal.open) render(true);
   }

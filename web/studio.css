@@ -393,3 +393,185 @@
 #meter-note {
   margin: 12px 0 19px;
 }
+
+/* Team setup, visible progress and saved workspace files. */
+.setup-path {
+  margin: 10px 0 20px;
+  padding: 18px 20px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+.setup-path h2 { font-size: 1rem; margin: 0 0 14px; }
+.setup-path ol {
+  margin: 0;
+  padding: 0 0 15px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+  counter-reset: setup;
+}
+.setup-path li {
+  display: grid;
+  grid-template-columns: 24px 1fr;
+  gap: 5px 8px;
+  align-content: start;
+  align-items: center;
+  font-size: .88rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  counter-increment: setup;
+}
+.setup-path li::before {
+  content: counter(setup);
+  background: var(--tint);
+  color: var(--ink);
+  line-height: 24px;
+  text-align: center;
+  border-radius: 50%;
+  font-weight: 650;
+}
+.setup-path li span, .setup-next {
+  grid-column: 2;
+  color: var(--muted);
+  font-size: .815rem;
+  line-height: 1.5;
+}
+.setup-next, .saved-head {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.setup-next { border-top: 1px solid var(--line); padding-top: 12px; }
+.setup-next span { flex: 1 1 22rem; }
+.setup-next .text-link, .bridge-metrics .saved-link { font-size: .82rem; }
+.bridge-metrics .saved-link { margin-left: 0; display: inline-flex; align-items: center; gap: 5px; }
+[data-access-guide] { line-height: 1.45; overflow-wrap: anywhere; }
+.agent-strip .agent-info .work-claim { margin: 5px 0; color: var(--ink); font-weight: 600; overflow-wrap: anywhere; }
+.handoff-list { margin-top: 15px; border-top: 1px solid var(--line); padding-top: 12px; font-size: .83rem; }
+.handoff-list summary, .saved-file summary { cursor: pointer; color: var(--body); }
+.handoff-list > summary { overflow-wrap: anywhere; }
+.handoff-list summary > span, .handoff-list li > span { margin-left: 10px; }
+.handoff-list summary > span:first-of-type, .handoff-list li > span { color: var(--muted); font-size: .78rem; }
+.handoff-list summary > small { color: var(--body); margin-left: 12px; font-weight: 600; }
+.handoff-list ol { padding: 0; margin: 10px 0 0; max-height: 21rem; overflow: auto; list-style: none; }
+.handoff-list li { padding: 12px; background: var(--quiet); margin-bottom: 5px; border-radius: 8px; }
+.handoff-list li p { margin: 5px 0; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.handoff-list time { color: var(--muted); margin-left: 12px; font-size: .75rem; }
+.saved-head { justify-content: space-between; font-size: .95rem; }
+.artifact-list > p { margin: 10px 0 16px; line-height: 1.55; }
+.artifact-list .saved-file { display: block; overflow-wrap: anywhere; }
+.saved-path { display: flex; gap: 7px; align-items: baseline; }
+.saved-path svg { flex: none; align-self: center; }
+.saved-file .saved-path b { font-size: .96rem; }
+.saved-delta { color: var(--body); margin-top: 6px; font-size: .845rem; }
+.saved-file .actions { margin: 12px 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.saved-file p { margin: 4px 0; }
+.saved-file details { border-top: 1px solid var(--line); padding-top: 10px; font-size: .8rem; }
+.saved-file details section { margin-top: 11px; padding-left: 12px; border-left: 2px solid var(--line); }
+.saved-file details b { font-size: .815rem; }
+#modal:has(.change-preview) { width: min(52rem, 94vw); }
+.change-preview { overflow-wrap: anywhere; }
+.change-preview p { margin-block: 7px; font-size: .86rem; line-height: 1.55; }
+.change-preview .change-check { color: var(--ink); font-weight: 600; }
+.file-lines {
+  position: relative;
+  max-height: 48vh;
+  overflow: auto;
+  white-space: pre;
+  background: var(--quiet);
+  padding: 8px 0;
+  color: var(--body);
+  font: .8rem/1.65 ui-monospace, SFMono-Regular, Consolas, monospace;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.file-line { display: flex; min-width: 100%; width: max-content; padding-right: 12px; border-left: 3px solid transparent; }
+.change-pages {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0;
+  font-size: .8rem;
+}
+.change-pages span { margin-right: auto; }
+.change-selector {
+  display: grid;
+  gap: 5px;
+  color: var(--ink);
+  font-size: .86rem;
+  font-weight: 600;
+}
+.change-selector select {
+  min-width: 0;
+  max-width: 100%;
+  height: 36px;
+  font: inherit;
+  font-weight: 400;
+  background: var(--field);
+  color: var(--ink);
+  border: 1px solid var(--field-line);
+  border-radius: 8px;
+  padding-inline: 8px;
+}
+.file-line.affected { border-left: 3px dashed var(--muted); }
+.file-line.removed-before { border-top: 2px dashed var(--ink); }
+.file-line.removed-after { border-bottom: 2px dashed var(--ink); }
+.file-line.edited { background: var(--selected); border-left-color: var(--ink); }
+.file-line code { font: inherit; background: none; color: inherit; padding: 0; white-space: pre; }
+.file-line i { min-width: 5.5em; text-align: right; padding-right: 14px; font-style: normal; color: var(--muted); user-select: none; }
+@media(max-width:980px) {
+  .setup-path ol { grid-template-columns: minmax(0, 1fr); gap: 13px; }
+}
+@media(max-width:600px) {
+  .artifact-list { padding: 12px; }
+  .handoff-list summary > span:last-of-type { display: block; margin: 5px 0; }
+  .handoff-list summary > small { margin-left: 0; }
+}
+
+.connect-card .runner-path { margin: 6px 0 0 12px; font-size: .82rem; }
+.connect-card > a svg { vertical-align: -2px; }
+
+.team-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px 14px;
+  flex-wrap: wrap;
+  margin: 0 0 14px;
+  color: var(--ink);
+  font-size: .86rem;
+}
+.team-controls label { font-weight: 600; }
+.team-controls select {
+  max-width: 100%;
+  min-height: 34px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--field);
+  color: var(--ink);
+  padding: 5px 9px;
+  font: inherit;
+}
+.team-controls .actions { margin-left: auto; }
+#mode-description { color: var(--muted); flex: 1 1 220px; line-height: 1.45; }
+@media (max-width: 640px) {
+  .team-controls { gap: 8px; }
+  #mode-description { flex-basis: 100%; order: 3; }
+  .team-controls .actions { margin-left: 0; }
+}
+
+.team-panel .team-title { flex-wrap: wrap; row-gap: 4px; }
+.team-panel .run-mode { overflow-wrap: anywhere; }
+.run-history { margin-top: 10px; font-size: .8125rem; }
+.run-history summary { cursor: pointer; }
+.run-history section {
+  margin-top: 8px;
+  border-left: 2px solid var(--line);
+  padding: 4px 12px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.run-history section div { color: var(--muted); }
+.run-history section p { margin: 4px 0; }

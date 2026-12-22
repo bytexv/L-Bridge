@@ -151,7 +151,7 @@ def exercise(pw, url, opt):
     browser = (
         pw.webkit.launch()
         if opt.browser == "webkit"
-        else pw.chromium.launch(channel="chrome")
+        else pw.chromium.launch(channel="chrome" if opt.browser=="chrome" else None)
     )
     p = browser.new_page(
         viewport={"width": 1440, "height": 920}, reduced_motion="reduce"
@@ -251,13 +251,20 @@ def exercise(pw, url, opt):
         p.locator(f'[data-example="{kind}"]').click()
         p.locator("#play").click()
         expect(p.locator("#answers")).to_be_visible()
-        assert p.locator("#answers article").count() == 2
-        first = p.locator("#answers p").last.inner_text()
+        assert p.locator("#answers article:visible").count() == 3
+        expect(p.locator("#shared-result")).to_be_visible()
+        expect(p.locator("#route")).to_contain_text("combines")
+        assert p.locator("#shared-result p").inner_text()
         if kind == "work":
             jump("#demo")
             capture("handoff")
+        p.locator("[data-style=crosscheck]").click()
+        assert p.locator("#answers article:visible").count() == 2
+        expect(p.locator("#route")).to_contain_text("reviews")
+        first = p.locator("#answers article:visible p").last.inner_text()
         p.locator("[data-style=compare]").click()
-        assert p.locator("#answers p").last.inner_text() != first
+        assert p.locator("#answers article:visible p").last.inner_text() != first
+        expect(p.locator("#shared-result")).to_be_hidden()
         p.locator("[data-style=together]").click()
         p.locator("#play").click()
     jump("#features")
@@ -293,7 +300,7 @@ def exercise(pw, url, opt):
         "PASS",
         opt.browser,
         url,
-        "single origin, 11 widths, reduced motion, 7 project messages, role swaps, timer state, keyboard, static fallback, 6 Easy paths, 5 feature views, FAQ, exact asset links",
+        "single origin, 11 widths, reduced motion, 7 project messages, role swaps, timer state, keyboard, static fallback, 9 Easy paths, 5 feature views, FAQ, exact asset links",
         "and axe" if opt.axe else "",
     )
     browser.close()
@@ -301,7 +308,7 @@ def exercise(pw, url, opt):
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--browser", choices=["chrome", "webkit"], default="chrome")
+    p.add_argument("--browser", choices=["chrome", "chromium", "webkit"], default="chrome")
     p.add_argument("--live", action="store_true")
     p.add_argument("--screenshots", type=Path)
     p.add_argument("--axe", type=Path)

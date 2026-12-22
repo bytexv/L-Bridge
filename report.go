@@ -93,8 +93,10 @@ func (app *App) usageReport() (any, error) {
 		group := usageGroup{ID: c.ID, Title: c.Title, Source: "chat", Created: c.Turns[0].Created}
 		for _, turn := range c.Turns {
 			row := usageEntry{Start: turn.Created}
-			for _, r := range turn.Replies {
-				row.Items = append(row.Items, usageFromEasy(r, false))
+			for _, r := range turn.steps() {
+				if r.counted() {
+					row.Items = append(row.Items, usageFromEasy(*r, false))
+				}
 			}
 			for _, h := range turn.Helpers {
 				if h.Started {
@@ -119,6 +121,11 @@ func (app *App) usageReport() (any, error) {
 			row := usageEntry{Start: attempt.Started}
 			for _, agent := range []string{"claude", "chatgpt"} {
 				if r := attempt.Agents[agent]; r != nil {
+					// A queued or skipped check made no call in this round.
+					// Never discard measured or partial usage from earlier rounds.
+					if !r.UsageReported && !r.PartialUsage && (r.Status == "queued" || r.Status == "skipped" || r.Status == "unavailable") {
+						continue
+					}
 					row.Items = append(row.Items, usageItem{Provider: agent, Input: r.InputTokens, Output: r.OutputTokens,
 						Reported: r.UsageReported, Partial: r.PartialUsage})
 				}

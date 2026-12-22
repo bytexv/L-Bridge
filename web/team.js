@@ -4,25 +4,61 @@ let checks = [],
   connectionDraft = null,
   connectionDirty = false;
 function teamPanel(g) {
-  if (g.demo) return '';
   const t = g.team;
-  if (!t) return '';
-  return `<section class="team-panel"><div class="team-top"><div class="team-title"><span class="dot ${t.status === 'running' ? 'active' : ''}"></span><b>${t.status === 'running' ? 'Managed run' : esc({ completed: 'Complete', stopped: 'Stopped', error: 'Needs attention', limited: 'Round limit reached', waiting: 'Waiting for direction', paused: 'Paused' }[t.status] || t.status)}</b><span>Round ${t.round} / ${t.max_rounds}</span></div><span class="note">${['claude','chatgpt'].map(a=>{const u=tokenRows(a,[t]);return providerTitle[a]+' '+(u?u.total.toLocaleString():'—')}).join(' · ')} tokens</span></div>${t.solo_agent ? `<p class="hint"><b>Auto switch → ${esc(name(t.solo_agent))}</b> · ${esc(name(t.failed_agent))} is unavailable for this attempt. The remaining agent has the shared goal and unfinished tasks. Completion has no second-agent review.</p>` : ''}${t.error ? `<p class="${t.status === 'error' ? 'team-error' : 'run-result'}">${esc(t.error)}</p>` : ''}${t.status === 'error' ? '<p>Check the runner activity below and review any uncertain edits in Team &amp; tools before choosing Continue task.</p>' : ''}${(g.run_history || []).length ? `<details><summary>Previous attempts (${g.run_history.length})</summary>${g.run_history.map((r) => `<p><b>${esc(r.status)}</b> · ${esc(r.started)}<br>${['claude','chatgpt'].map(a=>{const u=tokenRows(a,[r]);return esc(providerTitle[a]+' · '+modelLabel(a,r.agents?.[a]?.requested_model)+' · '+(u?u.total.toLocaleString()+' tokens':'Unreported'))}).join('<br>')}<br>${esc(r.error || 'Finished')}</p>`).join('')}</details>` : ''}<details class="run-details"><summary>Runner activity <span>${t.events.length} ${t.events.length === 1 ? 'event' : 'events'}</span></summary><div class="runner-log" tabindex="0" role="region" aria-label="Run events">${t.events.map((e) => `<div><time>${new Date(e.time).toLocaleTimeString()}</time><b>${esc(name(e.agent))}</b><span>${esc(e.text)}</span></div>`).join('')}</div></details></section>`;
+  if (g.demo || !t) return '';
+  const agents = ['claude', 'chatgpt'];
+  const status = (r) => ({
+    running: 'Managed run', completed: 'Complete', stopped: 'Stopped', error: 'Needs attention',
+    limited: 'Round limit reached', waiting: 'Waiting for direction', paused: 'Paused',
+  })[r.status] || r.status;
+  const usage = (r, a, fallback) => {
+    const u = tokenRows(a, [r]);
+    return u ? u.total.toLocaleString() + ' tokens' : fallback;
+  };
+  const previous = (r) => `<section>
+    <b>${esc(workspaceUI.runLabel(r))}</b> · ${esc(status(r))}
+    <div>${esc(new Date(r.started).toLocaleString())}${r.solo_agent ? ' · Auto switch → ' + esc(name(r.solo_agent)) : ''}</div>
+    ${agents.map((a) => `<div>${esc(providerTitle[a])} · ${esc(modelLabel(a, r.agents?.[a]?.requested_model))} · ${usage(r,a,'Unreported')}</div>`).join('')}
+    ${r.error ? `<p>${esc(r.error)}</p>` : ''}
+  </section>`;
+  const events = t.events || [];
+  return `<section class="team-panel">
+    <div class="team-top">
+      <div class="team-title">
+        <span class="dot ${t.status === 'running' ? 'active' : ''}"></span><b>${esc(status(t))}</b>
+        <span class="run-mode">${esc(workspaceUI.runLabel(t))} · Round ${t.round} / ${t.max_rounds}</span>
+      </div>
+      <span class="note">${agents.map((a) => esc(providerTitle[a])+' '+usage(t,a,'—')).join(' · ')}</span>
+    </div>
+    ${t.solo_agent ? `<p class="hint"><b>Auto switch → ${esc(name(t.solo_agent))}</b> · ${esc(name(t.failed_agent))} is unavailable for this attempt. The remaining agent has the shared goal and unfinished tasks. Completion has no second-agent review.</p>` : ''}
+    ${t.error ? `<p class="${t.status === 'error' ? 'team-error' : 'run-result'}">${esc(t.error)}</p>` : ''}
+    ${t.status === 'error' ? '<p>Check runner activity and review any uncertain edits before continuing. <button type="button" data-page="runners" class="text-link">Check runner setup</button></p>' : ''}
+    ${g.run_history?.length ? `<details class="run-history"><summary>Previous attempts (${g.run_history.length})</summary>
+      ${g.run_history.slice().reverse().map(previous).join('')}</details>` : ''}
+    <details class="run-details"><summary>Runner activity <span>${events.length} ${events.length === 1 ? 'event' : 'events'}</span></summary>
+      <div class="runner-log" tabindex="0" role="region" aria-label="Run events">
+        ${events.map((e) => `<div><time>${esc(new Date(e.time).toLocaleTimeString())}</time><b>${esc(name(e.agent))}</b><span>${esc(e.text)}</span></div>`).join('')}
+      </div>
+    </details>
+  </section>`;
 }
 function runners() {
   const cfg = connectionDraft ||
       state.settings || { claude: 'claude', codex: 'codex', rounds: 8, turn_seconds: 300, servers: [] },
     g = current();
   return `<div class="page-heading"><div><h1>Team &amp; tools</h1><p class="subtext">Start Team runs Claude Code and Codex as local command-line processes.</p></div><button class="btn dark" data-action="runner-check">${icon('signal')}Check connections</button></div>
+  ${workspaceUI.setup(g)}
   <button class="runner-models" data-page="models">${icon('model',20)}<span><b>Models &amp; limits</b><small>Claude · ${esc(modelLabel('claude',state.settings?.claude_model))} &nbsp; / &nbsp; ChatGPT · ${esc(modelLabel('chatgpt',state.settings?.codex_model))}</small></span>${icon('arrow')}</button>
-  <section class="settings-block"><h2>Command-line agents</h2><p>These local programs let L-Bridge start both agents for you. Install both tools, then sign in and check connections. Provider accounts and usage limits apply.</p>
+  <section class="settings-block"><h2>Command-line agents</h2><p>Review each runner’s status and location. Provider accounts and usage limits apply.</p>
   <div class="connect-grid">${providers
     .map(({ agent: a, cli: label }) => {
       const c = checks.find((x) => x.agent === a);
-      return `<div class="connect-card"><h3>${label} <span class="badge">${c?.authenticated ? 'Signed in' : c?.installed ? 'Installed' : c ? 'Unavailable' : 'Not checked'}</span></h3>
-    <p>${esc(c?.message || 'Check connections to detect an existing installation.')}</p>
+      return `<div class="connect-card"><h3>${label} <span class="badge">${esc(workspaceUI.runnerState(a))}</span></h3>
+    <p>${esc(c?.installed && state.provider_modes?.[a] !== 'CLI sign-in' ? 'Runner installed. This check cannot verify the selected API key.' : c?.message || 'Check connections to detect an existing installation.')}</p>
+    ${c?.path ? `<div class="folder">${esc(c.path)}</div>` : ''}
     ${state.platform === 'windows' ? `<div class="actions"><button class="btn" type="button" data-setup-agent="${a}" data-setup-action="install">Install ${label}</button><button class="btn" type="button" data-setup-agent="${a}" data-setup-action="login">Sign in</button></div>` : `${state.platform === 'darwin' ? `<div class="actions"><button class="btn" type="button" data-setup-agent="${a}" data-setup-action="login">Sign in</button></div>` : ''}<p class="note">Terminal sign-in <code>${a === 'claude' ? 'claude auth login' : 'codex login'}</code></p>`}
-    <a href="${a === 'claude' ? 'https://code.claude.com/docs/en/setup' : 'https://developers.openai.com/codex/cli'}" target="_blank" rel="noopener">Official setup guide ↗</a></div>`;
+    <a href="${a === 'claude' ? 'https://code.claude.com/docs/en/setup' : 'https://developers.openai.com/codex/cli'}" target="_blank" rel="noopener">Official setup guide ${icon('arrow',13)}</a>
+    <button class="text-link runner-path" type="button" data-runner-path="${a==='claude'?'claude':'codex'}">Review path</button></div>`;
     })
     .join('')}</div>
 
@@ -59,6 +95,14 @@ function captureConnections() {
 }
 document.addEventListener('click', async (e) => {
   const b = e.target.closest('button');
+  if (b?.dataset.runnerPath) {
+    const field = $('#runner-settings')?.elements[b.dataset.runnerPath];
+    if (!field) return;
+    field.closest('details').open = true;
+    field.focus();
+    field.select();
+    return;
+  }
   // Only manage buttons owned by this panel. Other handlers keep their
   // controls disabled while a native dialog or a request is outstanding.
   if (

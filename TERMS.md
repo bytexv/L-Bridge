@@ -1,6 +1,6 @@
 # L-Bridge terms of use
 
-For L-Bridge 0.5.0 · December 2026
+For L-Bridge 0.6.0 · December 2026
 
 ## Your choices
 
@@ -12,7 +12,7 @@ L-Bridge is independent of the model providers. Your provider account, subscript
 
 ## What you share
 
-Sending a prompt shares it with the selected agents through the configured tools. Work together passes the draft to the reviewer. Compare keeps answers separate. In Advanced, project members and enabled tools can receive instructions, files and results. Read Privacy before using sensitive material. Keep credentials out of prompts, projects and screenshots.
+Sending a prompt shares it with the selected agents through the configured tools. Work together shares current contributions between both agents and returns them to the first agent for one answer. Cross-check passes the draft to the reviewer. Compare keeps answers separate. In Advanced, project members and enabled tools can receive instructions, files and results. Read Privacy before using sensitive material. Keep credentials out of prompts, projects and screenshots.
 
 ## Results and access
 

@@ -77,11 +77,12 @@ func (s *Store) direction(g *Goal, body string) (any, error) {
 // Both preview and send re-read the selected source. Only plain text is
 // rendered by the client. No project HTML, scripts or links execute here.
 type steeringSource struct {
-	Kind  string `json:"kind"`
-	Key   string `json:"key"`
-	Label string `json:"label"`
-	Hash  string `json:"hash"`
-	Text  string `json:"text"`
+	FileHash string `json:"file_hash,omitempty"`
+	Kind     string `json:"kind"`
+	Key      string `json:"key"`
+	Label    string `json:"label"`
+	Hash     string `json:"hash"`
+	Text     string `json:"text"`
 }
 
 func steeringPath(key string) bool {
@@ -137,6 +138,7 @@ func (s *Store) steeringText(g *Goal, kind, key, protected string) (steeringSour
 			return src, errors.New("cannot read this project file. Check its path and size (512 KiB maximum)")
 		}
 		src.Label, src.Text = "File "+strconv.Quote(key), str(data.(M), "content")
+		src.FileHash = str(data.(M), "hash")
 		if !utf8.ValidString(src.Text) || strings.ContainsRune(src.Text, 0) {
 			return src, errors.New("choose a UTF-8 text file")
 		}

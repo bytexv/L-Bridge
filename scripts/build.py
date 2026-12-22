@@ -14,9 +14,9 @@ scripts/integration.py scripts/restart_integration.py scripts/profile_integratio
 scripts/update_test.ps1 scripts/gui_smoke.py scripts/entry_smoke.py scripts/picker_smoke.py scripts/cli_smoke.py scripts/build_test.py
 docs/.nojekyll docs/index.html docs/site.css docs/site.js docs/icon.svg docs/team.png docs/cue.png docs/local.png docs/usage.png
 scripts/compact.py scripts/site_smoke.py scripts/usage_smoke.py
-TERMS.md roles.go report.go report_test.go web/usage.js web/usage.css easy.go easy_catalog.go easy_test.go web/easy.css web/easy.js scripts/easy_smoke.py
+TERMS.md changes.go collaboration.go roles.go report.go report_test.go web/usage.js web/usage.css easy.go easy_catalog.go easy_test.go web/easy.css web/easy.js scripts/easy_smoke.py
 web/app.js web/appearance.js web/connections.js web/fonts.css web/help.js web/icon.svg
-web/index.html web/inputs.js web/localmodel.js web/style.css web/team.js
+web/index.html web/inputs.js web/localmodel.js web/style.css web/team.js web/workspace.js
 window.go window_darwin.go window_darwin.m window_other.go window_windows.go
 registration.go registration_test.go web/desktop.js web/notices.txt
 scripts/desktop_integration.py scripts/window_smoke.py scripts/L-Bridge.ico
@@ -261,7 +261,9 @@ def build(ROOT, OUT, commit, stamp):
 
 Keep L-Bridge.exe in a permanent folder. Double-click for its own desktop window.
 Start in Easy > Chat. Choose Connect agents for CLI sign-in or select Local
-in the model list. Set roles, thinking effort and speed before sending.
+in the model list. Chat, Work and Code are text only. Work together uses
+three requests for a shared answer. Cross-check and Compare use two.
+Review the choices and request count before sending.
 For desktop apps, go to Advanced > Connect my apps. Confirm Connect & open.
 If an app was already running, save your work, quit it fully, then reopen it.
 Enable L-Bridge if asked and start a local chat. No API key is needed for setup.
@@ -294,7 +296,10 @@ Managed CLI runs
 Use Team & tools to configure Claude Code and Codex. Install and sign in,
 then check connections. Optional provider keys belong only in the masked
 system dialog. Do not put credentials in a goal. Review the workspace and
-tool access, then choose Start Team. Stop Team cancels the runners.
+tool access. Work together runs in parallel. Cross-check runs in the order
+you select. Choose Start Team to begin. Stop Team cancels pending turns.
+Saved files lists bridge saves and changed lines. Choose Latest file in Cue
+to return to the newest bridge save.
 
 Closing the window leaves the service running. Use Stop L-Bridge.cmd
 to end the session. Update L-Bridge.cmd checks for a newer stable release.

@@ -159,7 +159,7 @@ func (app *App) runtimeUI(r *http.Request, a M) (any, error) {
 	s, rt := app.s, app.s.runtime
 	switch r.URL.Path {
 	case "/api/team/start", "/api/team/continue":
-		return rt.start(str(a, "goal_id"))
+		return rt.start(a, r.URL.Path == "/api/team/continue")
 	case "/api/team/stop":
 		s.mu.Lock()
 		g, err := s.get(str(a, "goal_id"))

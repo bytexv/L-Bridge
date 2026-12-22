@@ -542,6 +542,8 @@ def exercise(options, root, browser):
         expect(page.locator("#toast")).to_contain_text("Workspace settings saved")
         assert api("state")["goals"][-1]["limit"] == 95
         go("bridge")
+        expect(page.locator("#team-mode")).to_have_value("together")
+        expect(page.locator("#mode-description")).to_contain_text("parallel")
         page.locator("[data-action=team-start]").click()
         expect(page.locator("[data-action=team-stop]")).to_be_visible()
         wait_for(
@@ -566,11 +568,32 @@ def exercise(options, root, browser):
         expect(page.locator("[data-action=team-continue]")).to_be_visible()
         assert api("state")["goals"][-1]["team"]["status"] == "stopped"
         screenshot("10-stopped")
+        page.locator("#team-mode").select_option("chatgpt")
+        expect(page.locator("#mode-description")).to_contain_text("Codex goes first")
+        assert not api("state")["busy"]
+        page.locator("[data-action=team-continue]").click()
+        expect(page.locator(".agent-status").filter(has_text="Waiting for the first agent")).to_have_count(1)
+        expect(page.locator(".agent-status").filter(has_text="Running from L-Bridge")).to_have_count(1)
+        ordered = api("state")["goals"][-1]["team"]
+        assert ordered["style"] == "crosscheck" and ordered["starter"] == "chatgpt"
+        expect(page.locator(".run-mode")).to_contain_text("Cross-check · Codex first")
+        page.locator(".run-history summary").click()
+        expect(page.locator(".run-history section").first).to_contain_text("Work together · Stopped")
+        screenshot("10-ordered")
+        page.locator("[data-action=team-stop]").click()
+        wait_for(lambda: not api("state")["busy"])
+        expect(page.locator("#team-mode")).to_have_value("chatgpt")
+        page.locator("#team-mode").select_option("together")
+        expect(page.locator(".run-mode")).to_contain_text("Cross-check · Codex first")
+        assert not api("state")["busy"]
+        print("PASS Work together, Cross-check order, Continue, queue cancellation and mode history")
         with page.expect_download() as download:
             page.locator("[data-action=export]").click()
         exported = json.loads(download.value.path().read_text())
         assert exported["id"] == gid and ep["token"] not in json.dumps(exported)
         assert "appearance" not in exported
+        assert exported["team"]["style"] == "crosscheck"
+        assert exported["run_history"][-1]["style"] == "together"
         go("settings")
         page.locator("#text-size").select_option("larger")
         expect(status).to_have_text("Saved in this profile")
@@ -645,7 +668,7 @@ if __name__ == "__main__":
     )
     parser.add_argument("--axe", type=Path)
     parser.add_argument("--color-scheme", choices=["light", "dark"], default="light")
-    parser.add_argument("--browser", choices=["chrome", "webkit", "firefox"], default="chrome")
+    parser.add_argument("--browser", choices=["chrome", "chromium", "webkit", "firefox"], default="chrome")
     parser.add_argument(
         "--local-server", choices=["llamacpp", "lmstudio", "ollama", "builtin"], default="llamacpp"
     )

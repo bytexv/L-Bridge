@@ -82,7 +82,7 @@ def exercise(home, browser, args):
             state = api(ep, "state")
             assert Path(state["data_dir"]).samefile(directory)
             assert Path(state["executable"]).samefile(program)
-            assert state["version"] == ("0.5.0-rc.3" if program == preview else "0.5.0")
+            assert state["version"] == ("0.5.0-rc.3" if program == preview else "0.6.0")
             yield ep
         finally:
             if path.exists():
@@ -136,7 +136,7 @@ def exercise(home, browser, args):
                 page.locator("[data-interface=advanced]").click()
             expect(page.locator(".goal-link .title")).to_have_text(TITLE)
             expect(page.locator(".feed")).to_contain_text(MESSAGE)
-            expect(page.locator(".side-bottom small")).to_have_text("L-Bridge 0.5.0")
+            expect(page.locator(".side-bottom small")).to_have_text("L-Bridge 0.6.0")
             expect(page.locator("html")).to_have_attribute("data-theme", "dark")
             assert page.locator(".brand small").count() == 0
         finally:

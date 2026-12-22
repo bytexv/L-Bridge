@@ -10,6 +10,7 @@ from pathlib import Path
 def main(entry, claude, codex):
     received = {}
     easy_requests = {}
+    easy_handoffs = []
     attempts = {"Claude": 0, "Codex": 0}
     faults = []
     key_c = secrets.token_hex(32)
@@ -79,11 +80,11 @@ def main(entry, claude, codex):
             if b"Easy fixture" in data:
                 if b"bridge_join" in data or b"LBRIDGE_RUN_TOKEN" in data:
                     reject("project tools available to Easy Mode")
+                easy_handoffs.append((a, b"Offline fixture for Claude completed." in data, b"Offline fixture for Codex completed." in data))
                 easy_requests[a] = {
                     "model": req.get("model"),
                     "effort": (req.get("reasoning") or req.get("output_config") or {}).get("effort"),
                     "speed": req.get("service_tier") or req.get("speed"),
-                    "peer": b"Offline fixture for Claude completed." in data,
                     "tools": tools,
                 }
             # Ask each real CLI for a single bridge_join, then inspect the receipt.
@@ -330,11 +331,12 @@ def main(entry, claude, codex):
             while chat["active"] and time.monotonic() < deadline:
                 time.sleep(.15)
                 chat = api("easy/sync", {"chat_id": chat["chat"]["id"]})
-            answers = chat["chat"]["turns"][0]["replies"]
+            turn = chat["chat"]["turns"][0]
+            answers = turn["replies"] + [turn["result"]]
             print("Easy", [(r["status"], r["input_tokens"], r["output_tokens"]) for r in answers], easy_requests)
-            assert [r["status"] for r in answers] == ["done", "done"]
+            assert [r["status"] for r in answers] == ["done", "done", "done"]
             assert all(r["usage_reported"] for r in answers)
-            assert easy_requests["Codex"]["peer"] and not easy_requests["Claude"]["peer"]
+            assert easy_handoffs == [("Claude", False, False), ("Codex", True, False), ("Claude", True, True)]
             assert all(not v["tools"] for v in easy_requests.values())
             if opus.get("fast"):
                 assert easy_requests["Claude"]["speed"] == "fast"

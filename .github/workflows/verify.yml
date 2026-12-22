@@ -68,7 +68,7 @@ jobs:
           python scripts/entry_smoke.py release/L-Bridge.exe
           if ($LASTEXITCODE -ne 0) { throw 'Packaged entry checks failed' }
       - name: Verify Windows upgrades from the published stable and RC3
-        if: runner.os == 'Windows' && github.event_name == 'push' && github.ref == 'refs/heads/release/0.5.0'
+        if: runner.os == 'Windows' && github.event_name == 'push' && github.ref == 'refs/heads/release/0.6.0'
         timeout-minutes: 8
         env:
           PYTHONUTF8: '1'
@@ -80,7 +80,7 @@ jobs:
             if ((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -ne $sha) { throw "Wrong $tag fixture" }
             return $file
           }
-          $previous = Get-BridgeFixture 'v0.4.2' '6013e0874d51067b527099d887442ba6072e07fb212a03573dd4ba32bd17eced'
+          $previous = Get-BridgeFixture 'v0.5.0' 'c34f1e6e37b6e7e910b7942ccf4a49d72580d8aa80690d79f5c4c4df47073485'
           $preview = Get-BridgeFixture 'v0.5.0-rc.3' '28e7d65a9bece174b0b69a9bcb78546ef81766a89aea3eb4e2a08c46530ded3d'
           python scripts/restart_integration.py "$previous" release/L-Bridge.exe
           if ($LASTEXITCODE -ne 0) { throw 'Stable restart and rollback failed' }
@@ -117,6 +117,7 @@ jobs:
           node --check web/app.js
           node --check web/appearance.js
           node --check web/team.js
+          node --check web/workspace.js
           node --check web/help.js
           node --check web/connections.js
           node --check web/desktop.js
@@ -128,12 +129,19 @@ jobs:
           node --check web/spc.js
           node --check scripts/voice-worker.js
           node --test scripts/input_test.js
-      - name: Share the tested Windows executable
+      - name: Share tested Windows kit
         if: runner.os == 'Windows' && github.event_name == 'push' && startsWith(github.ref, 'refs/heads/release/')
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          path: release/L-Bridge.exe
-          archive: false
+          name: windows-kit
+          retention-days: 1
+          compression-level: 0
+          path: |
+            release/L-Bridge.exe
+            release/BUILD.txt
+            release/L-Bridge-Windows.zip
+            release/L-Bridge-Claude-Windows.mcpb
+            release/L-Bridge-OpenAI-Windows.zip
           if-no-files-found: error
 
       - name: Verify the Universal Mac app and open its Intel build twice
@@ -148,10 +156,35 @@ jobs:
           "$app/Contents/MacOS/L-Bridge" --version
           python3 scripts/window_smoke.py "$app"
           shasum -a 256 release/L-Bridge-macOS-universal.zip
-      - name: Share the Universal Mac archive
+      - name: Share verified Universal Mac archive
         if: runner.os == 'macOS' && github.event_name == 'push' && startsWith(github.ref, 'refs/heads/release/')
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
+          name: mac-kit
           path: release/L-Bridge-macOS-universal.zip
-          archive: false
+          compression-level: 0
+          retention-days: 1
           if-no-files-found: error
+  package:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/release/')
+    needs: test
+    runs-on: macos-26-intel
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.12'
+          cache: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          path: kits
+      - run: python3 scripts/compact.py public-build --windows kits/windows-kit --mac kits/mac-kit
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: desktop-downloads
+          path: public-build/
+          if-no-files-found: error
+          compression-level: 0

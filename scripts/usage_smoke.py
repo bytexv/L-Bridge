@@ -55,7 +55,8 @@ def seed(root):
         "Organize the test cases",
     ]
     selected = 0
-    per_agent = {"claude": 133, "chatgpt": 227, "local": 0}
+    per_agent = {"claude": 2 * 133, "chatgpt": 227, "local": 0}
+    today_tokens = per_agent.copy()
     # Six days of retained Easy history plus an older, searchable archive.
     for i in range(25):
         days = 1 + i % 6 if i < 12 else (9 if i == 12 else (40 if i == 13 else 172 + i))
@@ -86,7 +87,8 @@ def seed(root):
                 {
                     "id": f"turn-{i}-{j}",
                     "kind": "chat",
-                    "style": "compare",
+                    # Pre-upgrade "together" turns only contain a draft and review.
+                    "style": "together" if i == 0 else "compare",
                     "created": stamp(days),
                     "prompt": title,
                     "replies": replies,
@@ -114,7 +116,10 @@ def seed(root):
                 "chatgpt": counts(1630 + i * 190 + j * 72),
             }
             for p, r in agents.items():
-                per_agent[p] += r["input_tokens"] + r["output_tokens"]
+                value = r["input_tokens"] + r["output_tokens"]
+                per_agent[p] += value
+                if days + j == 0:
+                    today_tokens[p] += value
             return {
                 "id": f"run-{i}-{j}",
                 "started": stamp(days + j),
@@ -143,10 +148,10 @@ def seed(root):
             }
         )
     (profile / "state.json").write_text(json.dumps({"version": 1, "goals": projects}))
-    return per_agent, selected + 1
+    return per_agent, selected + 1, today_tokens
 
 
-def drive(opts, api, ep, runner, expected, prompts):
+def drive(opts, api, ep, runner, expected, prompts, today_tokens):
     api(
         "runner/settings",
         {
@@ -170,14 +175,15 @@ def drive(opts, api, ep, runner, expected, prompts):
     while chat.get("active") and time.monotonic() < deadline:
         time.sleep(0.05)
         chat = api("easy/sync", {"chat_id": chat["chat"]["id"]})
-    assert all(r["status"] == "done" for r in chat["chat"]["turns"][0]["replies"])
+    turn = chat["chat"]["turns"][0]
+    assert all(r["status"] == "done" for r in turn["replies"] + [turn["result"]])
     api("runner/usage", {"confirm": True})
     with sync_playwright() as p:
         browser = (
             p.webkit.launch()
             if opts.browser == "webkit"
             else p.chromium.launch(
-                channel="chrome",
+                channel="chrome" if opts.browser == "chrome" else None,
                 args=["--no-first-run", "--disable-background-networking"],
             )
         )
@@ -258,9 +264,12 @@ def drive(opts, api, ep, runner, expected, prompts):
         expect(el("#u-day-note")).to_contain_text("%")
         capture("share")
         el("#u-agent").select_option("claude")
-        expect(el(".u-summary-line")).to_contain_text("50%")
+        def claude_share(tokens):
+            return str(int(100 * tokens["claude"] / sum(tokens.values()) + 0.5)) + "%"
+
+        expect(el(".u-summary-line")).to_contain_text(claude_share(expected))
         el(".u-bar").last.click()
-        expect(el("#u-day-note")).to_contain_text("52%")
+        expect(el("#u-day-note")).to_contain_text(claude_share(today_tokens))
         el("#u-agent").select_option("all")
         el(".u-bar").last.click()
         el("[data-u-metric=activity]").click()
@@ -357,6 +366,10 @@ def drive(opts, api, ep, runner, expected, prompts):
         capture("plan-light")
         el("tbody [data-chat]").first.click()
         expect(el(".e-user").last).to_contain_text("neighborhood photo walk")
+        el(".kind-switch [data-easy=report]").click()
+        el('tbody [data-chat="chat-0"]').click()
+        expect(el(".e-row-meta").last).to_contain_text("Cross-check")
+        expect(el("#e-route")).to_contain_text("Work together · 3 requests")
         assert not errors, errors
         browser.close()
         print(
@@ -367,13 +380,13 @@ def drive(opts, api, ep, runner, expected, prompts):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("bin", type=Path)
-    parser.add_argument("--browser", choices=["chrome", "webkit"], default="chrome")
+    parser.add_argument("--browser", choices=["chrome", "chromium", "webkit"], default="chrome")
     parser.add_argument("--screenshots", type=Path)
     parser.add_argument("--axe", type=Path)
     options = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="usage-") as tmp:
         root = Path(tmp)
-        amounts, prompts = seed(root)
+        amounts, prompts, today_tokens = seed(root)
         runner = launcher(root)
         with bridge(options.bin.resolve(), root) as (api, ep, _):
-            drive(options, api, ep, runner, amounts, prompts)
+            drive(options, api, ep, runner, amounts, prompts, today_tokens)

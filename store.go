@@ -14,15 +14,18 @@ import (
 	"time"
 )
 
-const version = "0.5.0"
+const version = "0.6.0"
 
 type Message struct {
-	Seq     int    `json:"seq"`
-	Agent   string `json:"agent"`
-	Kind    string `json:"kind"`
-	Body    string `json:"body"`
-	Summary string `json:"summary"`
-	Time    string `json:"time"`
+	Change     *fileChange `json:"change,omitempty"`
+	PeerSync   bool        `json:"peer_sync,omitempty"`
+	PeerPrompt bool        `json:"peer_prompt,omitempty"`
+	Seq        int         `json:"seq"`
+	Agent      string      `json:"agent"`
+	Kind       string      `json:"kind"`
+	Body       string      `json:"body"`
+	Summary    string      `json:"summary"`
+	Time       string      `json:"time"`
 }
 type Agent struct {
 	Role string `json:"role"`
@@ -250,7 +253,7 @@ func (s *Store) get(goalID string) (*Goal, error) {
 	return nil, errors.New("goal not found; use bridge_goals")
 }
 func (g *Goal) add(agent, kind, body, summary string) Message {
-	m := Message{len(g.Messages) + 1, agent, kind, body, summary, now()}
+	m := Message{Seq: len(g.Messages) + 1, Agent: agent, Kind: kind, Body: body, Summary: summary, Time: now()}
 	g.Messages = append(g.Messages, m)
 	return m
 }

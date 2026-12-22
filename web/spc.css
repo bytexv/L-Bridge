@@ -444,3 +444,19 @@
     gap: 6px;
   }
 }
+
+.spc-opened {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: .78rem;
+  line-height: 1.45;
+}
+#spc-opened {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--body);
+  font-weight: 600;
+}
+#spc-result { flex: none; }

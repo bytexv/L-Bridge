@@ -409,3 +409,137 @@ func TestAppearanceCorruptionAndSaveFailure(t *testing.T) {
 		t.Fatal("unsaved choice was accepted")
 	}
 }
+
+func TestHandoffVisibilityAndSyncReceipt(t *testing.T) {
+	s, g := fixture(t)
+	call(t, s, g, "chatgpt", "bridge_send", M{"kind": "handoff", "body": "route-bridge-8297 completed", "summary": "Please integrate", "nonce": "share-1"})
+	seq := len(g.Messages)
+	for i := 0; i < 15; i++ {
+		g.add("system", "runner_status", "noise", "noise")
+	}
+	prompt, handoffs, err := s.runtime.prompt(g.ID, "claude", 2, s.state.Settings)
+	if err != nil || !strings.Contains(prompt, "route-bridge-8297 completed") || strings.Count(prompt, "route-bridge-8297 completed") != 1 {
+		t.Fatal("handoff lost outside message tail")
+	}
+	if len(handoffs) != 1 || handoffs[0] != seq || g.Messages[seq-1].PeerPrompt {
+		t.Fatal("preparing the request should select the handoff without recording delivery")
+	}
+	before := g.Actions
+	call(t, s, g, "chatgpt", "bridge_sync", M{})
+	call(t, s, g, "claude", "bridge_sync", M{"limit": float64(seq - 1)})
+	if g.Messages[seq-1].PeerSync {
+		t.Fatal("false receipt on another page or own sync")
+	}
+	call(t, s, g, "claude", "bridge_sync", M{"after": float64(seq - 1), "limit": float64(1)})
+	if !g.Messages[seq-1].PeerSync {
+		t.Fatal("partner sync did not include handoff")
+	}
+	if len(g.Messages) != seq+15 || g.Actions != before {
+		t.Fatal("sync created new activity")
+	}
+	changed := s.changed
+	call(t, s, g, "claude", "bridge_sync", M{})
+	if changed != s.changed {
+		t.Fatal("already recorded receipt was rewritten")
+	}
+	reloaded, err := newStore(s.dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	saved, err := reloaded.get(g.ID)
+	if err != nil || len(saved.Messages) < seq || !saved.Messages[seq-1].PeerSync {
+		t.Fatal("handoff receipt lost on restart")
+	}
+}
+
+func TestChangeReceipts(t *testing.T) {
+	s, g := fixture(t)
+	one := "private line\nsame\nobsolete\nkeep\n"
+	two := "replacement\nsame\nkeep\nextra\n"
+	write := func(agent, content, expected string) {
+		t.Helper()
+		call(t, s, g, agent, "bridge_files", M{"op": "write", "path": "folder/./example.txt", "content": content, "expected_hash": expected})
+	}
+	write("claude", one, "")
+	first := g.Messages[len(g.Messages)-1].Change
+	if first == nil || first.Action != "created" || first.Path != "folder/example.txt" || len(first.Lines) != 1 || first.Lines[0].Added != 4 {
+		t.Fatal("bad create receipt", first)
+	}
+	write("chatgpt", two, first.Hash)
+	m := g.Messages[len(g.Messages)-1]
+	diff := m.Change
+	if diff.Action != "updated" || diff.PreviousHash != first.Hash || diff.Before != len(one) || diff.After != len(two) || diff.Hash != hash([]byte(two)) || m.Agent != "chatgpt" || len(g.Artifacts) != 1 {
+		t.Fatal(diff)
+	}
+	if len(diff.Lines) != 3 || diff.Lines[0] != (lineChange{1, 1, 1, 1}) || diff.Lines[1] != (lineChange{3, 3, 1, 0}) || diff.Lines[2] != (lineChange{5, 4, 0, 1}) {
+		t.Fatal("incorrect non-adjacent edits", diff.Lines)
+	}
+	g.Votes["chatgpt"] = "ready"
+	previous := g.Artifacts[0]
+	write("claude", two, diff.Hash)
+	if g.Artifacts[0] != previous || g.Messages[len(g.Messages)-1].Kind != "unchanged" || g.Votes["chatgpt"] != "ready" {
+		t.Fatal("identical write claimed a change")
+	}
+	for _, input := range []M{
+		{"expected_hash": diff.Hash},
+		{"expected_hash": first.Hash, "content": "stale"},
+		{"expected_hash": diff.Hash, "content": nil},
+	} {
+		input["op"], input["goal_id"], input["path"] = "write", g.ID, first.Path
+		if _, err := s.call(context.Background(), "claude", "bridge_files", input); err == nil {
+			t.Fatal("malformed or stale write accepted")
+		}
+	}
+	if data, err := os.ReadFile(filepath.Join(g.Root, first.Path)); err != nil || string(data) != two {
+		t.Fatal("malformed write modified the file")
+	}
+	if data, err := os.ReadFile(filepath.Join(s.dir, "state.json")); err != nil || strings.Contains(string(data), "private line") || strings.Contains(string(data), "replacement") {
+		t.Fatal("stored file content")
+	}
+	reloaded, err := newStore(s.dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if reloaded.state.Goals[0].Messages[m.Seq-1].Change.Hash != diff.Hash {
+		t.Fatal("lost receipt")
+	}
+	src, err := s.steeringText(g, "file", first.Path, "")
+	if err != nil || src.FileHash != diff.Hash {
+		t.Fatal("file preview failed", err)
+	}
+	if err = os.WriteFile(filepath.Join(g.Root, first.Path), []byte("external edit"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	src, err = s.steeringText(g, "file", first.Path, "")
+	if err != nil || src.FileHash == diff.Hash {
+		t.Fatal("changed file still verified")
+	}
+}
+
+func TestChangeBounds(t *testing.T) {
+	for _, item := range []struct {
+		before, after string
+		lines         []lineChange
+	}{
+		{"a\nb", "a\nb\n", []lineChange{{2, 2, 1, 1}}},
+		{"x\ry\r\nz\n", "x\ry\r\n", []lineChange{{3, 3, 1, 0}}},
+		{"x\n", "", []lineChange{{1, 1, 1, 0}}},
+		{"x\n", "x\n", nil},
+		{"\x00", "\x00binary", nil},
+		{strings.Repeat("\n", 40000), "x", nil},
+	} {
+		d := describeChange("x", []byte(item.before), item.after, "old", "new")
+		if len(d.Lines) != len(item.lines) {
+			t.Fatal("bad line count", d.Lines)
+		}
+		for i, part := range item.lines {
+			if d.Lines[i] != part {
+				t.Fatal("bad change", d.Lines)
+			}
+		}
+	}
+	d := describeChange("x", []byte(strings.Repeat("a\n", 1200)), strings.Repeat("b\n", 1200), "old", "new")
+	if !d.RangeOnly || len(d.Lines) != 1 || d.Lines[0].Added != 1200 {
+		t.Fatal("unbounded comparison")
+	}
+}

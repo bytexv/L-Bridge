@@ -14,8 +14,8 @@
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://bytexv.github.io/L-Bridge/">
   <link rel="icon" type="image/svg+xml" href="icon.svg">
-  <link rel="stylesheet" href="site.css?rev=roles">
-  <script src="site.js?rev=roles" defer></script>
+  <link rel="stylesheet" href="site.css?rev=060">
+  <script src="site.js?rev=060" defer></script>
   <title>L-Bridge — Agentic infrastructure for Claude and ChatGPT</title>
 </head>
 <body>
@@ -49,14 +49,14 @@
   <section id="overview" aria-labelledby="headline">
     <div class="field" aria-hidden="true"><canvas id="bridge"></canvas></div>
     <div class="lead wrap">
-      <a class="version" href="https://github.com/bytexv/L-Bridge/releases/tag/v0.5.0"><i></i>Explore L-Bridge 0.5.0<svg aria-hidden="true"><use href="#arrow"/></svg></a>
+      <a class="version" href="https://github.com/bytexv/L-Bridge/releases/tag/v0.6.0"><i></i>Explore L-Bridge 0.6.0<svg aria-hidden="true"><use href="#arrow"/></svg></a>
       <h1 id="headline">Two agents.<br><span>One project.</span></h1>
       <p>Claude can design a feature while ChatGPT builds it.<br>Assign roles or let them choose.</p>
       <div class="buttons" id="download">
-        <a class="platform windows" href="https://github.com/bytexv/L-Bridge/releases/download/v0.5.0/L-Bridge.exe"><svg aria-hidden="true"><use href="#win"/></svg>Download for Windows</a>
-        <a class="platform mac" href="https://github.com/bytexv/L-Bridge/releases/download/v0.5.0/L-Bridge.dmg"><svg aria-hidden="true"><use href="#mac"/></svg>Download for Mac</a>
+        <a class="platform windows" href="https://github.com/bytexv/L-Bridge/releases/download/v0.6.0/L-Bridge.exe"><svg aria-hidden="true"><use href="#win"/></svg>Download for Windows</a>
+        <a class="platform mac" href="https://github.com/bytexv/L-Bridge/releases/download/v0.6.0/L-Bridge.dmg"><svg aria-hidden="true"><use href="#mac"/></svg>Download for Mac</a>
       </div>
-      <div class="download-info"><a href="#install">Install guide</a><span>·</span><a href="https://github.com/bytexv/L-Bridge/releases/download/v0.5.0/SHA256SUMS.txt">Checksums</a></div>
+      <div class="download-info"><a href="#install">Install guide</a><span>·</span><a href="https://github.com/bytexv/L-Bridge/releases/download/v0.6.0/SHA256SUMS.txt">Checksums</a></div>
     </div>
     <a class="see-project" href="#roles">Watch the team build<svg aria-hidden="true"><use href="#arrow"/></svg></a>
     <button id="motion" aria-label="Pause animation" title="Pause animation" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg></button>
@@ -142,7 +142,7 @@
     <div class="section-title">
       <p class="kicker">Easy mode</p>
       <h2 id="demo-title">Try a shared prompt.</h2>
-      <p>Have one agent draft and the other review, or compare two independent replies.</p>
+      <p>Build one answer together, cross-check a draft or compare independent replies. Easy is text only. Use an Advanced project to save files.</p>
     </div>
     <div class="product" id="product" hidden>
       <div class="bar">
@@ -166,15 +166,17 @@
           <div class="tools">
             <div class="switch" role="group" aria-label="Collaboration style">
               <button data-style="together" aria-pressed="true">Work together</button>
+              <button data-style="crosscheck" aria-pressed="false">Cross-check</button>
               <button data-style="compare" aria-pressed="false">Compare</button>
             </div>
             <button id="play">Run example <svg aria-hidden="true"><use href="#up"/></svg></button>
           </div>
         </div>
-        <div id="route">Claude drafts &nbsp; → &nbsp; ChatGPT reviews</div>
+        <div id="route">Claude starts → ChatGPT builds → Claude combines</div>
         <div id="answers" hidden>
           <article><h4><svg aria-hidden="true"><use href="#claude"/></svg>Claude <span></span></h4><p></p></article>
           <article><h4><svg aria-hidden="true"><use href="#gpt"/></svg>ChatGPT <span></span></h4><p></p></article>
+          <article id="shared-result"><h4><svg aria-hidden="true"><use href="#claude"/></svg>Shared answer <span></span></h4><p></p></article>
         </div>
         <div class="sr" role="status" id="announcement"></div>
       </div>
@@ -230,7 +232,7 @@
         <summary>How do I install L-Bridge?</summary>
         <p><strong>Windows x64</strong> · Save L-Bridge.exe in a folder you’ll keep, then double-click it. The desktop window needs <a href="https://developer.microsoft.com/microsoft-edge/webview2/">Microsoft WebView2</a>.</p>
         <p><strong>Mac</strong> · On macOS 13 or later, open L-Bridge.dmg, drag L-Bridge into Applications, and eject the disk image. The same download runs on Apple silicon and Intel.</p>
-        <p>The Windows app is unsigned. The Mac app is ad-hoc signed and hasn’t been notarized. Your system may block launch. Check the <a href="https://github.com/bytexv/L-Bridge/releases/download/v0.5.0/SHA256SUMS.txt">SHA-256 checksums</a> and follow your device’s security policy.</p>
+        <p>The Windows app is unsigned. The Mac app is ad-hoc signed and hasn’t been notarized. Your system may block launch. Check the <a href="https://github.com/bytexv/L-Bridge/releases/download/v0.6.0/SHA256SUMS.txt">SHA-256 checksums</a> and follow your device’s security policy.</p>
       </details>
       <details>
         <summary>Do I need two subscriptions?</summary>
@@ -243,7 +245,7 @@
       </details>
       <details>
         <summary>What leaves my device?</summary>
-        <p>This site’s examples stay in the page. In the desktop app, the agents you select receive your prompt and relevant context. Work together passes the first draft to the reviewer. Compare keeps the answers separate. Chat history is saved in your local profile.</p>
+        <p>This site’s examples stay in the page. In the desktop app, the agents you select receive your prompt and relevant context. Work together shares both agents’ contributions and combines them in a third request. Cross-check passes one draft to the other agent for review. Compare keeps the answers separate. Chat history is saved in your local profile.</p>
         <p>For sensitive work, choose a trusted local server and an on-device model. Review your tools, provider policies and project access before sending. <a href="https://github.com/bytexv/L-Bridge/blob/main/PRIVACY.md">Read the privacy guide</a>.</p>
       </details>
       <details>

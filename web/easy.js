@@ -82,7 +82,7 @@ const easyUI = (() => {
     })[key] || 'Auto';
   const friendly = { low: 'Quick', medium: 'Balanced', high: 'Deep', xhigh: 'Extra deep', max: 'Maximum' };
   const switcher = (simple) =>
-    `<div class="mode-switch" role="group" aria-label="Interface mode"><button type="button" data-interface="easy" aria-pressed="${simple}">Easy</button><button type="button" data-interface="advanced" aria-pressed="${!simple}">Advanced</button></div>`;
+    `<div class="mode-switch" role="group" aria-label="Interface mode"><button type="button" data-interface="easy" title="Easy · Text only" aria-pressed="${simple}">Easy</button><button type="button" data-interface="advanced" title="Advanced · Projects with workspace access" aria-pressed="${!simple}">Advanced</button></div>`;
   const opButton = (action, label, content, cls = '') => {
     const text = content.replace(/<[^>]*>/g, '').trim();
     const aria =
@@ -95,6 +95,9 @@ const easyUI = (() => {
     `<div class="modal-head"><h2>${esc(s)}</h2><button class="modal-close" data-action="close" type="button" aria-label="Close">${draw('close', 20)}</button></div>`;
   const request = (op, params, cancel) => api('easy/' + op, params, cancel);
   const texts = new Map();
+  const modes = { together: 'Work together', crosscheck: 'Cross-check', compare: 'Compare', solo: 'Solo' };
+  const steps = (t) => t.result ? [...t.replies, t.result] : t.replies;
+  const counted = (r) => r.began || r.usage_reported || ['done', 'error'].includes(r.status);
   const last = () => data?.chat?.turns.at(-1);
   const running = () => Boolean(data?.active);
   const currentRun = () => running() && data.active === key;
@@ -125,7 +128,8 @@ const easyUI = (() => {
   let roleMode = 'auto',
     roles = {},
     counts = {};
-  let inlineFocus = false,
+  let cueResize,
+    inlineFocus = false,
     needsFocus = true,
     follow = true,
     pinned = null;
@@ -175,7 +179,8 @@ const easyUI = (() => {
       ? old.replies.map((r) => ({ provider: r.provider, model: r.model, effort: r.effort || '' }))
       : defaultChoices();
     kind = old?.kind || data?.settings.default_kind || 'chat';
-    style = old?.style && old.style !== 'solo' ? old.style : data?.settings.compare ? 'compare' : 'together';
+    style = old?.style && old.style !== 'solo' && !old.legacy_review
+      ? old.style : data?.settings.compare ? 'compare' : 'together';
     individual = Boolean(old?.individual);
     roleMode = old?.role_mode === 'assigned' ? 'assigned' : 'auto';
     roles = { ...old?.assigned_roles };
@@ -241,10 +246,12 @@ const easyUI = (() => {
             <input type="file" id="easy-file" hidden>
             <span id="e-submit-help" class="e-sr"></span>
           </form>
-          <div class="e-under"><button type="button" id="e-route" data-easy="together"></button>
+          <div class="e-under"><span class="e-scope" title="Chat, Work and Code produce text. Only an Advanced project can save workspace files.">Text only</span>
+           <button type="button" id="e-route" data-easy="together"></button>
            ${opButton('roles', 'Roles and subagents', 'Roles', 'e-roles')}
            ${opButton('focus', 'Cue · Speak to Change', draw('scope', 15) + ' Cue', 'e-focus')}
            ${opButton('project', 'Turn this into a project', draw('folder', 15) + ' Use a project', 'e-project')}</div>
+          <div id="e-cue-result" hidden></div>
           <div class="e-sr" id="e-live" role="status" aria-live="polite"></div>
           <div id="easy-note" role="alert" hidden></div>
           <div id="easy-running" hidden></div>
@@ -337,8 +344,7 @@ const easyUI = (() => {
     if (choices.length) {
       const [first, second] = choices.map((c) => names[c.provider]);
       if (!duo) line = esc(first) + ' only';
-      else if (style === 'compare') line = `${esc(first)} and ${esc(second)} answer separately`;
-      else line = `<span>${esc(first)} drafts</span> ${draw('arrow', 14)} <span>${esc(second)} reviews</span>`;
+      else line = `<b>${modes[style]}</b> · ${requests()} requests`;
     }
     const roleBtn = $('.e-roles');
     const count = totalHelpers();
@@ -349,8 +355,15 @@ const easyUI = (() => {
     roleBtn.setAttribute('aria-label', roleBtn.textContent + ' · Team roles and subagents');
     const route = $('#e-route');
     patch(route, line + draw('down', 13));
-    route.title = duo ? 'Change how the two agents work' : 'Pick a second agent';
-    $('.e-project').hidden = kind === 'chat';
+    route.title = duo
+      ? style === 'together'
+        ? names[choices[0].provider] + ' starts and combines · ' + names[choices[1].provider] + ' builds on it'
+        : style === 'crosscheck'
+          ? names[choices[0].provider] + ' drafts · ' + names[choices[1].provider] + ' reviews'
+          : 'Both agents answer independently'
+      : 'Pick a second agent';
+    route.setAttribute('aria-label', route.textContent + ' · ' + route.title);
+    cueShortcut();
     const status = data?.locked
       ? 'Chat history needs repair. Preserve easy.json and restore a readable copy. Advanced is still available.'
       : data?.unsaved
@@ -395,7 +408,7 @@ const easyUI = (() => {
       running() ||
       !box.value.trim() ||
       !choices.length;
-    send.title = data?.settings.newline ? 'Send · ⌘ or Ctrl + Enter' : 'Send · Enter';
+    send.title = 'Send · ' + requests() + (requests() === 1 ? ' request' : ' requests') + (data?.settings.newline ? ' · ⌘ or Ctrl + Enter' : ' · Enter');
   }
   function updateDraft() {
     if (!input()) return;
@@ -434,20 +447,74 @@ const easyUI = (() => {
       })
       .join('');
   }
+  const statusLabel = {
+    waiting: 'Queued', running: 'Working', done: 'Done', error: 'Failed', skipped: 'Skipped', stopped: 'Stopped', repeated: 'Repeated',
+  };
+  const cueEntry = () => data?.history
+    .filter((entry) => entry.cue_turn && (!floating() || entry.id === key))
+    .sort((a, b) => workspaceUI.newestFirst({time:a.cue_time}, {time:b.cue_time}))[0];
+  function cueShortcut() {
+    const slot = $('#e-cue-result');
+    const entry = cueEntry();
+    slot.hidden = !entry;
+    if (!entry) {
+      slot.replaceChildren();
+      return;
+    }
+    const label = entry.cue_status === 'done' ? 'View Cue result'
+      : entry.id === data.active ? 'View Cue progress' : 'View Cue attempt';
+    patch(slot, opButton('cue-result', label, draw('scope', 14) + esc(label) +
+      `<span>${esc(entry.title)}</span>` + draw('arrow', 14)));
+  }
+
+  async function jumpToCue() {
+    const entry = cueEntry();
+    if (!entry || opening || sendingChat) return;
+    if (key !== entry.id) await openChat(entry.id);
+    if (key !== entry.id) return;
+    const index = data.chat?.turns.findIndex((t) => t.id === entry.cue_turn);
+    const node = $('#easy-turns')?.children[index];
+    if (!node) return;
+    const target = node.querySelector('.e-partial') ||
+      node.querySelector('.e-track [data-state=running] button, .e-reply[data-state=running]') ||
+      node.querySelector('.e-combined .e-reply') ||
+      [...node.querySelectorAll('.e-reply')].reverse().find((r) => r.querySelector('.e-answer')) || node;
+    const disclosure = target.closest('details');
+    if (disclosure) disclosure.open = true;
+    if (floating()) {
+      follow = false;
+      preview();
+    }
+    if (!target.matches('button')) target.tabIndex = -1;
+    target.focus({ preventScroll: true });
+    target.scrollIntoView({ block: 'start' });
+    target.classList.add('e-located');
+    setTimeout(() => target.classList.remove('e-located'), 3000);
+  }
+
   function replyLabel(t, r, i) {
-    if (t.style !== 'together') return '';
+    if (t.style === 'together') return ['First contribution', 'Partner contribution', 'Shared answer'][i];
+    if (t.style !== 'crosscheck') return '';
     if (i === 0) return 'Draft';
     if (t.replies[0].status === 'done') return 'Reviewed answer';
     return r.status === 'waiting' ? 'Review' : 'Independent answer';
   }
   const num = (v) => v.toLocaleString();
+  const progress = (t, i) => t === last() && currentRun() ? data.progress?.[i] : '';
+  const elapsed = (r) => {
+    if (!r.began) return '';
+    if (r.status === 'running') return ` · <time data-start="${esc(r.began)}"></time>`;
+    if (!r.ended) return '';
+    const seconds = (Date.parse(r.ended) - Date.parse(r.began)) / 1000;
+    return Number.isFinite(seconds) ? ' · ' + Math.max(0, seconds).toFixed(1) + 's' : '';
+  };
   function reply(t, r, i) {
     const title = names[r.provider],
       role = replyLabel(t, r, i);
     const model = r.reported || display(r);
     const label = role ? `<span class="e-phase">${esc(role)}</span>` : '';
     const props = [
-      r.role || '',
+      r.role || t.assigned_roles?.[r.provider] || '',
       model,
       r.effort ? levelName(r.effort) : '',
       r.fast ? 'Fast requested' : '',
@@ -455,29 +522,64 @@ const easyUI = (() => {
     const usage = r.usage_reported
       ? `${num(r.input_tokens)} in · ${num(r.output_tokens)} out`
       : 'Tokens unavailable';
-    const done = r.status === 'done';
+    const done = r.status === 'done' || r.status === 'repeated';
+    const live = progress(t, i);
     const phase =
       r.status === 'waiting'
         ? t.subagents?.some((h) => ['running', 'waiting'].includes(h.status))
           ? 'Waiting for subagents…'
-          : 'Waiting for the draft…'
+          : t.style === 'crosscheck' && i === 1 ? 'Waiting for the draft…' : 'Queued…'
         : r.status === 'running'
-          ? i === 1 && t.style === 'together' && t.replies[0].status === 'done'
-            ? 'Checking the draft…'
-            : 'Working…'
+          ? t.style === 'together'
+            ? ['Starting the first part…', 'Building on the handoff…', 'Combining both contributions…'][i]
+            : i === 1 && t.style === 'crosscheck' && t.replies[0].status === 'done'
+              ? 'Checking the draft…' : 'Working…'
           : r.error || 'Stopped';
-    return `<article class="e-reply" data-provider="${esc(r.provider)}">
+    return `<article class="e-reply" data-provider="${esc(r.provider)}" data-step="${i}" data-state="${esc(r.status)}">
       <div class="e-by">${symbol(r.provider)} <b>${esc(title)}</b>${label}</div>
-      <div class="e-meta">${esc(props.join(' · '))}</div>
+      <div class="e-meta">${esc(props.join(' · '))}${r.excerpt ? ' · Received excerpts' : ''}</div>
       ${
         done
           ? `<div class="e-answer">${format(r.text)}</div>${r.truncated ? '<small>Answer shortened at the output limit.</small>' : ''}`
-          : `<p class="e-pending ${['running', 'waiting'].includes(r.status) ? 'breathing' : 'ended'}">${esc(phase)}</p>`
+          : `<p class="e-pending ${['running', 'waiting'].includes(r.status) ? 'breathing' : 'ended'}">${esc(phase)}${elapsed(r)}</p>`
       }
+      ${r.matches_part ? '<small>The final answer matches one contribution. Check both parts for anything missing.</small>' : ''}
+      ${live ? `<p class="e-live-work"><strong>Latest message</strong> ${esc(live)}</p>` : ''}
       <div class="e-reply-foot">${done ? opButton('copy-reply', 'Copy answer', draw('copy', 15)) + ' ' + opButton('use-reply', 'Use as project instructions', draw('folder', 15) + ' Project') : r.status === 'error' ? opButton('agents', 'Set up agents', 'Check setup', 'text-link') : ''}
       ${!data.settings.hide_tokens && (done || r.usage_reported) ? `<button type="button" data-easy="usage" aria-label="${esc(title)} tokens · ${esc(usage)}">${esc(usage)}</button>` : ''}</div>
     </article>`;
   }
+  function responses(t) {
+    const paired = `<div class="e-responses ${t.replies.length === 2 ? 'two' : ''}">${t.replies.map((r, i) => reply(t, r, i)).join('')}</div>`;
+    if (t.style !== 'together' || !t.result) return paired;
+    const items = steps(t);
+    const failed = items.some((r) => ['error', 'skipped', 'stopped', 'repeated'].includes(r.status));
+    const track = items.map((r, i) => {
+      const previous = items[i-1];
+      const handoff = previous && r.began ? 'Received ' + (r.excerpt ? 'excerpts' : 'work') + ' from ' + names[previous.provider] : '';
+      const label = ['Start', 'Build', 'Combine'][i];
+      const note = r.status === 'done' ? r.text.replace(/\s+/g, ' ').slice(0, 155)
+        : r.error || progress(t, i) || handoff || (r.status === 'waiting' && i ? 'Waiting for ' + names[previous.provider]
+        : r.status === 'waiting' && t.subagents?.length ? 'Waiting for subagents' : 'Working on your goal');
+      return `<li data-state="${esc(r.status)}">
+        <button type="button" data-easy="show-step" data-index="${i}" aria-label="${esc(label + ' · ' + names[r.provider] + ' · ' + statusLabel[r.status])}">
+          <span class="e-step-top">${symbol(r.provider)}<b>${esc(names[r.provider])}</b>${i < 2 ? draw('arrow', 15) : draw('check', 15)}</span>
+          <span class="e-step-status">${i+1} · ${label} · ${esc(statusLabel[r.status])}${elapsed(r)}</span>
+          <span class="e-step-work">${esc(note)}</span>
+        </button></li>`;
+    }).join('');
+    const path = items.filter((r) => r.began).map((r) => names[r.provider]);
+    const heading = failed ? 'Unfinished work' : path.length > 1 ? 'Handoffs · ' + path.join(' → ') : 'Contributions';
+    const parts = `<details class="${failed ? 'e-incomplete' : 'e-contributions'}" ${failed ? 'open' : ''}>
+        <summary>${esc(heading)}</summary>${paired}</details>`;
+    const result = failed
+      ? `<div class="e-partial" role="status">No shared answer. ${esc(items.find((r) => r.status !== 'done')?.error || 'The work stopped.')}
+          ${t.result.status === 'error' ? opButton('agents', 'Set up agents', 'Check setup', 'text-link') : ''}
+          ${opButton('reuse', 'Edit prompt', 'Edit prompt', 'text-link')}</div>`
+      : `<div class="e-responses e-combined">${reply(t, t.result, 2)}</div>`;
+    return `<ol class="e-track" aria-label="Shared work">${track}</ol>${parts}${result}`;
+  }
+
   function conversation() {
     const log = $('#easy-log');
     if (!log) return;
@@ -493,7 +595,7 @@ const easyUI = (() => {
     for (let j = 0; j < turns.length; j++) {
       const t = turns[j];
       let node = box.children[j];
-      const sig = JSON.stringify([t, data.settings.hide_tokens]);
+      const sig = JSON.stringify([t, data.settings.hide_tokens, t === last() && data.progress]);
       if (node?._sig === sig) continue;
       if (!node) {
         node = document.createElement('div');
@@ -504,14 +606,19 @@ const easyUI = (() => {
       node._sig = sig;
       const next = node.cloneNode(false);
       next.innerHTML = `<div class="e-user"><div>${esc(t.prompt)}</div></div>
-        <div class="e-row-meta">${kinds[t.kind][0]} · ${t.style === 'together' ? 'Work together' : t.style === 'compare' ? 'Compare' : 'Solo'} ${opButton('reuse', 'Edit prompt', draw('new', 14) + ' Edit')}</div>
+        <div class="e-row-meta">${kinds[t.kind][0]} · ${modes[t.style] || 'Solo'}${t.from_cue ? ' · Cue' : ''} ${opButton('reuse', 'Edit prompt', draw('new', 14) + ' Edit')}</div>
         ${helperResults(t)}
-        <div class="e-responses ${t.replies.length === 2 ? 'two' : ''}">${t.replies.map((r, i) => reply(t, r, i)).join('')}</div>`;
+        ${responses(t)}`;
       reconcile(node, next);
+    }
+    // Reuse the active chat poll. No timer or full rerender for idle chats.
+    for (const clock of box.querySelectorAll('time[data-start]')) {
+      const seconds = (Date.now() - Date.parse(clock.dataset.start)) / 1000;
+      clock.textContent = Number.isFinite(seconds) ? Math.max(0, Math.floor(seconds)) + 's' : '…';
     }
     const tail = turns.at(-1);
     const milestone =
-      tail?.replies
+      (tail ? steps(tail) : [])
         .map(
           (r) =>
             names[r.provider] +
@@ -519,9 +626,9 @@ const easyUI = (() => {
             ({
               done: 'finished',
               error: 'could not reply',
-              stopped: 'stopped',
+              stopped: 'stopped', repeated: 'repeated the first contribution',
               running: 'is working',
-              waiting: 'is waiting for the draft',
+              waiting: 'is waiting', skipped: 'skipped',
             }[r.status] || ''),
         )
         .join('. ') || '';
@@ -542,7 +649,7 @@ const easyUI = (() => {
     }
   }
   function apply(snapshot, reset = false) {
-    if (data && data.revision > snapshot.revision) return;
+    if (data && data.revision > snapshot.revision && state.easy_revision >= data.revision) return;
     const missing = key && !snapshot.chat;
     data = snapshot;
     if (missing) {
@@ -563,7 +670,7 @@ const easyUI = (() => {
     if (main() && running() && !document.hidden) pollHandle = setTimeout(() => sync(false), 750);
   }
   async function sync(reset) {
-    if (!main() || !state.version || sendingChat) return;
+    if (!main() || !state.version || sendingChat || opening) return;
     const turn = ++serial;
     try {
       const snapshot = await request('sync', { chat_id: key });
@@ -658,6 +765,20 @@ const easyUI = (() => {
       }, { passive: true });
       log.addEventListener('keydown', (e) => {
         if (['PageUp', 'ArrowUp', 'Home'].includes(e.key)) pauseFollow();
+        // A native Home scroll can keep animating after Follow is enabled.
+        if (floating() && e.target === log && e.key === 'Home' && !e.shiftKey) {
+          e.preventDefault();
+          log.scrollTop = 0;
+        }
+      });
+      cueResize?.disconnect();
+      cueResize = new ResizeObserver(() => {
+        if (floating() && follow && !pinned) log.scrollTop = log.scrollHeight;
+      });
+      cueResize.observe(log);
+      cueResize.observe($('#easy-turns'));
+      log.addEventListener('click', (e) => {
+        if (e.target.closest('summary, [data-easy="show-step"]')) pauseFollow();
       });
       let firstY;
       log.addEventListener('touchstart', (e) => { firstY = e.touches[0]?.clientY; }, { passive:true });
@@ -704,6 +825,7 @@ const easyUI = (() => {
     if (input()) texts.set(key, input().value);
     serial++;
     clearTimeout(pollHandle);
+    cueResize?.disconnect();
     pop()?.close();
     menu = '';
     anchor = null;
@@ -902,15 +1024,15 @@ const easyUI = (() => {
   }
   const teamNames = (n) => n + ' subagent' + (n === 1 ? '' : 's');
   const totalHelpers = () => choices.filter(cloud).reduce((n, c) => n + (counts[c.provider] || 0), 0);
-  const requests = () => choices.length + totalHelpers();
+  const requests = () => choices.length + (choices.length === 2 && style === 'together' ? 1 : 0) + totalHelpers();
   const teamSize = () => teamNames(totalHelpers()) + ' · ' + requests() + ' requests';
   function defaultRoles() {
     const list =
       kind === 'work'
-        ? ['Writer', 'Editor']
+        ? ['Content lead', 'Implementation planner']
         : kind === 'code'
-          ? ['Developer', 'Code reviewer']
-          : ['Explainer', 'Fact checker'];
+          ? ['Core developer', 'Integration developer']
+          : ['Explainer', 'Example specialist'];
     choices.forEach((c, i) => {
       if (!roles[c.provider]) roles[c.provider] = list[i];
     });
@@ -925,7 +1047,7 @@ const easyUI = (() => {
       </div>
       ${
         roleMode === 'auto'
-          ? `<p class="e-help">Each agent names a role to fit the task. ${choices.length === 2 && style === 'together' ? 'The reviewer sees the first agent’s role and draft.' : 'No extra planning requests.'}</p>`
+          ? `<p class="e-help">Each agent names a role to fit the task. ${choices.length === 2 && style === 'together' ? 'Each builds on the other’s work before the shared answer.' : 'No extra planning requests.'}</p>`
           : choices
               .map(
                 (c) => `<label class="e-control">${symbol(c.provider)}<span>${names[c.provider]}</span>
@@ -976,10 +1098,11 @@ const easyUI = (() => {
     const item = (mode, name, info, ic) =>
       `<button type="button" class="e-select" data-style="${mode}" aria-pressed="${style === mode}">${draw(ic, 20)}<span><b>${name}</b><small>${esc(info)}</small></span>${style === mode ? draw('check') : ''}</button>`;
     return `<div class="e-pop-inner"><h2>How should they answer?</h2>
-      ${item('together', 'Work together', a + ' writes a draft. ' + b + ' receives the prompt and draft, checks it and returns a final answer.', 'pair')}
-      ${item('compare', 'Compare answers', 'Both receive your prompt. Each answers separately, without seeing the other reply.', 'layer')}
-      ${style === 'together' ? opButton('swap', 'Swap roles', draw('swap') + ' Swap roles', 'btn small') : ''}
-      <p class="e-help">Each agent gets up to eight recent exchanges of its own. If one fails, the other can still answer.</p></div>
+      ${item('together', 'Work together', a + ' starts one part. ' + b + ' builds the next. ' + a + ' combines both into one answer. 3 requests.', 'pair')}
+      ${item('crosscheck', 'Cross-check', a + ' writes a full draft. ' + b + ' checks it and returns a corrected answer. 2 requests.', 'check')}
+      ${item('compare', 'Compare answers', 'Both answer independently. Neither sees the other reply. 2 requests.', 'layer')}
+      ${style !== 'compare' ? opButton('swap', 'Swap order', draw('swap') + ' Swap order', 'btn small') : ''}
+      <p class="e-help">Each agent gets up to eight recent exchanges of its own. Each request uses model capacity and may incur charges. Optional subagents add requests.</p></div>
       <div class="e-check">${opButton('choose', 'Select models', 'Select models ' + draw('arrow', 15))}${doneBtn()}</div>`;
   }
 
@@ -990,7 +1113,7 @@ const easyUI = (() => {
     function item(provider) {
       const chat =
         data.chat?.turns
-          .flatMap((t) => [...t.replies, ...(t.subagents || []).filter((h) => h.started)])
+          .flatMap((t) => [...steps(t).filter(counted), ...(t.subagents || []).filter((h) => h.started)])
           .filter((r) => r.provider === provider) || [];
       const rows = chat.filter((r) => r.usage_reported),
         sum = (k) => rows.reduce((total, r) => total + r[k], 0);
@@ -1225,7 +1348,7 @@ const easyUI = (() => {
   }
   function preferencesLinks(g) {
     return `<section class="settings-block e-adv-controls"><h2>Mode and privacy</h2>
-      <p>Easy opens a chat. Advanced keeps projects, files and connected tools together. L-Bridge remembers the mode you choose.</p>
+      <p>Easy is text only. Advanced projects can read or save files according to the access you choose. L-Bridge remembers the mode you choose.</p>
       <div class="actions"><button type="button" class="btn" data-interface="easy">Open Easy</button>${links()}${opButton('notices', 'Licenses · Third-party notices', 'Licenses', 'text-link')}</div>
       ${
         g
@@ -1262,7 +1385,7 @@ const easyUI = (() => {
     showModal(`<div class="e-document">${heading('How Easy works')}
       <div class="e-doc-text">
       <h3>1. Choose the task</h3><p>Chat answers a question. Work builds a draft or plan from your notes. Code helps with code and debugging. Add one text file with + or drop it on the prompt. Check for secrets before sending.</p>
-      <h3>2. Pick one or two agents</h3><p>Use Only for a single reply. Work together sends the draft to the second agent for review. Compare keeps the replies separate. Each agent receives your prompt and up to eight recent exchanges of its own. Longer material can be shortened to fit.</p>
+      <h3>2. Pick one or two agents</h3><p>Easy is text only, including Work and Code. Use Only for a single reply. Work together passes the work to a partner and back for one shared answer. Cross-check sends a draft for review. Compare keeps the replies separate. Each agent receives your prompt and up to eight recent exchanges of its own. Longer material can be shortened to fit.</p>
       <p>Roles lets each agent pick its specialty or follow your assignment. Add up to two text-only subagents per cloud agent for the next send. They check assumptions and edge cases and consume additional tokens. You’ll see a request count to confirm.</p>
       <h3>3. Set effort and speed</h3><p>Choose Check models for supported options. Uniform pairs matching levels. Individual lets you set each agent separately. Auto leaves that choice to the model. Fast may cost more and lasts one send.</p>
       <h3>4. Send or start a project</h3><p>Easy answers in text. It can’t edit files. Use a project to review an editable brief, choose a folder and set access before starting agents in Advanced. Desktop connections use their own chats.</p>
@@ -1275,16 +1398,7 @@ const easyUI = (() => {
       const a = p.agent,
         info = checks.find((c) => c.agent === a),
         installed = info ? info.installed : data?.installed[a];
-      const status =
-        state.provider_modes[a] !== 'CLI sign-in'
-          ? state.provider_modes[a]
-          : info?.authenticated
-            ? 'Signed in'
-            : installed
-              ? info
-                ? 'Check sign-in'
-                : 'Installed'
-              : 'Setup needed';
+      const status = workspaceUI.runnerState(a, installed);
       const guide =
         a === 'claude' ? 'https://code.claude.com/docs/en/setup' : 'https://developers.openai.com/codex/cli';
       return `<div class="e-agent-row">
@@ -1297,7 +1411,7 @@ const easyUI = (() => {
         </div></div>`;
     });
     showModal(`<div class="e-connections">${heading('Connect agents')}
-       <p>Easy uses the tools installed on this computer. You can start with one agent, or use a local model without a cloud account.</p>
+       <p>Install the runner for each cloud agent you want, sign in through its own app, then check sign-in below. A desktop chat app alone is insufficient. Local models can run without a cloud account.</p>
        ${cards.join('')}
        <div class="actions">${opButton('check-agents', 'Check sign-in', 'Check sign-in', 'btn dark')}
        ${opButton('local', 'Choose a local model', 'Local models', 'btn')}</div>
@@ -1330,7 +1444,7 @@ const easyUI = (() => {
       const label = entry.title;
       return `<div class="e-history-item" data-title="${esc(label)}">
         <button type="button" ${project ? 'data-goal' : 'data-chat'}="${esc(entry.id)}">${draw(project ? 'folder' : entry.kind, 18)}<span>${esc(label)}</span>
-        ${entry.id === data.active ? '<small>Running</small>' : ''}</button>
+        ${entry.id === data.active ? '<small>Running</small>' : entry.cue_turn ? '<small>Cue</small>' : ''}</button>
         <button type="button" ${project ? 'data-delete-project' : 'data-delete-chat'}="${esc(entry.id)}" aria-label="Delete ${project ? 'project' : 'chat'} ${esc(label)}" title="Delete ${project ? 'project' : 'chat'}">${draw('delete', 17)}</button></div>`;
     };
     showModal(`<div class="e-history">${heading('Chats and projects')}
@@ -1496,6 +1610,7 @@ const easyUI = (() => {
       }
     }
     f.elements.mode.value = 'read';
+    workspaceUI.wireAccess(f);
     if (roleMode === 'assigned' && choices.length === 2 && choices.every(cloud)) {
       f.elements.role_mode.value = 'assigned';
       f.elements.role_mode.onchange();
@@ -1513,11 +1628,14 @@ const easyUI = (() => {
     texts.set(key, input()?.value || '');
     let snapshot;
     const turn = ++serial;
+    opening = true;
     try {
       snapshot = await request('sync', { chat_id: id });
     } catch (e) {
       note(e.message);
       return;
+    } finally {
+      opening = false;
     }
     if (!main() || turn !== serial) return;
     if (id && !snapshot.chat) {
@@ -1669,6 +1787,7 @@ const easyUI = (() => {
       prompt,
       kind,
       style: choices.length === 1 ? 'solo' : style,
+      from_cue: floating(),
       individual,
       choices: choices.map((c) => ({ ...c })),
     };
@@ -1707,12 +1826,12 @@ const easyUI = (() => {
         ${
           sharing
             ? `<p>${quote ? 'The prompt includes your selected text from a local model. It will be shared with ' + esc(off) + '.' : 'The prompt and any text you added will go to both a local model and ' + esc(off) + '.'}</p>
-        <p>${choices.length === 1 ? '' : style === 'compare' ? 'Answers stay separate.' : cloud(choices[0]) ? 'The local model will also receive the cloud agent’s draft.' : 'Your local draft will also be sent to ' + esc(off) + ' for review.'}</p>`
+        <p>${choices.length === 1 ? '' : style === 'compare' ? 'Answers stay separate.' : style === 'together' ? 'Both agents will receive each other’s work on this prompt. Local output will go to ' + esc(off) + '. The first agent makes two requests and the second makes one.' : cloud(choices[0]) ? 'The local model will also receive the cloud agent’s draft.' : 'Your local draft will also be sent to ' + esc(off) + ' for review.'}</p>`
             : ''
         }
         <div class="modal-actions">
           <button class="btn" type="button" data-action="close">Cancel</button>
-          <button class="btn dark" type="button" id="e-share">${extra ? 'Send ' + requests() + ' requests' : choices.length === 2 ? 'Send to both' : 'Send selection'}</button></div></div>`);
+          <button class="btn dark" type="button" id="e-share">${extra || choices.length === 2 ? 'Send ' + requests() + ' requests' : 'Send selection'}</button></div></div>`);
       $('#e-share').onclick = () => {
         modal.close();
         send({ ...ask, share_with_cloud: sharing, confirm_helpers: extra > 0 });
@@ -1921,7 +2040,7 @@ const easyUI = (() => {
       }
       const block = b.closest('[data-turn]');
       const turn = block ? data?.chat?.turns[Number(block.dataset.turn)] : null;
-      const answer = turn?.replies.find((r) => r.provider === b.closest('.e-reply')?.dataset.provider);
+      const answer = turn && steps(turn)[Number(b.closest('.e-reply')?.dataset.step)];
       switch (action) {
         case 'report':
           closePop();
@@ -2022,6 +2141,20 @@ const easyUI = (() => {
         case 'active':
           await openChat(data.active);
           break;
+        case 'cue-result':
+          await jumpToCue();
+          break;
+        case 'show-step': {
+          const details = block.querySelector('details.e-contributions, details.e-incomplete');
+          const target = block.querySelector(`.e-reply[data-step="${d.index}"]`) || block.querySelector('.e-partial');
+          if (target) {
+            if (details?.contains(target)) details.open = true;
+            target.tabIndex = -1;
+            target.focus({ preventScroll: true });
+            target.scrollIntoView({ block: 'nearest' });
+          }
+          break;
+        }
         case 'new':
           await openChat('', true);
           break;
